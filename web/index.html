@@ -157,6 +157,23 @@ button{font-family:inherit;cursor:pointer}
 #panel .row button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:9px 16px;font-size:13.5px}
 #panel .row button.sel{background:#2e7d68}
 #panel .note{font-size:11.5px;opacity:.65;margin-top:14px;line-height:1.6}
+#wizard{position:absolute;inset:0;z-index:50;background:rgba(6,10,22,.97);color:#e8eefc;display:none;padding:26px 34px;overflow:auto}
+#wizard.on{display:block}
+#wizard h2{font-size:20px;margin-bottom:8px}
+#wizard h3{font-size:14.5px;margin-top:20px;margin-bottom:2px;color:#9fd8c9}
+#wizard .lead{font-size:13.5px;line-height:1.7;opacity:.9}
+#wizard label{display:block;font-size:12.5px;opacity:.85;margin-top:12px}
+#wizard input,#wizard textarea,#wizard select{width:100%;margin-top:4px;background:#16224a;border:1px solid #335;color:#fff;border-radius:8px;padding:8px 10px;font-size:14px}
+#wizard .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#wizard .row button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:9px 16px;font-size:13.5px}
+#wizard .row button.primary{background:#2e7d68;font-weight:700}
+#wizard .chk{display:flex;gap:8px;align-items:center;font-size:13.5px;opacity:1}
+#wizard .chk input{width:auto;margin:0}
+#wizard .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#wizard .chips label{display:flex;gap:6px;align-items:center;margin-top:0;background:#16224a;border:1px solid #335;border-radius:999px;padding:7px 12px;font-size:13px;opacity:1}
+#wizard .chips input{width:auto;margin:0}
+#wizard .status{font-size:12.5px;margin-top:8px;color:#9fd8c9;min-height:16px}
+#wizard .note{font-size:11.5px;opacity:.65;margin-top:14px;line-height:1.6}
 </style>
 </head>
 <body>
@@ -282,8 +299,32 @@ button{font-family:inherit;cursor:pointer}
     <div class="wp-row" id="wp-home-row"></div>
     <label>ラジオのURL（1行に1つ「名前|URL」。空欄のボタンは押しても鳴りません）</label>
     <div id="radio-inputs"></div>
-    <div class="row"><button id="btn-save">保存して閉じる</button><button id="btn-close">閉じる</button><button id="btn-clearimg">画像を消す</button></div>
+    <div class="row"><button id="btn-save">保存して閉じる</button><button id="btn-close">閉じる</button><button id="btn-wizard" type="button">初期設定を開く</button><button id="btn-clearimg">画像を消す</button></div>
     <p class="note">天気は Open-Meteo（キー不要）から30分ごと、ニュースは選んだタグの RSS から15分ごとに取得します。直接取得できない環境では公開プロキシ経由に切り替えます。<br>音声の聞き取りは Chrome の音声認識（対応環境のみ）を使います。非対応の環境ではマイクの音量で波形だけ動きます。母艦PC側で Whisper 等につなぐ場合は VoxMate 方式（README参照）がおすすめです。</p>
+  </div>
+
+  <!-- 初回設定 -->
+  <div id="wizard">
+    <h2>はじめの設定</h2>
+    <p class="lead">ようこそ。最初に天気を表示するために、お住まいの地域を教えてください。ついでに、最初に設定しておくと楽なものも並べてあります。どれも空欄のままで大丈夫で、あとから⚙設定でいつでも変えられます。</p>
+    <h3>天気の地域</h3>
+    <label>都道府県
+      <select id="wz-pref"></select>
+    </label>
+    <label>市区町村（任意。入れると、その市の座標で天気を取ります）<input id="wz-city" placeholder="例：板橋区、横浜市、札幌市"></label>
+    <div class="row"><button id="wz-geobtn" type="button">市区町村の座標を調べる</button></div>
+    <div class="status" id="wz-geostatus"></div>
+    <h3>呼びかけ</h3>
+    <label>ウェイクワード（この言葉で呼びかけると聞き取り画面になります）<input id="wz-wakeword" placeholder="アレクサ"></label>
+    <label class="chk"><input id="wz-wakeon" type="checkbox"> ウェイクワードを有効にする</label>
+    <label>キャラクター名（聞き取り画面に出ます）<input id="wz-charname" placeholder="Sarah"></label>
+    <h3>ニュースのタグ</h3>
+    <p class="lead" style="font-size:12.5px">見たいものを選んでください（あとから追加・削除できます）。</p>
+    <div class="chips" id="wz-news"></div>
+    <h3>ごみの日</h3>
+    <label>曜日ごと・1行ずつ「日:内容」の形（分からない曜日は「登録なし」）<textarea id="wz-garbage" rows="4"></textarea></label>
+    <div class="row" style="margin-top:18px"><button id="wz-save" type="button" class="primary">保存して始める</button><button id="wz-skip" type="button">あとで設定する</button></div>
+    <p class="note">天気は Open-Meteo（登録不要・無料）から取得します。市区町村の座標調べにも Open-Meteo の地名検索を使います。</p>
   </div>
 
 </div></div>
@@ -1291,11 +1332,118 @@ document.getElementById("btn-save").addEventListener("click", function(){
   Promise.all(jobs).then(function(){ save(); buildRadio(); applyImages(); tick(); loadWeather(); fetchToday(); fetchCalendar(); stopWake(); startWake(); panel.classList.remove("on"); toast("保存しました"); });
 });
 
+/* ===== 初回設定ウィザード ===== */
+var PREFS = [
+  ["北海道",43.06,141.35],["青森県",40.82,140.74],["岩手県",39.70,141.15],["宮城県",38.27,140.87],
+  ["秋田県",39.72,140.10],["山形県",38.24,140.36],["福島県",37.75,140.47],["茨城県",36.34,140.45],
+  ["栃木県",36.57,139.88],["群馬県",36.39,139.06],["埼玉県",35.86,139.65],["千葉県",35.61,140.12],
+  ["東京都",35.68,139.69],["神奈川県",35.45,139.64],["新潟県",37.90,139.02],["富山県",36.70,137.21],
+  ["石川県",36.59,136.63],["福井県",36.07,136.22],["山梨県",35.66,138.57],["長野県",36.65,138.18],
+  ["岐阜県",35.39,136.72],["静岡県",34.98,138.38],["愛知県",35.18,136.91],["三重県",34.73,136.51],
+  ["滋賀県",35.00,135.87],["京都府",35.02,135.76],["大阪府",34.69,135.50],["兵庫県",34.69,135.18],
+  ["奈良県",34.69,135.83],["和歌山県",34.23,135.17],["鳥取県",35.50,134.24],["島根県",35.47,133.05],
+  ["岡山県",34.66,133.92],["広島県",34.40,132.46],["山口県",34.19,131.47],["徳島県",34.07,134.56],
+  ["香川県",34.34,134.04],["愛媛県",33.84,132.77],["高知県",33.55,133.53],["福岡県",33.61,130.42],
+  ["佐賀県",33.25,130.30],["長崎県",32.74,129.87],["熊本県",32.79,130.74],["大分県",33.24,131.67],
+  ["宮崎県",31.91,131.42],["鹿児島県",31.59,130.56],["沖縄県",26.21,127.68]
+];
+var wzCoords = null; /* 調べた市区町村の座標 {lat, lon, name} */
+function openWizard(){
+  var sel = document.getElementById("wz-pref");
+  if (!sel.options.length) {
+    PREFS.forEach(function(p){
+      var o = document.createElement("option");
+      o.textContent = p[0]; sel.appendChild(o);
+    });
+    var clat = parseFloat(cfg("lat")) || 35.68, clon = parseFloat(cfg("lon")) || 139.69, best = 12, bd = 1e18;
+    PREFS.forEach(function(p, i){
+      var d = (p[1]-clat)*(p[1]-clat) + (p[2]-clon)*(p[2]-clon);
+      if (d < bd) { bd = d; best = i; }
+    });
+    sel.selectedIndex = best;
+  }
+  document.getElementById("wz-city").value = "";
+  wzCoords = null;
+  document.getElementById("wz-geostatus").textContent = "";
+  document.getElementById("wz-wakeword").value = cfg("wakeWord");
+  document.getElementById("wz-wakeon").checked = store.wakeOn !== "0";
+  document.getElementById("wz-charname").value = cfg("charName");
+  document.getElementById("wz-garbage").value = store.garbage || GARBAGE_DEFAULT;
+  var box = document.getElementById("wz-news");
+  box.innerHTML = "";
+  var have = newsCats().map(function(c){ return c.url; });
+  NEWS_PRESETS.forEach(function(p){
+    var lab = document.createElement("label");
+    var cb = document.createElement("input");
+    cb.type = "checkbox"; cb.value = p.url;
+    cb.checked = have.indexOf(p.url) >= 0;
+    lab.appendChild(cb);
+    lab.appendChild(document.createTextNode(p.label));
+    box.appendChild(lab);
+  });
+  document.getElementById("wizard").classList.add("on");
+}
+function closeWizard(){ document.getElementById("wizard").classList.remove("on"); }
+document.getElementById("wz-geobtn").addEventListener("click", function(){
+  var city = document.getElementById("wz-city").value.trim();
+  var st = document.getElementById("wz-geostatus");
+  if (!city) { st.textContent = "市区町村を入れてから押してください（空欄なら都道府県の県庁所在地の天気になります）"; return; }
+  var pref = PREFS[document.getElementById("wz-pref").selectedIndex][0];
+  st.textContent = "調べています…";
+  fetch("https://geocoding-api.open-meteo.com/v1/search?count=5&language=ja&format=json&name=" + encodeURIComponent(city))
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      var rs = (j && j.results) || [];
+      if (!rs.length) { st.textContent = "見つかりませんでした。都道府県の県庁所在地の天気になります"; wzCoords = null; return; }
+      var hit = null;
+      rs.forEach(function(x){ if (!hit && x.admin1 === pref) hit = x; });
+      if (!hit) hit = rs[0];
+      wzCoords = { lat: hit.latitude, lon: hit.longitude, name: hit.name };
+      st.textContent = "見つかりました：" + (hit.admin1 || "") + hit.name + "（緯度" + hit.latitude + "・経度" + hit.longitude + "）";
+    })
+    .catch(function(){ st.textContent = "調べられませんでした。都道府県の県庁所在地の天気になります"; wzCoords = null; });
+});
+document.getElementById("wz-save").addEventListener("click", function(){
+  var sel = document.getElementById("wz-pref");
+  var p = PREFS[sel.selectedIndex] || PREFS[12];
+  var base = wzCoords || { lat: p[1], lon: p[2], name: p[0] };
+  var cityIn = document.getElementById("wz-city").value.trim();
+  store.lat = String(base.lat); store.lon = String(base.lon);
+  store.locName = wzCoords ? wzCoords.name : (cityIn || base.name);
+  var ww = document.getElementById("wz-wakeword").value.trim();
+  if (ww) store.wakeWord = ww;
+  store.wakeOn = document.getElementById("wz-wakeon").checked ? "1" : "0";
+  var cn = document.getElementById("wz-charname").value.trim();
+  if (cn) store.charName = cn;
+  store.garbage = document.getElementById("wz-garbage").value;
+  var picked = [];
+  document.querySelectorAll("#wz-news input").forEach(function(cb){
+    if (!cb.checked) return;
+    var pr = NEWS_PRESETS.find(function(x){ return x.url === cb.value; });
+    if (pr) picked.push({ label: pr.label, src: pr.src, url: pr.url });
+  });
+  var kept = newsCats().filter(function(c){ return !NEWS_PRESETS.some(function(pr){ return pr.url === c.url; }); });
+  store.newsCats = kept.concat(picked);
+  newsCat = picked.length ? picked[0].url : (kept.length ? kept[0].url : "");
+  store.setupDone = "1";
+  save(); closeWizard();
+  tick(); loadWeather(); buildNewsTabs(); loadNews(); stopWake(); startWake();
+  toast("設定を保存しました");
+});
+document.getElementById("wz-skip").addEventListener("click", function(){
+  store.setupDone = "1"; save(); closeWizard();
+  toast("あとで⚙設定から変えられます");
+});
+document.getElementById("btn-wizard").addEventListener("click", function(){
+  panel.classList.remove("on"); openWizard();
+});
+
 /* 初期化 */
 buildRadio(); applyImages();
 var hashMode = (location.hash || "").replace("#", "");
 show(MODES.indexOf(hashMode) >= 0 ? hashMode : (store.mode && MODES.indexOf(store.mode) >= 0 ? store.mode : "dash"));
 if (hashMode === "radar") openRadar();
+if (!store.setupDone) openWizard();
 </script>
 </body>
 </html>
