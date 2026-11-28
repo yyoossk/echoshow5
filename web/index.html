@@ -297,7 +297,7 @@ button{font-family:inherit;cursor:pointer}
     <label>背景画像・待機画面用（ファイルを選ぶとこの端末に保存されます）<input id="in-bg" type="file" accept="image/*"></label>
     <label>画面2の背景プリセット（タップで切替）</label>
     <div class="wp-row" id="wp-home-row"></div>
-    <label>ラジオのURL（1行に1つ「名前|URL」。空欄のボタンは押しても鳴りません）</label>
+    <label>ラジオのURL（1行に1つ「名前|URL」。最初から無料の配信が入っています。書き換えもできます。空欄にしたボタンは鳴りません）</label>
     <div id="radio-inputs"></div>
     <div class="row"><button id="btn-save">保存して閉じる</button><button id="btn-close">閉じる</button><button id="btn-wizard" type="button">初期設定を開く</button><button id="btn-clearimg">画像を消す</button></div>
     <p class="note">天気は Open-Meteo（キー不要）から30分ごと、ニュースは選んだタグの RSS から15分ごとに取得します。直接取得できない環境では公開プロキシ経由に切り替えます。<br>音声の聞き取りは Chrome の音声認識（対応環境のみ）を使います。非対応の環境ではマイクの音量で波形だけ動きます。母艦PC側で Whisper 等につなぐ場合は VoxMate 方式（README参照）がおすすめです。</p>
@@ -340,9 +340,11 @@ var CONFIG = {
   bgFile: "wp-home-1.jpg",  /* 待機画面の背景。同じ場所に置けば自動で出ます */
   phrases: ["ねえ、何か用事ある？","おかえり。今日はどうだった？","天気、見ておく？","少し休んだら？"],
   radio: [
-    {label:"朝のニュース", url:""}, {label:"作業用 lo-fi", url:""},
-    {label:"環境音・雨", url:""},   {label:"夜のチル", url:""},
-    {label:"クラシック", url:""}
+    {label:"ニュース（BBC・英語）", url:"https://stream.live.vc.bbcmedia.co.uk/bbc_world_service"},
+    {label:"作業用 lo-fi", url:"https://ice1.somafm.com/fluid-128-mp3"},
+    {label:"環境音・アンビエント", url:"https://ice1.somafm.com/dronezone-128-mp3"},
+    {label:"夜のチル", url:"https://ice1.somafm.com/lush-128-mp3"},
+    {label:"クラシック", url:"https://stream.srg-ssr.ch/m/rsc_de/mp3_128"}
   ]
 };
 var LS = "echoshow5-fe-v1";
