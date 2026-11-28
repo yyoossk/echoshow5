@@ -52,6 +52,9 @@ button{font-family:inherit;cursor:pointer}
 #scr-dash .news .ntabs button{background:rgba(10,18,40,.55);color:#e8eefc;border:1px solid rgba(255,255,255,.28);border-radius:9px;padding:5px 10px;font-size:12.5px;flex:none;white-space:nowrap}
 #scr-dash .news .ntabs button.sel{background:rgba(38,110,92,.9);border-color:rgba(87,230,163,.65)}
 .nset-row{display:flex;gap:6px;align-items:center;margin:4px 0;font-size:13.5px}
+.wp-row{display:flex;gap:8px;margin:2px 0 10px}
+.wp-row img{width:104px;height:52px;object-fit:cover;border-radius:8px;border:2px solid rgba(255,255,255,.25);cursor:pointer}
+.wp-row img.sel{border-color:#57e6a3}
 .nset-row button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:6px 14px;font-size:12.5px;flex:none}
 .nset-row button:disabled{opacity:.45}
 #scr-dash .news .nitem{display:flex;gap:9px;align-items:center;font-size:14.5px;margin-top:8px}
@@ -161,7 +164,7 @@ button{font-family:inherit;cursor:pointer}
 
   <!-- 画面1 ダッシュボード -->
   <section class="screen" id="scr-dash">
-    <img class="bgimg" id="dash-bg" alt="" src="bg-dash.jpg">
+    <img class="bgimg" id="dash-bg" alt="" src="wp-dash-1.jpg">
     <div class="shade"></div>
     <div id="dash-col">
       <div class="head"><span id="app-title">静かな夜のひととき</span><small id="app-sub"></small></div>
@@ -238,7 +241,7 @@ button{font-family:inherit;cursor:pointer}
       <button data-mode="listen">画面3 聞き取り</button>
       <button data-mode="gallery">画面4 ギャラリー</button>
     </div>
-    <label>画面1のタイトル<input id="in-title" placeholder="静かな夜のひととき"></label>
+    <label>画面1のタイトル（空欄なら何も出ません）<input id="in-title" placeholder="例：おかえりなさい"></label>
     <label>ごみの日（曜日ごと・1行ずつ「日:登録なし」の形）<textarea id="in-garbage" rows="4" placeholder="月:燃えるごみ&#10;火:登録なし"></textarea></label>
     <label>予定・タスクのデータURL（today.json。空欄なら標準の場所から取得）<input id="in-todayurl" placeholder="https://raw.githubusercontent.com/yyoossk/echoshow5/main/data/today.json"></label>
     <label>予定の取得元（アプリがカレンダーから直接読みます。iCal の URL は予定が見られる鍵なので、他人には見せないでください）
@@ -264,6 +267,8 @@ button{font-family:inherit;cursor:pointer}
     <label>ウェイクワード（この言葉で呼びかけると聞き取り画面になります）<input id="in-wakeword" placeholder="アレクサ"></label>
     <label style="display:flex;gap:8px;align-items:center;font-size:13.5px;opacity:1"><input id="in-wakeon" type="checkbox" style="width:auto;margin:0"> ウェイクワードを有効にする</label>
     <label>壁紙＝画面1の全面背景画像（ファイルを選ぶとこの端末に保存されます。画面4ギャラリーでダブルタップでも設定可）<input id="in-dash" type="file" accept="image/*"></label>
+    <label>画面1の壁紙プリセット（タップで切替）</label>
+    <div class="wp-row" id="wp-dash-row"></div>
     <label>キャラクター画像（複数選ぶと待機画面でスライドショーになります。この端末に保存されます）<input id="in-chara" type="file" accept="image/*" multiple></label>
     <label>スライドショーの切り替え間隔
       <select id="in-slidemin" style="width:100%;margin-top:4px;background:#16224a;border:1px solid #335;color:#fff;border-radius:8px;padding:8px 10px;font-size:14px">
@@ -273,6 +278,8 @@ button{font-family:inherit;cursor:pointer}
       </select>
     </label>
     <label>背景画像・待機画面用（ファイルを選ぶとこの端末に保存されます）<input id="in-bg" type="file" accept="image/*"></label>
+    <label>画面2の背景プリセット（タップで切替）</label>
+    <div class="wp-row" id="wp-home-row"></div>
     <label>ラジオのURL（1行に1つ「名前|URL」。空欄のボタンは押しても鳴りません）</label>
     <div id="radio-inputs"></div>
     <div class="row"><button id="btn-save">保存して閉じる</button><button id="btn-close">閉じる</button><button id="btn-clearimg">画像を消す</button></div>
@@ -284,12 +291,12 @@ button{font-family:inherit;cursor:pointer}
 "use strict";
 /* ===== 設定（ここを直接書き換えてもOK。画面の⚙からも変えられます） ===== */
 var CONFIG = {
-  title: "静かな夜のひととき", sub: "",
+  title: "", sub: "",
   locName: "", lat: 35.68, lon: 139.69,   /* 空欄/既定は東京 */
   charName: "Sarah",
   wakeWord: "アレクサ",   /* Xの作例と同じ。設定で変更可（例：むぎ、ちょっと聞いて） */
   charaFile: "chara.jpg",   /* index.html と同じ場所に置けば自動で出ます */
-  bgFile: "bg.jpg",         /* 待機画面の背景。同じ場所に置けば自動で出ます */
+  bgFile: "wp-home-1.jpg",  /* 待機画面の背景。同じ場所に置けば自動で出ます */
   phrases: ["ねえ、何か用事ある？","おかえり。今日はどうだった？","天気、見ておく？","少し休んだら？"],
   radio: [
     {label:"朝のニュース", url:""}, {label:"作業用 lo-fi", url:""},
@@ -346,8 +353,8 @@ function charaListAll(){
 }
 function galList(){
   var list = [
-    { src: store.dashImg || "bg-dash.jpg", name: "壁紙（画面1）" },
-    { src: store.bgImg || CONFIG.bgFile, name: "待機画面の背景" }
+    { src: dashWall(), name: "壁紙（画面1）" },
+    { src: homeWall(), name: "待機画面の背景" }
   ];
   var cs = charaListAll();
   cs.forEach(function(src, i){
@@ -941,15 +948,37 @@ function buildRadio(){
 }
 
 /* ===== 画像（同梱ファイル or 設定で保存した画像） ===== */
+var WP_DASH = ["wp-dash-1.jpg", "wp-dash-2.jpg"];
+var WP_HOME = ["wp-home-1.jpg", "wp-home-2.jpg"];
+function dashWall(){ return store.dashImg || store.wpDash || WP_DASH[0]; }
+function homeWall(){ return store.bgImg || store.wpHome || WP_HOME[0]; }
+function renderWpRows(){
+  [["wp-dash-row", WP_DASH, "wpDash", "dashImg"], ["wp-home-row", WP_HOME, "wpHome", "bgImg"]].forEach(function(cfg){
+    var box = document.getElementById(cfg[0]); if (!box) return;
+    box.innerHTML = "";
+    var cur = dashWall(), curH = homeWall();
+    var sel = cfg[1] === WP_DASH ? (store.wpDash || WP_DASH[0]) : (store.wpHome || WP_HOME[0]);
+    cfg[1].forEach(function(f){
+      var im = document.createElement("img");
+      im.src = f; im.alt = f;
+      if (f === sel && !store[cfg[3]]) im.className = "sel";
+      im.addEventListener("click", function(){
+        store[cfg[2]] = f; delete store[cfg[3]];
+        save(); renderWpRows(); applyImages(); toast("壁紙を切り替えました");
+      });
+      box.appendChild(im);
+    });
+  });
+}
 var slideIdx = 0, lastSlideAt = Date.now();
 function applyImages(){
   var cs = charaListAll();
   var chara = cs[slideIdx % cs.length];
-  var bg = store.bgImg || CONFIG.bgFile;
+  var bg = homeWall();
   var dbgi = document.getElementById("dash-bg");
   dbgi.onerror = function(){ dbgi.style.display = "none"; };
   dbgi.onload = function(){ dbgi.style.display = "block"; };
-  dbgi.src = store.dashImg || "bg-dash.jpg";
+  dbgi.src = dashWall();
   [["home-chara",null],["listen-face",null]].forEach(function(p){
     var img = document.getElementById(p[0]); if (!img) return;
     img.onerror = function(){ img.style.display = "none"; if (p[1]) document.getElementById(p[1]).style.display = "block"; };
@@ -997,22 +1026,35 @@ function startListen(){
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (SR) {
     try {
-      recog = new SR(); recog.lang = "ja-JP"; recog.interimResults = true; recog.continuous = true;
-      var handledFinals = 0;
+      recog = new SR(); recog.lang = "ja-JP"; recog.interimResults = true; recog.continuous = false;
+      var lastAnsTxt = "", lastAnsAt = 0;
       recog.onresult = function(ev){
         var txt = "";
         for (var i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
         document.getElementById("heard").textContent = txt;
-        for (var j = handledFinals; j < ev.results.length; j++) {
-          if (ev.results[j].isFinal) {
-            handledFinals = j + 1;
-            answerCommand(ev.results[j][0].transcript);
-          }
+        for (var j = 0; j < ev.results.length; j++) {
+          if (!ev.results[j].isFinal) continue;
+          var ft = ev.results[j][0].transcript;
+          if (ft === lastAnsTxt && Date.now() - lastAnsAt < 6000) continue;
+          lastAnsTxt = ft; lastAnsAt = Date.now();
+          answerCommand(ft);
+        }
+      };
+      recog.onerror = function(ev){
+        var h = document.getElementById("heard");
+        if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+          h.textContent = "マイクの許可がないため、聞き取りができません。";
+        } else if (ev.error === "network") {
+          h.textContent = "音声認識の通信に失敗しました。ネット接続を確認してください。";
+        } else if (ev.error !== "no-speech" && ev.error !== "aborted") {
+          h.textContent = "音声認識エラー：" + ev.error;
         }
       };
       recog.onend = function(){ if (store.mode === "listen" && recog) { try { recog.start(); } catch(e){} } };
       recog.start();
     } catch(e) { recog = null; }
+  } else {
+    document.getElementById("heard").textContent = "この環境は音声認識に対応していません。";
   }
   if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
     navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
@@ -1067,6 +1109,10 @@ function speak(text){
     speechSynthesis.cancel();
     var u = new SpeechSynthesisUtterance(text);
     u.lang = "ja-JP"; u.rate = 1.05;
+    var vs = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
+    for (var i = 0; i < vs.length; i++) {
+      if ((vs[i].lang || "").indexOf("ja") === 0) { u.voice = vs[i]; break; }
+    }
     speechSynthesis.speak(u);
   } catch(e){}
 }
@@ -1106,14 +1152,16 @@ function startWake(){
   if (wakeActive || store.mode === "listen") return;
   try {
     wakeRecog = new SR();
-    wakeRecog.lang = "ja-JP"; wakeRecog.interimResults = true; wakeRecog.continuous = true;
+    wakeRecog.lang = "ja-JP"; wakeRecog.interimResults = true; wakeRecog.continuous = false;
     wakeRecog.onresult = function(ev){
       var ww = wakeWord(); if (!ww) return;
       for (var i = ev.resultIndex; i < ev.results.length; i++) {
         if (!ev.results[i].isFinal) continue;
-        var t = (ev.results[i][0].transcript || "").replace(/\s/g, "").replace(/^[、,。・…]+/, "");
-        if (t.indexOf(ww) !== 0) continue;
-        var rest = t.slice(ww.length).replace(/^[、,。\s]+/, "");
+        var t = (ev.results[i][0].transcript || "").replace(/\s/g, "")
+          .replace(/^[、,。・…]+/, "").replace(/^(ねえ|あの|えーと|えっと)+/, "");
+        var pos = t.indexOf(ww);
+        if (pos < 0 || pos > 4) continue;
+        var rest = t.slice(pos + ww.length).replace(/^[、,。\s]+/, "");
         pill("hit", "ウェイクワード検知：" + ww);
         chime();
         window._wakeFrom = store.mode;
@@ -1145,6 +1193,7 @@ function stopWake(){
 document.addEventListener("pointerdown", function(){
   if (!wakeArmed) { wakeArmed = true; startWake(); }
 }, false);
+document.getElementById("wakepill").addEventListener("click", function(){ show("listen"); });
 
 /* ===== 設定パネル ===== */
 var panel = document.getElementById("panel");
@@ -1163,7 +1212,7 @@ document.getElementById("gear").addEventListener("click", function(){
   document.getElementById("in-calyahoo").value = store.calYahooUrl || "";
   document.getElementById("in-reminders").value = store.reminders || "";
   document.getElementById("in-slidemin").value = store.slideMin || "60";
-  buildRadio(); renderNewsSettings(); panel.classList.add("on");
+  buildRadio(); renderNewsSettings(); renderWpRows(); panel.classList.add("on");
 });
 document.getElementById("btn-close").addEventListener("click", function(){ panel.classList.remove("on"); });
 document.getElementById("btn-newsadd").addEventListener("click", function(){
@@ -1179,12 +1228,14 @@ document.getElementById("btn-newsadd").addEventListener("click", function(){
   save(); renderNewsSettings(); buildNewsTabs(); loadNews(); toast("タグを追加しました");
 });
 document.getElementById("btn-clearimg").addEventListener("click", function(){
-  delete store.charaImg; delete store.charaImgs; delete store.bgImg; delete store.dashImg; save(); applyImages(); toast("保存した画像を消しました");
+  delete store.charaImg; delete store.charaImgs; delete store.bgImg; delete store.dashImg; delete store.wpDash; delete store.wpHome; save(); applyImages(); renderWpRows(); toast("保存した画像を消しました");
 });
 function fileToDataURL(f){
   return new Promise(function(res){
     var rd = new FileReader();
     rd.onload = function(){
+      // Animated images (GIF / WebP) are stored as-is so they keep moving.
+      if ((f.type === "image/gif" || f.type === "image/webp") && f.size <= 3000000) { res(rd.result); return; }
       var img = new Image();
       img.onload = function(){
         var w = img.width, h = img.height, max = 960;
@@ -1219,9 +1270,9 @@ document.getElementById("btn-save").addEventListener("click", function(){
   store.slideMin = document.getElementById("in-slidemin").value;
   var jobs = [];
   var fd = document.getElementById("in-dash");
-  if (fd.files && fd.files[0]) jobs.push(fileToDataURL(fd.files[0]).then(function(u){ if (u) store.dashImg = u; }));
+  if (fd.files && fd.files[0]) jobs.push(fileToDataURL(fd.files[0]).then(function(u){ if (u) { store.dashImg = u; delete store.wpDash; } }));
   var fb = document.getElementById("in-bg");
-  if (fb.files && fb.files[0]) jobs.push(fileToDataURL(fb.files[0]).then(function(u){ if (u) store.bgImg = u; }));
+  if (fb.files && fb.files[0]) jobs.push(fileToDataURL(fb.files[0]).then(function(u){ if (u) { store.bgImg = u; delete store.wpHome; } }));
   var fc = document.getElementById("in-chara");
   if (fc.files && fc.files.length) {
     var ps = Array.prototype.map.call(fc.files, function(f){ return fileToDataURL(f); });
