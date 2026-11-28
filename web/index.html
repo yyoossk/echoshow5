@@ -1278,7 +1278,23 @@ function waveLoop(level){
     b.style.height = v + "px";
   });
 }
+var listenTimer = null, listenFail = 0, listenStartedAt = 0, listenBlocked = false;
+function scheduleListenRestart(){
+  if (store.mode !== "listen" || !recog || listenBlocked) return;
+  var lived = Date.now() - listenStartedAt;
+  var delay;
+  if (lived < 2500) { listenFail++; delay = Math.min(2000 * Math.pow(2, listenFail - 1), 30000); }
+  else { listenFail = 0; delay = 800; }
+  if (listenTimer) clearTimeout(listenTimer);
+  listenTimer = setTimeout(function(){
+    listenTimer = null;
+    if (store.mode !== "listen" || !recog || listenBlocked) return;
+    listenStartedAt = Date.now();
+    try { recog.start(); } catch(e){ scheduleListenRestart(); }
+  }, delay);
+}
 function startListen(){
+  listenBlocked = false; listenFail = 0;
   document.getElementById("heard").textContent = "";
   waveTimer = setInterval(function(){ waveLoop(analyser ? micLevel() : 0); }, 120);
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1287,6 +1303,7 @@ function startListen(){
       recog = new SR(); recog.lang = "ja-JP"; recog.interimResults = true; recog.continuous = false;
       var lastAnsTxt = "", lastAnsAt = 0;
       recog.onresult = function(ev){
+        listenFail = 0;
         var txt = "";
         for (var i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
         document.getElementById("heard").textContent = txt;
@@ -1301,6 +1318,8 @@ function startListen(){
       recog.onerror = function(ev){
         var h = document.getElementById("heard");
         if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+          listenBlocked = true;
+          if (listenTimer) { clearTimeout(listenTimer); listenTimer = null; }
           h.textContent = "マイクの許可がないため、聞き取りができません。";
         } else if (ev.error === "network") {
           h.textContent = "音声認識の通信に失敗しました。ネット接続を確認してください。";
@@ -1308,7 +1327,8 @@ function startListen(){
           h.textContent = "音声認識エラー：" + ev.error;
         }
       };
-      recog.onend = function(){ if (store.mode === "listen" && recog) { try { recog.start(); } catch(e){} } };
+      recog.onend = function(){ scheduleListenRestart(); };
+      listenStartedAt = Date.now();
       recog.start();
     } catch(e) { recog = null; }
   } else {
@@ -1331,6 +1351,7 @@ function micLevel(){
   return Math.sqrt(sum / a.length) * 90;
 }
 function stopListen(){
+  if (listenTimer) { clearTimeout(listenTimer); listenTimer = null; }
   clearInterval(waveTimer); waveTimer = null;
   if (recog) { var r = recog; recog = null; try { r.onend = null; r.stop(); } catch(e){} }
   if (micStream) { micStream.getTracks().forEach(function(t){ t.stop(); }); micStream = null; }
@@ -1340,6 +1361,27 @@ function stopListen(){
 /* ===== ウェイクワード ===== */
 var lastWx = null, lastNews = [];
 var wakeRecog = null, wakeActive = false, wakeArmed = false;
+var wakeTimer = null, wakeFail = 0, wakeStartedAt = 0;
+function uiBusy(){
+  var p = document.getElementById("panel"), w = document.getElementById("wizard");
+  return (p && p.classList.contains("on")) || (w && w.classList.contains("on"));
+}
+function wakeTick(){
+  wakeTimer = null;
+  if (!wakeActive || !wakeRecog || store.mode === "listen") return;
+  if (uiBusy()) { wakeTimer = setTimeout(wakeTick, 3000); return; }
+  wakeStartedAt = Date.now();
+  try { wakeRecog.start(); } catch(e){ scheduleWakeRestart(); }
+}
+function scheduleWakeRestart(){
+  if (!wakeActive || !wakeRecog || store.mode === "listen") return;
+  var lived = Date.now() - wakeStartedAt;
+  var delay;
+  if (lived < 2500) { wakeFail++; delay = Math.min(2000 * Math.pow(2, wakeFail - 1), 30000); }
+  else { wakeFail = 0; delay = 800; }
+  if (wakeTimer) clearTimeout(wakeTimer);
+  wakeTimer = setTimeout(wakeTick, delay);
+}
 function wakeWord(){ return (store.wakeWord || CONFIG.wakeWord || "アレクサ").replace(/\s/g, ""); }
 function chime(){
   try {
@@ -1403,10 +1445,12 @@ function startWake(){
   if (!SR) return;
   if (!wakeArmed) return;
   if (wakeActive || store.mode === "listen") return;
+  if (uiBusy()) return;
   try {
     wakeRecog = new SR();
     wakeRecog.lang = "ja-JP"; wakeRecog.interimResults = true; wakeRecog.continuous = false;
     wakeRecog.onresult = function(ev){
+      wakeFail = 0;
       var ww = wakeWord(); if (!ww) return;
       for (var i = ev.resultIndex; i < ev.results.length; i++) {
         if (!ev.results[i].isFinal) continue;
@@ -1426,18 +1470,21 @@ function startWake(){
         return;
       }
     };
-    wakeRecog.onend = function(){ if (wakeActive && store.mode !== "listen") { try { wakeRecog.start(); } catch(e){} } };
+    wakeRecog.onend = function(){ scheduleWakeRestart(); };
     wakeRecog.onerror = function(ev){
       if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
         wakeActive = false; wakeArmed = false;
-      }
+        if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = null; }
+      } else { scheduleWakeRestart(); }
     };
+    wakeStartedAt = Date.now();
     wakeRecog.start();
     wakeActive = true;
   } catch(e) {}
 }
 function stopWake(){
   wakeActive = false;
+  if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = null; }
   if (wakeRecog) { var r = wakeRecog; wakeRecog = null; try { r.onend = null; r.stop(); } catch(e){} }
 }
 document.addEventListener("pointerdown", function(){
@@ -1459,9 +1506,9 @@ document.getElementById("gear").addEventListener("click", function(){
   document.getElementById("in-calgoogle").value = store.calGoogleUrl || "";
   document.getElementById("in-calyahoo").value = store.calYahooUrl || "";
   document.getElementById("in-reminders").value = store.reminders || "";
-  buildRadioInputs(); renderNewsSettings(); panel.classList.add("on");
+  buildRadioInputs(); renderNewsSettings(); panel.classList.add("on"); stopWake();
 });
-document.getElementById("btn-close").addEventListener("click", function(){ panel.classList.remove("on"); });
+document.getElementById("btn-close").addEventListener("click", function(){ panel.classList.remove("on"); startWake(); });
 document.getElementById("btn-newsadd").addEventListener("click", function(){
   var name = document.getElementById("in-newsname").value.trim();
   var url = document.getElementById("in-newsurl").value.trim();
@@ -1530,7 +1577,7 @@ document.getElementById("btn-save").addEventListener("click", function(){
     radio.push({label:(p[0]||"ラジオ").trim(), url:(p[1]||"").trim()});
   });
   if (radio.length) store.radio = radio;
-  Promise.all(jobs).then(function(){ save(); buildRadioInputs(); buildStations(); applyImages(); tick(); loadWeather(); fetchToday(); fetchCalendar(); stopWake(); startWake(); panel.classList.remove("on"); toast("保存しました"); });
+  Promise.all(jobs).then(function(){ save(); buildRadioInputs(); buildStations(); applyImages(); tick(); loadWeather(); fetchToday(); fetchCalendar(); panel.classList.remove("on"); stopWake(); startWake(); toast("保存しました"); });
 });
 
 /* ===== 初回設定ウィザード ===== */
@@ -1607,7 +1654,7 @@ document.getElementById("wz-save").addEventListener("click", function(){
   toast("設定を保存しました");
 });
 document.getElementById("wz-skip").addEventListener("click", function(){
-  store.setupDone = "1"; save(); closeWizard();
+  store.setupDone = "1"; save(); closeWizard(); startWake();
   toast("あとで⚙設定から変えられます");
 });
 document.getElementById("btn-wizard").addEventListener("click", function(){
