@@ -113,6 +113,38 @@ button{font-family:inherit;cursor:pointer}
 #cal-grid .cwd.w6{color:#9dc4ff;opacity:1}
 #cal-grid .cday{position:relative;font-size:16.5px;line-height:42px;border-radius:50%;width:42px;height:42px;margin:0 auto}
 #cal-grid .cday.has{cursor:pointer}
+#rempage{position:absolute;inset:0;z-index:50;background:rgba(6,10,22,.97);color:#e8eefc;padding:22px 34px;font-size:15px}
+#rempage .rp-head{display:flex;align-items:center;gap:16px;margin-bottom:14px}
+#rempage .rp-title{font-size:19px;font-weight:800}
+#rempage button{background:#16224a;border:1px solid #335;color:#fff;border-radius:10px;padding:8px 14px;font-size:14.5px;cursor:pointer}
+#rempage .rp-body{display:flex;gap:30px}
+#rempage .rp-left{width:400px;flex:none}
+#rempage .rp-modes{display:flex;gap:8px;margin-bottom:10px}
+#rempage .rp-modes button{flex:1}
+#rempage .rp-modes button.on{background:#ffb454;color:#23180a;border-color:#ffb454;font-weight:800}
+#rempage .rp-calnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+#rempage .rp-calnav span{font-size:17px;font-weight:800}
+#rempage .rp-calnav button{width:40px}
+#rempage .rp-yearrow{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+#rempage .rp-yearrow #rp-year{font-weight:800;min-width:64px;text-align:center}
+#rp-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+#rp-cal .cwd{font-size:12px;opacity:.75;padding:3px 0}
+#rp-cal .cwd.w0{color:#ff9d9d;opacity:1}
+#rp-cal .cwd.w6{color:#9dc4ff;opacity:1}
+#rp-cal .cday{font-size:15.5px;line-height:38px;width:38px;height:38px;border-radius:50%;margin:0 auto;cursor:pointer}
+#rp-cal .cday.today{box-shadow:inset 0 0 0 2px #ffb454}
+#rp-cal .cday.sel{background:#ffb454;color:#23180a;font-weight:800}
+#rempage .rp-right{flex:1;min-width:0}
+#rempage .rp-sel{font-size:16.5px;font-weight:800;margin-bottom:10px}
+#rempage #rp-text{width:100%;box-sizing:border-box;background:#16224a;border:1px solid #335;color:#fff;border-radius:10px;padding:11px 12px;font-size:15.5px;margin-bottom:10px}
+#rempage #rp-add{width:100%;background:#ffb454;color:#23180a;border-color:#ffb454;font-weight:800;padding:11px}
+#rempage .rp-listlabel{margin:16px 0 6px;font-size:13px;opacity:.75}
+#rempage #rp-list{max-height:216px;overflow:auto}
+#rempage .rp-item{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,.12)}
+#rempage .rp-item .rp-date{color:#ffcf87;font-weight:700;white-space:nowrap}
+#rempage .rp-item .rp-text{flex:1}
+#rempage .rp-item button{padding:5px 10px;font-size:13px}
+#rempage .rp-none{opacity:.7;padding:8px 2px}
 #daypop{position:absolute;inset:0;z-index:40;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
 #daypop .dp-card{width:520px;max-height:400px;overflow:auto;background:rgba(14,18,36,.94);border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:16px 20px;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,.5)}
 #daypop .dp-head{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:800;margin-bottom:10px}
@@ -349,6 +381,24 @@ button{font-family:inherit;cursor:pointer}
     <button data-go="music" aria-label="音楽"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18.2V6.4L20 4.2v11.6"/><circle cx="6.8" cy="18.2" r="2.7"/><circle cx="17.3" cy="15.8" r="2.7"/></svg></button>
     <button data-go="radio" aria-label="ラジオ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5 17.5 6.5"/><rect x="3" y="11" width="18" height="9" rx="1.6"/><circle cx="8.2" cy="15.5" r="1.9"/><path d="M13.2 14h5M13.2 17h5"/></svg></button>
   </div>
+  <div id="rempage" style="display:none">
+    <div class="rp-head"><button id="rp-back" type="button">← 設定に戻る</button><span class="rp-title">リマインダー</span></div>
+    <div class="rp-body">
+      <div class="rp-left">
+        <div class="rp-modes"><button id="rp-mode-once" type="button">日付を指定</button><button id="rp-mode-yearly" type="button">毎年</button></div>
+        <div class="rp-calnav"><button id="rp-prev" type="button">‹</button><span id="rp-ym">-年-月</span><button id="rp-next" type="button">›</button></div>
+        <div class="rp-yearrow" id="rp-yearrow"><span>年</span><button id="rp-y-minus" type="button">−</button><span id="rp-year">-年</span><button id="rp-y-plus" type="button">＋</button></div>
+        <div id="rp-cal"></div>
+      </div>
+      <div class="rp-right">
+        <div class="rp-sel" id="rp-sel">カレンダーから日を選んでください</div>
+        <input id="rp-text" placeholder="内容を入力（例：誕生日）">
+        <button id="rp-add" type="button">追加する</button>
+        <div class="rp-listlabel">登録ずみ</div>
+        <div id="rp-list"></div>
+      </div>
+    </div>
+  </div>
   <div id="daypop" style="display:none">
     <div class="dp-card">
       <div class="dp-head"><span id="dp-title"></span><button id="dp-close" type="button">✕</button></div>
@@ -378,7 +428,8 @@ button{font-family:inherit;cursor:pointer}
     <label>予定は Google と Yahoo! の両方を読みます（URL を入れた方だけが対象です。両方入れれば両方同期します。iCal の URL は鍵なので、他人には見せないでください）</label>
     <label>Google カレンダーの iCal URL（Google カレンダーの設定→対象カレンダー→「iCal 形式の秘密のアドレス」）<input id="in-calgoogle" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"></label>
     <label>Yahoo!カレンダーの iCal URL（Yahoo!カレンダーの設定で共有・同期用の URL を発行）<input id="in-calyahoo" placeholder="https://…ics"></label>
-    <label>リマインダー（1行ずつ「2026-11-26:権利付最終日」または毎年なら「11-26:誕生日」。当日と前日に表示）<textarea id="in-reminders" rows="3" placeholder="2026-12-31:大掃除&#10;04-01:記念日"></textarea></label>
+    <label>リマインダー（当日と前日にホームへ表示されます）</label>
+    <button id="btn-reminders" type="button">リマインダーを編集</button>
     <h3 class="psec">ニュース</h3>
     <label>ニュースのタグ（画面に出るのは、ここで選んだタグだけです。候補から追加するか、RSS の URL を自分で追加できます）</label>
     <div id="news-cur"></div>
@@ -825,6 +876,93 @@ function reminderRows(){
   rows.sort(function(a,b){ return (a.when === "今日" ? 0 : 1) - (b.when === "今日" ? 0 : 1); });
   return rows;
 }
+/* ---------- reminder editor page ---------- */
+var rpMode = "once", rpYear = new Date().getFullYear(), rpMonth = new Date().getMonth() + 1, rpSel = null;
+function rpLines(){
+  return (store.reminders || "").split(/\n/).map(function(s){ return s.trim(); }).filter(Boolean);
+}
+function rpSetLines(lines){
+  store.reminders = lines.join("\n");
+  save();
+  renderRpList();
+  renderTodayBlock();
+}
+function rpDateLabel(line){
+  var m = line.match(/^(\d{4})-(\d{2})-(\d{2})[:：](.+)$/);
+  if (m) return { label: (+m[1]) + "年" + (+m[2]) + "月" + (+m[3]) + "日", text: m[4] };
+  var m2 = line.match(/^(\d{2})-(\d{2})[:：](.+)$/);
+  if (m2) return { label: "毎年 " + (+m2[1]) + "月" + (+m2[2]) + "日", text: m2[3] };
+  return { label: line, text: "" };
+}
+function renderRpList(){
+  var box = document.getElementById("rp-list");
+  var lines = rpLines();
+  box.innerHTML = lines.length ? "" : '<div class="rp-none">まだ登録がありません</div>';
+  lines.forEach(function(line, idx){
+    var info = rpDateLabel(line);
+    var row = document.createElement("div");
+    row.className = "rp-item";
+    row.innerHTML = '<span class="rp-date"></span><span class="rp-text"></span><button type="button">削除</button>';
+    row.querySelector(".rp-date").textContent = info.label;
+    row.querySelector(".rp-text").textContent = info.text;
+    row.querySelector("button").addEventListener("click", function(){
+      var ls = rpLines(); ls.splice(idx, 1); rpSetLines(ls);
+    });
+    box.appendChild(row);
+  });
+}
+function renderRpCal(){
+  document.getElementById("rp-ym").textContent = rpMode === "once" ? rpYear + "年" + rpMonth + "月" : rpMonth + "月";
+  document.getElementById("rp-yearrow").style.display = rpMode === "once" ? "" : "none";
+  document.getElementById("rp-year").textContent = rpYear + "年";
+  document.getElementById("rp-mode-once").classList.toggle("on", rpMode === "once");
+  document.getElementById("rp-mode-yearly").classList.toggle("on", rpMode === "yearly");
+  var first = new Date(rpYear, rpMonth - 1, 1).getDay();
+  var dim = new Date(rpYear, rpMonth, 0).getDate();
+  var now = new Date();
+  var html = ["日","月","火","水","木","金","土"].map(function(w, i){ return '<span class="cwd w' + i + '">' + w + '</span>'; }).join("");
+  for (var i = 0; i < first; i++) html += '<span class="cday emp"></span>';
+  for (var d = 1; d <= dim; d++) {
+    var isSel = rpSel && rpSel.m === rpMonth && rpSel.d === d && (rpMode === "yearly" || rpSel.y === rpYear);
+    var isToday = rpYear === now.getFullYear() && rpMonth === now.getMonth() + 1 && d === now.getDate();
+    html += '<span class="cday' + (isSel ? " sel" : "") + (isToday ? " today" : "") + '" data-d="' + d + '">' + d + '</span>';
+  }
+  document.getElementById("rp-cal").innerHTML = html;
+  document.getElementById("rp-sel").textContent = rpSel
+    ? (rpMode === "once" ? rpSel.y + "年" + rpSel.m + "月" + rpSel.d + "日" : "毎年 " + rpSel.m + "月" + rpSel.d + "日")
+    : "カレンダーから日を選んでください";
+}
+document.getElementById("rp-cal").addEventListener("click", function(e){
+  var t = e.target;
+  if (!t.getAttribute || !t.getAttribute("data-d")) return;
+  rpSel = { y: rpYear, m: rpMonth, d: +t.getAttribute("data-d") };
+  renderRpCal();
+});
+document.getElementById("rp-prev").addEventListener("click", function(){ rpMonth--; if (rpMonth < 1) { rpMonth = 12; rpYear--; } renderRpCal(); });
+document.getElementById("rp-next").addEventListener("click", function(){ rpMonth++; if (rpMonth > 12) { rpMonth = 1; rpYear++; } renderRpCal(); });
+document.getElementById("rp-y-minus").addEventListener("click", function(){ rpYear--; renderRpCal(); });
+document.getElementById("rp-y-plus").addEventListener("click", function(){ rpYear++; renderRpCal(); });
+document.getElementById("rp-mode-once").addEventListener("click", function(){ rpMode = "once"; renderRpCal(); });
+document.getElementById("rp-mode-yearly").addEventListener("click", function(){ rpMode = "yearly"; renderRpCal(); });
+document.getElementById("rp-add").addEventListener("click", function(){
+  var text = document.getElementById("rp-text").value.trim();
+  if (!rpSel) { document.getElementById("rp-sel").textContent = "先にカレンダーから日を選んでください"; return; }
+  if (!text) { document.getElementById("rp-text").focus(); return; }
+  var line = rpMode === "once"
+    ? rpSel.y + "-" + pad(rpSel.m) + "-" + pad(rpSel.d) + ":" + text
+    : pad(rpSel.m) + "-" + pad(rpSel.d) + ":" + text;
+  var ls = rpLines(); ls.push(line); rpSetLines(ls);
+  document.getElementById("rp-text").value = "";
+});
+document.getElementById("btn-reminders").addEventListener("click", function(){
+  var now = new Date();
+  rpYear = now.getFullYear(); rpMonth = now.getMonth() + 1; rpSel = null;
+  renderRpCal(); renderRpList();
+  document.getElementById("rempage").style.display = "";
+});
+document.getElementById("rp-back").addEventListener("click", function(){
+  document.getElementById("rempage").style.display = "none";
+});
 function renderTodayBlock(){
   var box = document.getElementById("today");
   var dash = document.getElementById("scr-dash");
@@ -1686,7 +1824,6 @@ document.getElementById("gear").addEventListener("click", function(){
   document.getElementById("in-todayurl").value = store.todayUrl || "";
   document.getElementById("in-calgoogle").value = store.calGoogleUrl || "";
   document.getElementById("in-calyahoo").value = store.calYahooUrl || "";
-  document.getElementById("in-reminders").value = store.reminders || "";
   document.getElementById("in-fpvol").value = store.fpVol || "80";
   document.getElementById("in-radiovol").value = store.musicVol || "80";
   buildRadioInputs(); renderNewsSettings(); panel.classList.add("on"); stopWake();
@@ -1742,7 +1879,6 @@ document.getElementById("btn-save").addEventListener("click", function(){
   store.todayUrl = document.getElementById("in-todayurl").value.trim();
   store.calGoogleUrl = document.getElementById("in-calgoogle").value.trim();
   store.calYahooUrl = document.getElementById("in-calyahoo").value.trim();
-  store.reminders = document.getElementById("in-reminders").value;
   store.fpVol = document.getElementById("in-fpvol").value;
   fplayer.volume = Number(store.fpVol) / 100; fpVol.value = store.fpVol;
   store.musicVol = document.getElementById("in-radiovol").value;
