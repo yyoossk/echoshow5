@@ -130,14 +130,18 @@ button{font-family:inherit;cursor:pointer}
 #scr-music .bgimg{position:absolute;inset:0;width:960px;height:480px;object-fit:cover}
 #scr-music .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,10,24,.78) 0%,rgba(8,10,24,.52) 55%,rgba(8,10,24,.30) 100%)}
 #scr-music .mtitle{position:absolute;left:34px;top:20px;font-size:14px;font-weight:700;letter-spacing:.38em;opacity:.85;z-index:2}
-#scr-music .np{position:absolute;left:34px;top:58px;width:302px;z-index:2}
-#scr-music .npcover{width:168px;height:168px;border-radius:20px;box-shadow:0 14px 34px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-size:62px;font-weight:800;color:rgba(255,255,255,.93);position:relative;overflow:hidden;background:linear-gradient(135deg,#3a1c71,#d76d77)}
+#scr-music .np{position:absolute;left:24px;top:50px;width:318px;z-index:2;background:rgba(10,14,30,.48);border:1px solid rgba(255,255,255,.16);border-radius:22px;padding:20px 20px 16px;box-shadow:0 16px 40px rgba(0,0,0,.35);backdrop-filter:blur(4px)}
+#scr-music .npcover{width:184px;height:184px;border-radius:22px;box-shadow:0 14px 34px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-size:62px;font-weight:800;color:rgba(255,255,255,.93);position:relative;overflow:hidden;background:linear-gradient(135deg,#3a1c71,#d76d77)}
 #scr-music .npcover .eq{position:absolute;left:0;right:0;bottom:0;height:46px;display:none;align-items:flex-end;justify-content:center;gap:4px;padding-bottom:10px;background:linear-gradient(transparent,rgba(0,0,0,.38))}
 #scr-music.playing .npcover .eq{display:flex}
 #scr-music .eq i{display:block;width:5px;background:#fff;border-radius:3px;height:8px;animation:eqb .9s ease-in-out infinite}
 #scr-music .eq i:nth-child(2){animation-delay:.15s}#scr-music .eq i:nth-child(3){animation-delay:.3s}#scr-music .eq i:nth-child(4){animation-delay:.45s}#scr-music .eq i:nth-child(5){animation-delay:.2s}#scr-music .eq i:nth-child(6){animation-delay:.55s}#scr-music .eq i:nth-child(7){animation-delay:.35s}
 @keyframes eqb{0%,100%{height:7px}50%{height:27px}}
-#scr-music .npname{margin-top:15px;font-size:24px;font-weight:800;line-height:1.25}
+#scr-music .npname{margin-top:15px;font-size:26px;font-weight:800;line-height:1.25}
+#scr-music .mcard .meq{display:none;align-items:flex-end;gap:2.5px;height:16px;margin-left:auto;flex:none}
+#scr-music .mcard.on .meq{display:flex}
+#scr-music .mcard .meq i{display:block;width:3.5px;background:#ffb454;border-radius:2px;height:6px;animation:eqb .8s ease-in-out infinite}
+#scr-music .mcard .meq i:nth-child(2){animation-delay:.18s}#scr-music .mcard .meq i:nth-child(3){animation-delay:.36s}
 #scr-music .nptrack{margin-top:5px;font-size:13.5px;opacity:.88;min-height:20px;line-height:1.45}
 #scr-music .npctl{display:flex;align-items:center;gap:14px;margin-top:13px}
 #scr-music .npplay{width:56px;height:56px;border-radius:50%;border:0;background:#fff;color:#14213d;font-size:21px;box-shadow:0 8px 20px rgba(0,0,0,.4);cursor:pointer;flex:none}
@@ -175,22 +179,23 @@ button{font-family:inherit;cursor:pointer}
 #wakepill.hit .dot{background:#ffd257;box-shadow:0 0 10px #ffd257}
 #micbtn{position:absolute;right:14px;bottom:12px;z-index:20;width:46px;height:46px;border-radius:50%;border:0;background:rgba(127,180,160,.35);color:#fff;font-size:20px}
 #scr-home~#micbtn{color:#173b33}
-#panel{position:absolute;inset:0;z-index:40;background:rgba(6,10,22,.94);color:#e8eefc;display:none;padding:26px 34px;overflow:auto}
+#panel{position:absolute;inset:0;z-index:40;background:rgba(6,10,22,.96);color:#e8eefc;display:none;padding:26px 40px;overflow:auto;font-size:15px}
 #panel.on{display:block}
-#panel h2{font-size:19px;margin-bottom:12px}
-#panel label{display:block;font-size:12.5px;opacity:.85;margin-top:12px}
-#panel input,#panel textarea{width:100%;margin-top:4px;background:#16224a;border:1px solid #335;color:#fff;border-radius:8px;padding:8px 10px;font-size:14px}
-#panel .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-#panel .row button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:9px 16px;font-size:13.5px}
+#panel h2{font-size:22px;margin-bottom:14px}
+#panel h3.psec{font-size:16px;color:#ffd88a;margin:28px 0 4px;padding-top:18px;border-top:1px solid #2c3d6e;letter-spacing:.05em}
+#panel label{display:block;font-size:14.5px;opacity:1;color:#dbe4ff;margin-top:16px;line-height:1.55}
+#panel input,#panel textarea{width:100%;margin-top:6px;background:#1a2a55;border:1px solid #4662a8;color:#fff;border-radius:10px;padding:11px 12px;font-size:15.5px;line-height:1.5}
+#panel .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#panel .row button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:11px 18px;font-size:14.5px}
 #panel .row button.sel{background:#2e7d68}
-#panel .note{font-size:11.5px;opacity:.65;margin-top:14px;line-height:1.6}
+#panel .note{font-size:12.5px;opacity:.75;margin-top:16px;line-height:1.7}
 #wizard{position:absolute;inset:0;z-index:50;background:rgba(6,10,22,.97);color:#e8eefc;display:none;padding:26px 34px;overflow:auto}
 #wizard.on{display:block}
 #wizard h2{font-size:20px;margin-bottom:8px}
 #wizard h3{font-size:14.5px;margin-top:20px;margin-bottom:2px;color:#9fd8c9}
 #wizard .lead{font-size:13.5px;line-height:1.7;opacity:.9}
-#wizard label{display:block;font-size:12.5px;opacity:.85;margin-top:12px}
-#wizard input,#wizard textarea,#wizard select{width:100%;margin-top:4px;background:#16224a;border:1px solid #335;color:#fff;border-radius:8px;padding:8px 10px;font-size:14px}
+#wizard label{display:block;font-size:14.5px;opacity:1;color:#dbe4ff;margin-top:16px;line-height:1.55}
+#wizard input,#wizard textarea,#wizard select{width:100%;margin-top:6px;background:#1a2a55;border:1px solid #4662a8;color:#fff;border-radius:10px;padding:11px 12px;font-size:15.5px;line-height:1.5}
 #wizard .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 #wizard .row button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:9px 16px;font-size:13.5px}
 #wizard .row button.primary{background:#2e7d68;font-weight:700}
@@ -250,13 +255,7 @@ button{font-family:inherit;cursor:pointer}
     <div class="lfoot"><div class="msg">聞いています… タップで中止</div><div class="wave" id="wave"></div></div>
   </section>
 
-  <!-- 画面4 ギャラリー（壁紙候補を全画面表示・タップで次へ） -->
-  <section class="screen" id="scr-gallery">
-    <img id="gal-img" alt="">
-    <div class="gcap" id="gal-cap">タップで次の画像</div>
-  </section>
-
-  <!-- 画面5 音楽 -->
+  <!-- 音楽 -->
   <section class="screen" id="scr-music">
     <img class="bgimg" src="wp-music.jpg" alt="">
     <div class="shade"></div>
@@ -283,10 +282,9 @@ button{font-family:inherit;cursor:pointer}
   </section>
 
   <div id="pager">
-    <button data-go="dash">1</button>
-    <button data-go="home">2</button>
+    <button data-go="dash">🏠</button>
     <button data-go="music">♪</button>
-    <button data-go="gallery">🖼</button>
+    <button data-go="home">📻</button>
   </div>
   <button id="gear" title="設定">⚙</button>
   <div id="wakepill"><span class="dot"></span><span id="wakepill-txt">ウェイクワード：準備中</span></div>
@@ -301,13 +299,14 @@ button{font-family:inherit;cursor:pointer}
       <button data-mode="dash">画面1 ダッシュボード</button>
       <button data-mode="home">画面2 待機</button>
       <button data-mode="listen">画面3 聞き取り</button>
-      <button data-mode="gallery">画面4 ギャラリー</button>
       <button data-mode="music">音楽</button>
     </div>
+    <h3 class="psec">画面・曜日メモ</h3>
     <label>画面1のタイトル（空欄なら何も出ません）<input id="in-title" placeholder="例：おかえりなさい"></label>
-    <label>ごみの日（曜日ごと・1行ずつ「日:登録なし」の形）<textarea id="in-garbage" rows="4" placeholder="月:燃えるごみ&#10;火:登録なし"></textarea></label>
+    <label>曜日ごとのメモ（1行ずつ「月:内容」の形。今日と明日の分が画面1に出ます。ごみ出しでも予定でも何でも書けます）<textarea id="in-garbage" rows="4" placeholder="月:燃えるごみ&#10;金:病院"></textarea></label>
+    <h3 class="psec">予定・タスク</h3>
     <label>予定・タスクのデータURL（today.json。空欄なら標準の場所から取得）<input id="in-todayurl" placeholder="https://raw.githubusercontent.com/yyoossk/echoshow5/main/data/today.json"></label>
-    <label>予定の取得元（アプリがカレンダーから直接読みます。iCal の URL は予定が見られる鍵なので、他人には見せないでください）
+    <label>予定の取得元（iCal の URL は鍵なので、他人には見せないでください）
       <select id="in-calsource" style="width:100%;margin-top:4px;background:#16224a;border:1px solid #335;color:#fff;border-radius:8px;padding:8px 10px;font-size:14px">
         <option value="off">なし（today.json の予定を使う）</option>
         <option value="google">Google カレンダー</option>
@@ -317,19 +316,23 @@ button{font-family:inherit;cursor:pointer}
     <label>Google カレンダーの iCal URL（Google カレンダーの設定→対象カレンダー→「iCal 形式の秘密のアドレス」）<input id="in-calgoogle" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"></label>
     <label>Yahoo!カレンダーの iCal URL（Yahoo!カレンダーの設定で共有・同期用の URL を発行）<input id="in-calyahoo" placeholder="https://…ics"></label>
     <label>リマインダー（1行ずつ「2026-11-26:権利付最終日」または毎年なら「11-26:誕生日」。当日と前日に表示）<textarea id="in-reminders" rows="3" placeholder="2026-12-31:大掃除&#10;04-01:記念日"></textarea></label>
+    <h3 class="psec">ニュース</h3>
     <label>ニュースのタグ（画面に出るのは、ここで選んだタグだけです。候補から追加するか、RSS の URL を自分で追加できます）</label>
     <div id="news-cur"></div>
     <div id="news-presets" style="margin-top:8px"></div>
     <label>自分のタグの名前<input id="in-newsname" placeholder="例：ねとらぼ"></label>
     <label>自分のタグの RSS URL<input id="in-newsurl" placeholder="https://…xml"></label>
     <div class="row"><button id="btn-newsadd" type="button">タグを追加</button></div>
+    <h3 class="psec">天気の地域</h3>
     <label>場所の名前（天気の見出し）<input id="in-locname" placeholder="例：板橋区"></label>
     <label>緯度（空欄なら東京）<input id="in-lat" inputmode="decimal" placeholder="35.68"></label>
     <label>経度（空欄なら東京）<input id="in-lon" inputmode="decimal" placeholder="139.69"></label>
+    <h3 class="psec">呼びかけ・キャラクター</h3>
     <label>キャラクター名（聞き取り画面）<input id="in-charname" placeholder="Sarah"></label>
     <label>ウェイクワード（この言葉で呼びかけると聞き取り画面になります）<input id="in-wakeword" placeholder="アレクサ"></label>
     <label style="display:flex;gap:8px;align-items:center;font-size:13.5px;opacity:1"><input id="in-wakeon" type="checkbox" style="width:auto;margin:0"> ウェイクワードを有効にする</label>
-    <label>キャラクター画像（聞き取り画面の顔とギャラリーに使います。GIF・WebP は動くまま保存されます。この端末に保存されます）<input id="in-chara" type="file" accept="image/*" multiple></label>
+    <label>キャラクター画像（聞き取り画面の顔に使います。GIF・WebP は動くまま保存されます。この端末に保存されます）<input id="in-chara" type="file" accept="image/*" multiple></label>
+    <h3 class="psec">ラジオ</h3>
     <label>ラジオのURL（1行に1つ「名前|URL」。最初から無料の配信が入っています。書き換えもできます。空欄にしたボタンは鳴りません）</label>
     <div id="radio-inputs"></div>
     <div class="row"><button id="btn-save">保存して閉じる</button><button id="btn-close">閉じる</button><button id="btn-wizard" type="button">初期設定を開く</button><button id="btn-clearimg">画像を消す</button></div>
@@ -344,9 +347,6 @@ button{font-family:inherit;cursor:pointer}
     <label>都道府県
       <select id="wz-pref"></select>
     </label>
-    <label>市区町村（任意。入れると、その市の座標で天気を取ります）<input id="wz-city" placeholder="例：板橋区、横浜市、札幌市"></label>
-    <div class="row"><button id="wz-geobtn" type="button">市区町村の座標を調べる</button></div>
-    <div class="status" id="wz-geostatus"></div>
     <h3>呼びかけ</h3>
     <label>ウェイクワード（この言葉で呼びかけると聞き取り画面になります）<input id="wz-wakeword" placeholder="アレクサ"></label>
     <label class="chk"><input id="wz-wakeon" type="checkbox"> ウェイクワードを有効にする</label>
@@ -354,10 +354,10 @@ button{font-family:inherit;cursor:pointer}
     <h3>ニュースのタグ</h3>
     <p class="lead" style="font-size:12.5px">見たいものを選んでください（あとから追加・削除できます）。</p>
     <div class="chips" id="wz-news"></div>
-    <h3>ごみの日</h3>
-    <label>曜日ごと・1行ずつ「日:内容」の形（分からない曜日は「登録なし」）<textarea id="wz-garbage" rows="4"></textarea></label>
+    <h3>曜日ごとのメモ</h3>
+    <label>1行ずつ「日:内容」の形（ごみ出しでも予定でも何でも。今日と明日の分が画面に出ます）<textarea id="wz-garbage" rows="4"></textarea></label>
     <div class="row" style="margin-top:18px"><button id="wz-save" type="button" class="primary">保存して始める</button><button id="wz-skip" type="button">あとで設定する</button></div>
-    <p class="note">天気は Open-Meteo（登録不要・無料）から取得します。市区町村の座標調べにも Open-Meteo の地名検索を使います。</p>
+    <p class="note">天気は Open-Meteo（登録不要・無料）から取得します。天気の場所は、選んだ都道府県の県庁所在地になります。</p>
   </div>
 
 </div></div>
@@ -399,7 +399,7 @@ if (navigator.wakeLock && navigator.wakeLock.request) {
 }
 
 /* ===== 画面切替 ===== */
-var MODES = ["dash","home","listen","gallery","music"];
+var MODES = ["dash","home","listen","music"];
 function show(mode){
   MODES.forEach(function(m){
     document.getElementById("scr-"+m).classList.toggle("on", m===mode);
@@ -415,42 +415,17 @@ function show(mode){
   document.getElementById("pager").style.display = (mode === "listen") ? "none" : "flex";
   document.getElementById("micbtn").style.display = "none";
   document.getElementById("wakepill").style.display = (mode === "home") ? "" : "none";
-  if (mode === "gallery") galShow(galIdx);
   if (mode === "music") refreshSoma();
   if (mode === "listen") { stopWake(); startListen(); } else { stopListen(); startWake(); }
 }
 document.querySelectorAll("#pager button").forEach(function(b){
   b.addEventListener("click", function(){ show(b.getAttribute("data-go")); });
 });
-/* ギャラリー：同梱・保存した画像を全画面で巡回 */
-var galIdx = 0;
 function charaListAll(){
   if (store.charaImgs && store.charaImgs.length) return store.charaImgs;
   if (store.charaImg) return [store.charaImg];
   return [CONFIG.charaFile];
 }
-function galList(){
-  var list = [
-    { src: dashWall(), name: "壁紙（画面1）" },
-    { src: homeWall(), name: "待機画面の背景" }
-  ];
-  var cs = charaListAll();
-  cs.forEach(function(src, i){
-    list.push({ src: src, name: "キャラクター" + (cs.length > 1 ? " " + (i+1) + "/" + cs.length : "") });
-  });
-  return list;
-}
-function galShow(i){
-  var list = galList();
-  galIdx = ((i % list.length) + list.length) % list.length;
-  document.getElementById("gal-img").src = list[galIdx].src;
-  document.getElementById("gal-cap").textContent = list[galIdx].name + "（" + (galIdx+1) + "/" + list.length + "）タップ：次へ";
-}
-var galClickTimer = null;
-document.getElementById("scr-gallery").addEventListener("click", function(){
-  if (galClickTimer) return;
-  galClickTimer = setTimeout(function(){ galClickTimer = null; galShow(galIdx + 1); }, 280);
-});
 document.querySelectorAll("#mode-row button").forEach(function(b){
   b.addEventListener("click", function(){ show(b.getAttribute("data-mode")); });
 });
@@ -1098,6 +1073,8 @@ function buildMusic(){
     var nm = document.createElement("div"); nm.className = "mn"; nm.textContent = item.label;
     var ds = document.createElement("div"); ds.className = "md"; ds.textContent = item.desc;
     tx.appendChild(nm); tx.appendChild(ds); b.appendChild(cov); b.appendChild(tx);
+    var meq = document.createElement("span"); meq.className = "meq"; meq.innerHTML = "<i></i><i></i><i></i>";
+    b.appendChild(meq);
     b.addEventListener("click", function(){ togglePlay(item); });
     grid.appendChild(b);
   });
@@ -1434,7 +1411,6 @@ var PREFS = [
   ["佐賀県",33.25,130.30],["長崎県",32.74,129.87],["熊本県",32.79,130.74],["大分県",33.24,131.67],
   ["宮崎県",31.91,131.42],["鹿児島県",31.59,130.56],["沖縄県",26.21,127.68]
 ];
-var wzCoords = null; /* 調べた市区町村の座標 {lat, lon, name} */
 function openWizard(){
   var sel = document.getElementById("wz-pref");
   if (!sel.options.length) {
@@ -1449,9 +1425,6 @@ function openWizard(){
     });
     sel.selectedIndex = best;
   }
-  document.getElementById("wz-city").value = "";
-  wzCoords = null;
-  document.getElementById("wz-geostatus").textContent = "";
   document.getElementById("wz-wakeword").value = cfg("wakeWord");
   document.getElementById("wz-wakeon").checked = store.wakeOn !== "0";
   document.getElementById("wz-charname").value = cfg("charName");
@@ -1471,32 +1444,11 @@ function openWizard(){
   document.getElementById("wizard").classList.add("on");
 }
 function closeWizard(){ document.getElementById("wizard").classList.remove("on"); }
-document.getElementById("wz-geobtn").addEventListener("click", function(){
-  var city = document.getElementById("wz-city").value.trim();
-  var st = document.getElementById("wz-geostatus");
-  if (!city) { st.textContent = "市区町村を入れてから押してください（空欄なら都道府県の県庁所在地の天気になります）"; return; }
-  var pref = PREFS[document.getElementById("wz-pref").selectedIndex][0];
-  st.textContent = "調べています…";
-  fetch("https://geocoding-api.open-meteo.com/v1/search?count=5&language=ja&format=json&name=" + encodeURIComponent(city))
-    .then(function(r){ return r.json(); })
-    .then(function(j){
-      var rs = (j && j.results) || [];
-      if (!rs.length) { st.textContent = "見つかりませんでした。都道府県の県庁所在地の天気になります"; wzCoords = null; return; }
-      var hit = null;
-      rs.forEach(function(x){ if (!hit && x.admin1 === pref) hit = x; });
-      if (!hit) hit = rs[0];
-      wzCoords = { lat: hit.latitude, lon: hit.longitude, name: hit.name };
-      st.textContent = "見つかりました：" + (hit.admin1 || "") + hit.name + "（緯度" + hit.latitude + "・経度" + hit.longitude + "）";
-    })
-    .catch(function(){ st.textContent = "調べられませんでした。都道府県の県庁所在地の天気になります"; wzCoords = null; });
-});
 document.getElementById("wz-save").addEventListener("click", function(){
   var sel = document.getElementById("wz-pref");
   var p = PREFS[sel.selectedIndex] || PREFS[12];
-  var base = wzCoords || { lat: p[1], lon: p[2], name: p[0] };
-  var cityIn = document.getElementById("wz-city").value.trim();
-  store.lat = String(base.lat); store.lon = String(base.lon);
-  store.locName = wzCoords ? wzCoords.name : (cityIn || base.name);
+  store.lat = String(p[1]); store.lon = String(p[2]);
+  store.locName = p[0];
   var ww = document.getElementById("wz-wakeword").value.trim();
   if (ww) store.wakeWord = ww;
   store.wakeOn = document.getElementById("wz-wakeon").checked ? "1" : "0";
