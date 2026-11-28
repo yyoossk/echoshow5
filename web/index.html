@@ -103,15 +103,15 @@ button{font-family:inherit;cursor:pointer}
 #scr-dash .head.playing .npeq{display:inline-flex}
 #scr-dash .head .npeq i{display:block;width:3.5px;background:#57e6a3;border-radius:2px;height:6px;animation:eqb .8s ease-in-out infinite}
 #scr-dash .head .npeq i:nth-child(2){animation-delay:.18s}#scr-dash .head .npeq i:nth-child(3){animation-delay:.36s}
-#calpanel{position:absolute;right:26px;top:186px;width:296px;z-index:2;background:rgba(10,14,30,.48);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:14px 16px 12px;box-shadow:0 16px 40px rgba(0,0,0,.35);backdrop-filter:blur(4px);color:#fff}
-#calpanel .calhead{display:flex;align-items:center;justify-content:space-between;font-size:15.5px;font-weight:800;letter-spacing:.08em;margin-bottom:8px}
+#calpanel{position:absolute;right:22px;top:170px;width:398px;z-index:2;background:rgba(10,14,30,.48);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:10px 16px 8px;box-shadow:0 16px 40px rgba(0,0,0,.35);backdrop-filter:blur(4px);color:#fff}
+#calpanel .calhead{display:flex;align-items:center;justify-content:space-between;font-size:16.5px;font-weight:800;letter-spacing:.08em;margin-bottom:6px}
 #calpanel .callegend{font-size:10.5px;font-weight:400;opacity:.75;letter-spacing:0}
 #calpanel .callegend i{display:inline-block;width:5px;height:5px;border-radius:50%;background:#57e6a3;margin-right:4px;vertical-align:2px}
-#cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
-#cal-grid .cwd{font-size:11px;opacity:.75;padding:2px 0}
+#cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+#cal-grid .cwd{font-size:11.5px;opacity:.75;padding:1px 0}
 #cal-grid .cwd.w0{color:#ff9d9d;opacity:1}
 #cal-grid .cwd.w6{color:#9dc4ff;opacity:1}
-#cal-grid .cday{position:relative;font-size:13.5px;line-height:24px;border-radius:50%;width:24px;height:24px;margin:0 auto}
+#cal-grid .cday{position:relative;font-size:15px;line-height:28px;border-radius:50%;width:28px;height:28px;margin:0 auto}
 #cal-grid .cday.today{background:#ffb454;color:#23180a;font-weight:800}
 #cal-grid .cday i{position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:#57e6a3}
 #cal-grid .cday.today i{background:#23180a}
@@ -358,13 +358,7 @@ button{font-family:inherit;cursor:pointer}
     <div class="grows" id="in-garbage-rows"></div>
     <h3 class="psec">予定・タスク</h3>
     <label>予定・タスクのデータURL（today.json。空欄なら標準の場所から取得）<input id="in-todayurl" placeholder="https://raw.githubusercontent.com/yyoossk/echoshow5/main/data/today.json"></label>
-    <label>予定の取得元（iCal の URL は鍵なので、他人には見せないでください）
-      <select id="in-calsource" style="width:100%;margin-top:4px;background:#16224a;border:1px solid #335;color:#fff;border-radius:8px;padding:8px 10px;font-size:14px">
-        <option value="off">なし（today.json の予定を使う）</option>
-        <option value="google">Google カレンダー</option>
-        <option value="yahoo">Yahoo!カレンダー</option>
-      </select>
-    </label>
+    <label>予定は Google と Yahoo! の両方を読みます（URL を入れた方だけが対象です。両方入れれば両方同期します。iCal の URL は鍵なので、他人には見せないでください）</label>
     <label>Google カレンダーの iCal URL（Google カレンダーの設定→対象カレンダー→「iCal 形式の秘密のアドレス」）<input id="in-calgoogle" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"></label>
     <label>Yahoo!カレンダーの iCal URL（Yahoo!カレンダーの設定で共有・同期用の URL を発行）<input id="in-calyahoo" placeholder="https://…ics"></label>
     <label>リマインダー（1行ずつ「2026-11-26:権利付最終日」または毎年なら「11-26:誕生日」。当日と前日に表示）<textarea id="in-reminders" rows="3" placeholder="2026-12-31:大掃除&#10;04-01:記念日"></textarea></label>
@@ -883,16 +877,36 @@ function fetchTextWithFallback(url){
   });
 }
 function fetchCalendar(){
-  var src = store.calSource || "off";
-  var url = src === "google" ? (store.calGoogleUrl || "") : src === "yahoo" ? (store.calYahooUrl || "") : "";
-  if (!url) { calEvents = null; renderTodayBlock(); return; }
-  fetchTextWithFallback(url).then(function(text){
-    calEvents = { date: dkeyOf(new Date()), list: parseIcsEvents(text, new Date()) };
-    buildMonthDays(text);
-    try { localStorage.setItem(LS + "-cal", JSON.stringify(calEvents)); } catch(e){}
+  var urls = [];
+  if (store.calGoogleUrl) urls.push(store.calGoogleUrl);
+  if (store.calYahooUrl) urls.push(store.calYahooUrl);
+  if (!urls.length) { calEvents = null; renderTodayBlock(); return; }
+  Promise.all(urls.map(function(u){
+    return fetchTextWithFallback(u).catch(function(){ return ""; });
+  })).then(function(texts){
+    var list = [], month = {}, seen = {};
+    texts.forEach(function(text){
+      if (!text) return;
+      parseIcsEvents(text, new Date()).forEach(function(e){
+        var k = (e.time || "") + "|" + e.title;
+        if (seen[k]) return;
+        seen[k] = 1; list.push(e);
+      });
+      var mm = monthMapFor(text);
+      Object.keys(mm).forEach(function(k){ month[k] = 1; });
+    });
+    list.sort(function(a, b){ return (a.time || "00:00") < (b.time || "00:00") ? -1 : 1; });
+    calEvents = { date: dkeyOf(new Date()), list: list };
+    calMonthDays = month;
+    try { localStorage.setItem(LS + "-cal", JSON.stringify({ date: calEvents.date, list: list, month: month })); } catch(e){}
     renderTodayBlock();
   }).catch(function(){
-    if (!calEvents) { try { calEvents = JSON.parse(localStorage.getItem(LS + "-cal") || "null"); } catch(e){ calEvents = null; } }
+    if (!calEvents) {
+      try {
+        var c = JSON.parse(localStorage.getItem(LS + "-cal") || "null");
+        if (c) { calEvents = { date: c.date, list: c.list }; if (c.month) calMonthDays = c.month; }
+      } catch(e){ calEvents = null; }
+    }
     renderTodayBlock();
   });
 }
@@ -1029,18 +1043,18 @@ function parseIcsRaw(text){
   return evs;
 }
 var calMonthDays = {};
-function buildMonthDays(text){
+function monthMapFor(text){
+  var map = {};
   try {
     var evs = parseIcsRaw(text);
     var now = new Date(), y = now.getFullYear(), m = now.getMonth();
     var dim = new Date(y, m + 1, 0).getDate();
-    var map = {};
     for (var d = 1; d <= dim; d++) {
       var day = new Date(y, m, d);
       for (var i = 0; i < evs.length; i++) { if (icsOccursOn(evs[i], day)) { map[dkeyOf(day)] = 1; break; } }
     }
-    calMonthDays = map;
   } catch(e){}
+  return map;
 }
 function renderCal(){
   var grid = document.getElementById("cal-grid");
@@ -1489,7 +1503,7 @@ function scheduleWakeRestart(){
   var lived = Date.now() - wakeStartedAt;
   var delay;
   if (lived < 2500) { wakeFail++; delay = Math.min(2000 * Math.pow(2, wakeFail - 1), 30000); }
-  else { wakeFail = 0; delay = 800; }
+  else { wakeFail = 0; delay = 2500; }
   if (wakeTimer) clearTimeout(wakeTimer);
   wakeTimer = setTimeout(wakeTick, delay);
 }
@@ -1559,7 +1573,7 @@ function startWake(){
   if (uiBusy()) return;
   try {
     wakeRecog = new SR();
-    wakeRecog.lang = "ja-JP"; wakeRecog.interimResults = true; wakeRecog.continuous = false;
+    wakeRecog.lang = "ja-JP"; wakeRecog.interimResults = true; wakeRecog.continuous = true;
     wakeRecog.onresult = function(ev){
       wakeFail = 0;
       var ww = wakeWord(); if (!ww) return;
@@ -1612,7 +1626,6 @@ document.getElementById("gear").addEventListener("click", function(){
   document.getElementById("in-wakeword").value = store.wakeWord || "";
   document.getElementById("in-wakeon").checked = store.wakeOn !== "0";
   document.getElementById("in-todayurl").value = store.todayUrl || "";
-  document.getElementById("in-calsource").value = store.calSource || "off";
   document.getElementById("in-calgoogle").value = store.calGoogleUrl || "";
   document.getElementById("in-calyahoo").value = store.calYahooUrl || "";
   document.getElementById("in-reminders").value = store.reminders || "";
@@ -1669,7 +1682,6 @@ document.getElementById("btn-save").addEventListener("click", function(){
   store.wakeWord = document.getElementById("in-wakeword").value.trim();
   store.wakeOn = document.getElementById("in-wakeon").checked ? "1" : "0";
   store.todayUrl = document.getElementById("in-todayurl").value.trim();
-  store.calSource = document.getElementById("in-calsource").value;
   store.calGoogleUrl = document.getElementById("in-calgoogle").value.trim();
   store.calYahooUrl = document.getElementById("in-calyahoo").value.trim();
   store.reminders = document.getElementById("in-reminders").value;
