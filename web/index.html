@@ -59,6 +59,7 @@ button{font-family:inherit;cursor:pointer}
 #scr-dash .news .nitem .ttl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 5px rgba(0,0,0,.9)}
 #scr-dash .news .nitem .src{flex:none;background:rgba(8,12,26,.78);border-radius:7px;padding:3px 9px;font-size:11px}
 #scr-dash .news .nitem{cursor:pointer}
+#scr-dash .news .nitem a.ttl{color:inherit;text-decoration:none}
 #scr-dash .news .nitem .spk{flex:none;font-size:12px;opacity:.8}
 /* 今日の予定・タスク・リマインダー */
 #today{display:none;margin-top:8px;width:430px}
@@ -492,7 +493,8 @@ function parseNews(xmlText){
   var items = doc.querySelectorAll("item"), out = [];
   items.forEach(function(it){
     var t = it.querySelector("title");
-    if (t && t.textContent) out.push(t.textContent.trim());
+    var l = it.querySelector("link");
+    if (t && t.textContent) out.push({ title: t.textContent.trim(), link: l ? l.textContent.trim() : "" });
   });
   return out;
 }
@@ -504,11 +506,7 @@ var NEWS_PRESETS = [
   { label:"エンタメ", src:"Yahoo!ニュース", url:"https://news.yahoo.co.jp/rss/topics/entertainment.xml" },
   { label:"スポーツ", src:"Yahoo!ニュース", url:"https://news.yahoo.co.jp/rss/topics/sports.xml" },
   { label:"科学", src:"Yahoo!ニュース", url:"https://news.yahoo.co.jp/rss/topics/science.xml" },
-  { label:"Yahoo IT", src:"Yahoo!ニュース", url:"https://news.yahoo.co.jp/rss/topics/it.xml" },
-  { label:"AI", src:"ITmedia AI+", url:"https://rss.itmedia.co.jp/rss/2.0/aiplus.xml" },
-  { label:"PC", src:"ITmedia PC USER", url:"https://rss.itmedia.co.jp/rss/2.0/pcuser.xml" },
-  { label:"工作", src:"MONOist", url:"https://rss.itmedia.co.jp/rss/2.0/monoist.xml" },
-  { label:"IT", src:"ITmedia NEWS", url:"https://rss.itmedia.co.jp/rss/2.0/news_bursts.xml" }
+  { label:"Yahoo IT", src:"Yahoo!ニュース", url:"https://news.yahoo.co.jp/rss/topics/it.xml" }
 ];
 function newsCats(){ return Array.isArray(store.newsCats) ? store.newsCats : []; }
 var newsCat = "", newsCache = {};
@@ -571,12 +569,17 @@ function renderNews(list){
   var el = document.getElementById("news-list");
   if (!list.length) { el.innerHTML = '<div class="nitem">ニュースを取得できませんでした</div>'; return; }
   var limit = document.getElementById("scr-dash").classList.contains("has-today") ? 2 : 3;
-  el.innerHTML = list.slice(0,limit).map(function(t){
-    return '<div class="nitem"><span class="cat">' + cat.label + '</span><span class="ttl">' +
-      t.replace(/</g,"&lt;") + '</span><span class="spk">🔊</span><span class="src">' + cat.src + '</span></div>';
+  el.innerHTML = list.slice(0,limit).map(function(it){
+    var title = String((it && it.title) || "").replace(/</g,"&lt;");
+    var ttl = (it && it.link)
+      ? '<a class="ttl" href="' + it.link.replace(/"/g, "%22") + '" target="_blank" rel="noopener">' + title + '</a>'
+      : '<span class="ttl">' + title + '</span>';
+    return '<div class="nitem"><span class="cat">' + cat.label + '</span>' + ttl +
+      '<span class="spk">🔊</span><span class="src">' + cat.src + '</span></div>';
   }).join("");
   el.querySelectorAll(".nitem").forEach(function(n, i){
-    n.addEventListener("click", function(){ speak(list[i]); });
+    var spk = n.querySelector(".spk");
+    if (spk) spk.addEventListener("click", function(ev){ ev.stopPropagation(); speak(list[i].title); });
   });
 }
 function fetchWithTimeout(url, ms){
@@ -590,8 +593,8 @@ function fetchNewsList(cat){
   return fetchWithTimeout("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(cat.url), 9000)
     .then(function(r){ return r.json(); })
     .then(function(j){
-      var list = (j.items || []).map(function(it){ return it.title; })
-        .filter(function(t){ return t; });
+      var list = (j.items || []).map(function(it){ return { title: it.title, link: it.link || "" }; })
+        .filter(function(x){ return x.title; });
       if (!list.length) throw new Error("empty");
       return list;
     })
@@ -996,14 +999,17 @@ function startListen(){
   if (SR) {
     try {
       recog = new SR(); recog.lang = "ja-JP"; recog.interimResults = true; recog.continuous = true;
+      var handledFinals = 0;
       recog.onresult = function(ev){
-        var txt = "", finalTxt = "";
-        for (var i = 0; i < ev.results.length; i++) {
-          txt += ev.results[i][0].transcript;
-          if (ev.results[i].isFinal) finalTxt = ev.results[i][0].transcript;
-        }
+        var txt = "";
+        for (var i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
         document.getElementById("heard").textContent = txt;
-        if (finalTxt) answerCommand(finalTxt);
+        for (var j = handledFinals; j < ev.results.length; j++) {
+          if (ev.results[j].isFinal) {
+            handledFinals = j + 1;
+            answerCommand(ev.results[j][0].transcript);
+          }
+        }
       };
       recog.onend = function(){ if (store.mode === "listen" && recog) { try { recog.start(); } catch(e){} } };
       recog.start();
@@ -1075,7 +1081,7 @@ function answerCommand(txt){
     ans = lastWx ? ("今は" + lastWx.cond + "、" + lastWx.temp + "度です。最高" + lastWx.hi + "度、最低" + lastWx.lo + "度です。")
                  : "天気はまだ取得できていません。";
   } else if (/ニュース/.test(txt)) {
-    ans = lastNews.length ? ("ニュースです。" + lastNews.slice(0,2).join("。") + "。") : "ニュースはまだ取得できていません。";
+    ans = lastNews.length ? ("ニュースです。" + lastNews.slice(0,2).map(function(x){ return x.title || x; }).join("。") + "。") : "ニュースはまだ取得できていません。";
   } else if (/おはよう/.test(txt)) { ans = "おはようございます。";
   } else if (/こんにちは/.test(txt)) { ans = "こんにちは。";
   } else if (/こんばんは/.test(txt)) { ans = "こんばんは。";
@@ -1086,6 +1092,12 @@ function answerCommand(txt){
   var h = document.getElementById("heard");
   h.textContent = txt + "\n→ " + ans;
   speak(ans);
+  if (store.mode === "listen") {
+    if (window._ansTimer) clearTimeout(window._ansTimer);
+    window._ansTimer = setTimeout(function(){
+      if (store.mode === "listen") show(window._wakeFrom || "dash");
+    }, 9000);
+  }
 }
 function startWake(){
   if (store.wakeOn === "0") { pill("", "ウェイクワード：OFF"); return; }
@@ -1099,20 +1111,20 @@ function startWake(){
     wakeRecog.onresult = function(ev){
       var ww = wakeWord(); if (!ww) return;
       for (var i = ev.resultIndex; i < ev.results.length; i++) {
-        var t = (ev.results[i][0].transcript || "").replace(/\s/g, "");
-        var pos = t.indexOf(ww);
-        if (pos >= 0) {
-          var rest = t.slice(pos + ww.length).replace(/^[、,。\s]+/, "");
-          pill("hit", "ウェイクワード検知：" + ww);
-          chime();
-          stopWake();
-          show("listen");
-          if (rest.length >= 2) {
-            document.getElementById("heard").textContent = rest;
-            setTimeout(function(){ answerCommand(rest); }, 250);
-          }
-          return;
+        if (!ev.results[i].isFinal) continue;
+        var t = (ev.results[i][0].transcript || "").replace(/\s/g, "").replace(/^[、,。・…]+/, "");
+        if (t.indexOf(ww) !== 0) continue;
+        var rest = t.slice(ww.length).replace(/^[、,。\s]+/, "");
+        pill("hit", "ウェイクワード検知：" + ww);
+        chime();
+        window._wakeFrom = store.mode;
+        stopWake();
+        show("listen");
+        if (rest.length >= 2) {
+          document.getElementById("heard").textContent = rest;
+          setTimeout(function(){ answerCommand(rest); }, 250);
         }
+        return;
       }
     };
     wakeRecog.onend = function(){ if (wakeActive && store.mode !== "listen") { try { wakeRecog.start(); } catch(e){} } };
