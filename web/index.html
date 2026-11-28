@@ -51,6 +51,9 @@ button{font-family:inherit;cursor:pointer}
 #scr-dash .news .ntabs .nlab i{color:#57e6a3;font-style:normal}
 #scr-dash .news .ntabs button{background:rgba(10,18,40,.55);color:#e8eefc;border:1px solid rgba(255,255,255,.28);border-radius:9px;padding:5px 10px;font-size:12.5px;flex:none;white-space:nowrap}
 #scr-dash .news .ntabs button.sel{background:rgba(38,110,92,.9);border-color:rgba(87,230,163,.65)}
+.nset-row{display:flex;gap:6px;align-items:center;margin:4px 0;font-size:13.5px}
+.nset-row button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:6px 14px;font-size:12.5px;flex:none}
+.nset-row button:disabled{opacity:.45}
 #scr-dash .news .nitem{display:flex;gap:9px;align-items:center;font-size:14.5px;margin-top:8px}
 #scr-dash .news .nitem .cat{flex:none;width:36px;font-size:12px;opacity:.75}
 #scr-dash .news .nitem .ttl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 5px rgba(0,0,0,.9)}
@@ -248,6 +251,12 @@ button{font-family:inherit;cursor:pointer}
     <label>Google カレンダーの iCal URL（Google カレンダーの設定→対象カレンダー→「iCal 形式の秘密のアドレス」）<input id="in-calgoogle" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"></label>
     <label>Yahoo!カレンダーの iCal URL（Yahoo!カレンダーの設定で共有・同期用の URL を発行）<input id="in-calyahoo" placeholder="https://…ics"></label>
     <label>リマインダー（1行ずつ「2026-11-26:権利付最終日」または毎年なら「11-26:誕生日」。当日と前日に表示）<textarea id="in-reminders" rows="3" placeholder="2026-12-31:大掃除&#10;04-01:記念日"></textarea></label>
+    <label>ニュースのタグ（画面に出るのは、ここで選んだタグだけです。候補から追加するか、RSS の URL を自分で追加できます）</label>
+    <div id="news-cur"></div>
+    <div id="news-presets" style="margin-top:8px"></div>
+    <label>自分のタグの名前<input id="in-newsname" placeholder="例：ねとらぼ"></label>
+    <label>自分のタグの RSS URL<input id="in-newsurl" placeholder="https://…xml"></label>
+    <div class="row"><button id="btn-newsadd" type="button">タグを追加</button></div>
     <label>場所の名前（天気の見出し）<input id="in-locname" placeholder="例：板橋区"></label>
     <label>緯度（空欄なら東京）<input id="in-lat" inputmode="decimal" placeholder="35.68"></label>
     <label>経度（空欄なら東京）<input id="in-lon" inputmode="decimal" placeholder="139.69"></label>
@@ -267,7 +276,7 @@ button{font-family:inherit;cursor:pointer}
     <label>ラジオのURL（1行に1つ「名前|URL」。空欄のボタンは押しても鳴りません）</label>
     <div id="radio-inputs"></div>
     <div class="row"><button id="btn-save">保存して閉じる</button><button id="btn-close">閉じる</button><button id="btn-clearimg">画像を消す</button></div>
-    <p class="note">天気は Open-Meteo（キー不要）から30分ごと、ニュースは Yahoo!ニュース RSS から15分ごとに取得します。直接取得できない環境では公開プロキシ経由に切り替えます。<br>音声の聞き取りは Chrome の音声認識（対応環境のみ）を使います。非対応の環境ではマイクの音量で波形だけ動きます。母艦PC側で Whisper 等につなぐ場合は VoxMate 方式（README参照）がおすすめです。</p>
+    <p class="note">天気は Open-Meteo（キー不要）から30分ごと、ニュースは選んだタグの RSS から15分ごとに取得します。直接取得できない環境では公開プロキシ経由に切り替えます。<br>音声の聞き取りは Chrome の音声認識（対応環境のみ）を使います。非対応の環境ではマイクの音量で波形だけ動きます。母艦PC側で Whisper 等につなぐ場合は VoxMate 方式（README参照）がおすすめです。</p>
   </div>
 
 </div></div>
@@ -487,31 +496,77 @@ function parseNews(xmlText){
   });
   return out;
 }
-var NEWS_CATS = [
-  { id:"all",   label:"全体", src:"Yahoo!ニュース",   url:"https://news.yahoo.co.jp/rss/topics/top-picks.xml" },
-  { id:"world", label:"世界", src:"Yahoo!ニュース",   url:"https://news.yahoo.co.jp/rss/topics/world.xml" },
-  { id:"ai",    label:"AI",   src:"ITmedia AI+",      url:"https://rss.itmedia.co.jp/rss/2.0/aiplus.xml" },
-  { id:"pc",    label:"PC",   src:"ITmedia PC USER",  url:"https://rss.itmedia.co.jp/rss/2.0/pcuser.xml" },
-  { id:"craft", label:"工作", src:"MONOist",          url:"https://rss.itmedia.co.jp/rss/2.0/monoist.xml" },
-  { id:"it",    label:"IT",   src:"ITmedia NEWS",     url:"https://rss.itmedia.co.jp/rss/2.0/news_bursts.xml" }
+var NEWS_PRESETS = [
+  { label:"全体", src:"Yahoo!ニュース", url:"https://news.yahoo.co.jp/rss/topics/top-picks.xml" },
+  { label:"国内", src:"Yahoo!ニュース", url:"https://news.yahoo.co.jp/rss/topics/domestic.xml" },
+  { label:"世界", src:"Yahoo!ニュース", url:"https://news.yahoo.co.jp/rss/topics/world.xml" },
+  { label:"経済", src:"Yahoo!ニュース", url:"https://news.yahoo.co.jp/rss/topics/business.xml" },
+  { label:"エンタメ", src:"Yahoo!ニュース", url:"https://news.yahoo.co.jp/rss/topics/entertainment.xml" },
+  { label:"スポーツ", src:"Yahoo!ニュース", url:"https://news.yahoo.co.jp/rss/topics/sports.xml" },
+  { label:"科学", src:"Yahoo!ニュース", url:"https://news.yahoo.co.jp/rss/topics/science.xml" },
+  { label:"Yahoo IT", src:"Yahoo!ニュース", url:"https://news.yahoo.co.jp/rss/topics/it.xml" },
+  { label:"AI", src:"ITmedia AI+", url:"https://rss.itmedia.co.jp/rss/2.0/aiplus.xml" },
+  { label:"PC", src:"ITmedia PC USER", url:"https://rss.itmedia.co.jp/rss/2.0/pcuser.xml" },
+  { label:"工作", src:"MONOist", url:"https://rss.itmedia.co.jp/rss/2.0/monoist.xml" },
+  { label:"IT", src:"ITmedia NEWS", url:"https://rss.itmedia.co.jp/rss/2.0/news_bursts.xml" }
 ];
-var newsCat = "craft", newsCache = {};
+function newsCats(){ return Array.isArray(store.newsCats) ? store.newsCats : []; }
+var newsCat = "", newsCache = {};
+function curCat(){
+  var cs = newsCats();
+  return cs.find(function(c){ return c.url === newsCat; }) || cs[0] || null;
+}
 function buildNewsTabs(){
   var box = document.getElementById("ntabs");
-  NEWS_CATS.forEach(function(c){
+  box.innerHTML = "";
+  var cs = newsCats();
+  if (cs.length && !cs.some(function(c){ return c.url === newsCat; })) newsCat = cs[0].url;
+  cs.forEach(function(c){
     var b = document.createElement("button");
-    b.textContent = c.label; b.setAttribute("data-cat", c.id);
-    if (c.id === newsCat) b.className = "sel";
+    b.textContent = c.label; b.setAttribute("data-cat", c.url);
+    if (c.url === newsCat) b.className = "sel";
     b.addEventListener("click", function(){
-      newsCat = c.id;
+      newsCat = c.url;
       box.querySelectorAll("button").forEach(function(x){ x.classList.toggle("sel", x.getAttribute("data-cat") === newsCat); });
       loadNews();
     });
     box.appendChild(b);
   });
 }
+function renderNewsSettings(){
+  var cur = document.getElementById("news-cur");
+  var cs = newsCats();
+  cur.innerHTML = cs.length ? "" : '<div style="font-size:13px;opacity:.75">（タグはまだありません。下の候補から追加してください）</div>';
+  cs.forEach(function(c){
+    var row = document.createElement("div"); row.className = "nset-row";
+    var nm = document.createElement("span"); nm.textContent = c.label + "（" + c.src + "）"; nm.style.flex = "1";
+    var del = document.createElement("button"); del.type = "button"; del.textContent = "削除";
+    del.addEventListener("click", function(){
+      store.newsCats = newsCats().filter(function(x){ return x.url !== c.url; });
+      if (newsCat === c.url) newsCat = "";
+      save(); renderNewsSettings(); buildNewsTabs(); loadNews();
+    });
+    row.appendChild(nm); row.appendChild(del); cur.appendChild(row);
+  });
+  var pre = document.getElementById("news-presets");
+  pre.innerHTML = "";
+  NEWS_PRESETS.forEach(function(p){
+    var row = document.createElement("div"); row.className = "nset-row";
+    var nm = document.createElement("span"); nm.textContent = p.label + "（" + p.src + "）"; nm.style.flex = "1";
+    var added = newsCats().some(function(x){ return x.url === p.url; });
+    var b = document.createElement("button"); b.type = "button"; b.textContent = added ? "追加済み" : "追加";
+    b.disabled = added;
+    b.addEventListener("click", function(){
+      store.newsCats = newsCats().concat([{label:p.label, src:p.src, url:p.url}]);
+      if (!newsCat) newsCat = p.url;
+      save(); renderNewsSettings(); buildNewsTabs(); loadNews();
+    });
+    row.appendChild(nm); row.appendChild(b); pre.appendChild(row);
+  });
+}
 function renderNews(list){
-  var cat = NEWS_CATS.find(function(c){ return c.id === newsCat; }) || NEWS_CATS[0];
+  var cat = curCat();
+  if (!cat) { document.getElementById("news-list").innerHTML = '<div class="nitem">ニュースのタグがありません。⚙設定から追加してください</div>'; return; }
   lastNews = list.slice();
   var el = document.getElementById("news-list");
   if (!list.length) { el.innerHTML = '<div class="nitem">ニュースを取得できませんでした</div>'; return; }
@@ -562,12 +617,13 @@ function fetchNewsList(cat){
     });
 }
 function loadNews(){
-  var cat = NEWS_CATS.find(function(c){ return c.id === newsCat; }) || NEWS_CATS[0];
-  if (newsCache[cat.id]) { renderNews(newsCache[cat.id]); return; }
+  var cat = curCat();
+  if (!cat) { renderNews([]); return; }
+  if (newsCache[cat.url]) { renderNews(newsCache[cat.url]); return; }
   document.getElementById("news-list").innerHTML = '<div class="nitem">読み込み中…</div>';
   fetchNewsList(cat).then(function(list){
-    newsCache[cat.id] = list; if (newsCat === cat.id) renderNews(list);
-  }).catch(function(){ if (newsCat === cat.id) renderNews([]); });
+    newsCache[cat.url] = list; if (curCat() && curCat().url === cat.url) renderNews(list);
+  }).catch(function(){ if (curCat() && curCat().url === cat.url) renderNews([]); });
 }
 buildNewsTabs();
 loadNews(); setInterval(function(){ newsCache = {}; loadNews(); }, 15*60*1000);
@@ -1096,9 +1152,21 @@ document.getElementById("gear").addEventListener("click", function(){
   document.getElementById("in-calyahoo").value = store.calYahooUrl || "";
   document.getElementById("in-reminders").value = store.reminders || "";
   document.getElementById("in-slidemin").value = store.slideMin || "60";
-  buildRadio(); panel.classList.add("on");
+  buildRadio(); renderNewsSettings(); panel.classList.add("on");
 });
 document.getElementById("btn-close").addEventListener("click", function(){ panel.classList.remove("on"); });
+document.getElementById("btn-newsadd").addEventListener("click", function(){
+  var name = document.getElementById("in-newsname").value.trim();
+  var url = document.getElementById("in-newsurl").value.trim();
+  if (!name || !/^https?:\/\//.test(url)) { toast("名前と RSS の URL（http…）を入れてください"); return; }
+  if (newsCats().some(function(x){ return x.url === url; })) { toast("その URL は追加済みです"); return; }
+  var src = url; try { src = new URL(url).hostname; } catch(e){}
+  store.newsCats = newsCats().concat([{label:name, src:src, url:url}]);
+  if (!newsCat) newsCat = url;
+  document.getElementById("in-newsname").value = "";
+  document.getElementById("in-newsurl").value = "";
+  save(); renderNewsSettings(); buildNewsTabs(); loadNews(); toast("タグを追加しました");
+});
 document.getElementById("btn-clearimg").addEventListener("click", function(){
   delete store.charaImg; delete store.charaImgs; delete store.bgImg; delete store.dashImg; save(); applyImages(); toast("保存した画像を消しました");
 });
