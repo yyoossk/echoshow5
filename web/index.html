@@ -252,7 +252,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- 聞き取り -->
   <section class="screen" id="scr-listen">
     <div class="lhead">
-      <button class="back" id="listen-back">‹ ダッシュボード</button>
+      <button class="back" id="listen-back">‹ ホーム</button>
       <div class="who"><img id="listen-face" alt=""><div><div class="nm" id="listen-name">Sarah</div><div class="st">聞いています</div></div></div>
       <div class="ltime" id="listen-time">--:--</div>
     </div>
@@ -314,7 +314,7 @@ button{font-family:inherit;cursor:pointer}
   </section>
 
   <div id="pager">
-    <button data-go="dash" aria-label="ダッシュボード"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11.2 12 4l8.5 7.2"/><path d="M5.8 9.8V20h12.4V9.8"/><path d="M9.8 20v-5.2h4.4V20"/></svg></button>
+    <button data-go="dash" aria-label="ホーム"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11.2 12 4l8.5 7.2"/><path d="M5.8 9.8V20h12.4V9.8"/><path d="M9.8 20v-5.2h4.4V20"/></svg></button>
     <button data-go="music" aria-label="音楽"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18.2V6.4L20 4.2v11.6"/><circle cx="6.8" cy="18.2" r="2.7"/><circle cx="17.3" cy="15.8" r="2.7"/></svg></button>
     <button data-go="radio" aria-label="ラジオ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5 17.5 6.5"/><rect x="3" y="11" width="18" height="9" rx="1.6"/><circle cx="8.2" cy="15.5" r="1.9"/><path d="M13.2 14h5M13.2 17h5"/></svg></button>
   </div>
@@ -326,15 +326,16 @@ button{font-family:inherit;cursor:pointer}
   <!-- 設定 -->
   <div id="panel">
     <h2>設定</h2>
-    <div class="row" id="mode-row">
-      <button data-mode="dash">画面1 ダッシュボード</button>
-      <button data-mode="listen">聞き取り</button>
-      <button data-mode="music">音楽</button>
-      <button data-mode="radio">ラジオ</button>
+    <div class="row" id="set-tabs">
+      <button data-tab="home" class="sel">ホーム</button>
+      <button data-tab="music">音楽</button>
+      <button data-tab="radio">ラジオ</button>
+      <button data-tab="listen">聞き取り</button>
     </div>
-    <h3 class="psec">画面・曜日メモ</h3>
-    <label>画面1のタイトル（空欄なら何も出ません）<input id="in-title" placeholder="例：おかえりなさい"></label>
-    <label>曜日ごとのメモ（今日と明日の分が画面1に出ます。ごみ出しでも予定でも何でも書けます）</label>
+    <div class="tabpage" id="tab-home">
+    <h3 class="psec">曜日メモ</h3>
+    <label>ホームのタイトル（空欄なら何も出ません）<input id="in-title" placeholder="例：おかえりなさい"></label>
+    <label>曜日ごとのメモ（今日と明日の分がホームに出ます。ごみ出しでも予定でも何でも書けます）</label>
     <div class="grows" id="in-garbage-rows"></div>
     <h3 class="psec">予定・タスク</h3>
     <label>予定・タスクのデータURL（today.json。空欄なら標準の場所から取得）<input id="in-todayurl" placeholder="https://raw.githubusercontent.com/yyoossk/echoshow5/main/data/today.json"></label>
@@ -359,14 +360,26 @@ button{font-family:inherit;cursor:pointer}
     <label>場所の名前（天気の見出し）<input id="in-locname" placeholder="例：板橋区"></label>
     <label>緯度（空欄なら東京）<input id="in-lat" inputmode="decimal" placeholder="35.68"></label>
     <label>経度（空欄なら東京）<input id="in-lon" inputmode="decimal" placeholder="139.69"></label>
+    </div>
+    <div class="tabpage" id="tab-music" style="display:none">
+    <h3 class="psec">音楽ファイルプレイヤー</h3>
+    <label>プレイヤーの音量（音楽画面の音量と同じです）<input id="in-fpvol" type="range" min="0" max="100" value="80"></label>
+    <p class="note">再生とファイルの追加は、右下の音符アイコン（音楽画面）から行います。</p>
+    </div>
+    <div class="tabpage" id="tab-radio" style="display:none">
+    <h3 class="psec">ラジオ</h3>
+    <label>ラジオの音量（ラジオ画面の音量と同じです）<input id="in-radiovol" type="range" min="0" max="100" value="80"></label>
+    <label>ラジオのURL（1行に1つ「名前|URL」。最初から無料の配信が入っています。書き換えもできます。空欄にしたボタンは鳴りません）</label>
+    <div id="radio-inputs"></div>
+    </div>
+    <div class="tabpage" id="tab-listen" style="display:none">
     <h3 class="psec">呼びかけ・キャラクター</h3>
     <label>キャラクター名（聞き取り画面）<input id="in-charname" placeholder="Sarah"></label>
     <label>ウェイクワード（この言葉で呼びかけると聞き取り画面になります）<input id="in-wakeword" placeholder="アレクサ"></label>
     <label style="display:flex;gap:8px;align-items:center;font-size:13.5px;opacity:1"><input id="in-wakeon" type="checkbox" style="width:auto;margin:0"> ウェイクワードを有効にする</label>
     <label>キャラクター画像（聞き取り画面の顔に使います。GIF・WebP は動くまま保存されます。この端末に保存されます）<input id="in-chara" type="file" accept="image/*" multiple></label>
-    <h3 class="psec">ラジオ</h3>
-    <label>ラジオのURL（1行に1つ「名前|URL」。最初から無料の配信が入っています。書き換えもできます。空欄にしたボタンは鳴りません）</label>
-    <div id="radio-inputs"></div>
+    <div class="row"><button id="btn-open-listen" type="button">聞き取り画面を開く</button></div>
+    </div>
     <div class="row"><button id="btn-save">保存して閉じる</button><button id="btn-close">閉じる</button><button id="btn-wizard" type="button">初期設定を開く</button><button id="btn-clearimg">画像を消す</button></div>
     <p class="note">天気は Open-Meteo（キー不要）から30分ごと、ニュースは選んだタグの RSS から15分ごとに取得します。直接取得できない環境では公開プロキシ経由に切り替えます。<br>音声の聞き取りは Chrome の音声認識（対応環境のみ）を使います。非対応の環境ではマイクの音量で波形だけ動きます。母艦PC側で Whisper 等につなぐ場合は VoxMate 方式（README参照）がおすすめです。</p>
   </div>
@@ -439,9 +452,6 @@ function show(mode){
     document.getElementById("scr-"+m).classList.toggle("on", m===mode);
   });
   store.mode = mode; save();
-  document.querySelectorAll("#mode-row button").forEach(function(b){
-    b.classList.toggle("sel", b.getAttribute("data-mode")===mode);
-  });
   document.querySelectorAll("#pager button").forEach(function(b){
     b.classList.toggle("sel", b.getAttribute("data-go")===mode);
   });
@@ -458,8 +468,16 @@ function charaListAll(){
   if (store.charaImg) return [store.charaImg];
   return [CONFIG.charaFile];
 }
-document.querySelectorAll("#mode-row button").forEach(function(b){
-  b.addEventListener("click", function(){ show(b.getAttribute("data-mode")); });
+function showSetTab(name){
+  ["home","music","radio","listen"].forEach(function(t){
+    document.getElementById("tab-" + t).style.display = (t === name) ? "" : "none";
+  });
+  document.querySelectorAll("#set-tabs button").forEach(function(b){
+    b.classList.toggle("sel", b.getAttribute("data-tab") === name);
+  });
+}
+document.querySelectorAll("#set-tabs button").forEach(function(b){
+  b.addEventListener("click", function(){ showSetTab(b.getAttribute("data-tab")); });
 });
 document.getElementById("micbtn").addEventListener("click", function(){ show("listen"); });
 document.getElementById("listen-back").addEventListener("click", function(){ show("dash"); });
@@ -1506,9 +1524,12 @@ document.getElementById("gear").addEventListener("click", function(){
   document.getElementById("in-calgoogle").value = store.calGoogleUrl || "";
   document.getElementById("in-calyahoo").value = store.calYahooUrl || "";
   document.getElementById("in-reminders").value = store.reminders || "";
+  document.getElementById("in-fpvol").value = store.fpVol || "80";
+  document.getElementById("in-radiovol").value = store.musicVol || "80";
   buildRadioInputs(); renderNewsSettings(); panel.classList.add("on"); stopWake();
 });
 document.getElementById("btn-close").addEventListener("click", function(){ panel.classList.remove("on"); startWake(); });
+document.getElementById("btn-open-listen").addEventListener("click", function(){ panel.classList.remove("on"); show("listen"); });
 document.getElementById("btn-newsadd").addEventListener("click", function(){
   var name = document.getElementById("in-newsname").value.trim();
   var url = document.getElementById("in-newsurl").value.trim();
@@ -1561,6 +1582,10 @@ document.getElementById("btn-save").addEventListener("click", function(){
   store.calGoogleUrl = document.getElementById("in-calgoogle").value.trim();
   store.calYahooUrl = document.getElementById("in-calyahoo").value.trim();
   store.reminders = document.getElementById("in-reminders").value;
+  store.fpVol = document.getElementById("in-fpvol").value;
+  fplayer.volume = Number(store.fpVol) / 100; fpVol.value = store.fpVol;
+  store.musicVol = document.getElementById("in-radiovol").value;
+  player.volume = Number(store.musicVol) / 100; npVol.value = store.musicVol;
   var jobs = [];
   var fc = document.getElementById("in-chara");
   if (fc.files && fc.files.length) {
