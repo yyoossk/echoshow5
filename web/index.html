@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ふたりの時間 - Echo Show 5 フロントエンド</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
+#viewport{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
+#stage{position:relative;width:960px;height:480px;flex:none;transform-origin:center center;overflow:hidden;background:#0b1530;color:#fff}
+.screen{position:absolute;inset:0;display:none}
+.screen.on{display:block}
+button{font-family:inherit;cursor:pointer}
+/* ---------- 画面1: ダッシュボード (写真1枚目型・全面イラスト背景) ---------- */
+#scr-dash{background:#0b1530}
+#scr-dash .bgimg{position:absolute;inset:0;width:960px;height:480px;object-fit:cover;object-position:center center}
+#scr-dash .shade{position:absolute;inset:0;background:linear-gradient(to right,rgba(7,13,30,.62) 0%,rgba(7,13,30,.42) 46%,rgba(7,13,30,.05) 68%,rgba(7,13,30,0) 80%),linear-gradient(to bottom,rgba(7,13,30,.35),rgba(7,13,30,0) 30%,rgba(7,13,30,0) 62%,rgba(7,13,30,.38))}
+#scr-dash .head{position:absolute;left:28px;top:20px;font-size:21px;font-weight:700;letter-spacing:.06em;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+#scr-dash .shade{position:absolute;inset:0;background:linear-gradient(to right,rgba(7,13,30,.42) 0%,rgba(7,13,30,.22) 42%,rgba(7,13,30,0) 62%),linear-gradient(to bottom,rgba(7,13,30,.25),rgba(7,13,30,0) 30%,rgba(7,13,30,0) 60%,rgba(7,13,30,.30))}
+#scr-dash .head{position:absolute;left:29px;top:24px;font-size:15px;font-weight:400;letter-spacing:.1em;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+#scr-dash .head small{display:none}
+#scr-dash .greet{display:none}
+#scr-dash .clock{position:absolute;left:26px;top:50px;font-size:120px;font-weight:800;line-height:1;letter-spacing:0;transform:scaleX(.8);transform-origin:left top;font-family:"Hiragino Maru Gothic ProN","M PLUS Rounded 1c","Hiragino Sans",sans-serif;text-shadow:0 4px 24px rgba(0,0,0,.45)}
+#scr-dash .date{position:absolute;left:30px;top:166px;font-size:17px;font-weight:600;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+#scr-dash .gomi{position:absolute;left:30px;top:196px;display:flex;font-size:13.5px;text-shadow:0 1px 6px rgba(0,0,0,.9)}
+#scr-dash .gomi .lab{opacity:.75;margin-right:8px}
+#scr-dash .gomi .val{color:#ffb45e;font-weight:700}
+#scr-dash .gomi .val.none{color:#dfe8fa;font-weight:400;opacity:.85}
+#scr-dash .gomi .tom{margin-left:140px}
+#scr-dash .wxnow{position:absolute;left:307px;top:38px;width:246px;border-left:1px solid rgba(255,255,255,.22);padding:2px 0 0 14px;text-shadow:0 1px 6px rgba(0,0,0,.85)}
+#scr-dash .wxnow .whead{font-size:15px;margin-bottom:2px}
+#scr-dash .wxnow .wrow{display:flex;align-items:center;gap:6px}
+#scr-dash .wxnow .wicon{font-size:38px;line-height:1}
+#scr-dash .wxnow .temp{font-size:60px;font-weight:800;line-height:1}
+#scr-dash .wxnow .cond{font-size:14px;line-height:1.35;max-width:62px}
+#scr-dash .wxnow .hilo{font-size:16px;margin-top:12px}
+#scr-dash .wxnow .hilo b{color:#ffb45e;font-weight:700}
+#scr-dash .wxnow .sub2{display:none}
+#scr-dash .hourlylabel{position:absolute;left:30px;top:222px;font-size:14.5px;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.9)}
+#scr-dash .hourly{position:absolute;left:30px;top:246px;display:flex;gap:7px}
+#scr-dash .hourly .hcard{width:80px;background:rgba(13,23,52,.55);border:1px solid rgba(255,255,255,.10);border-radius:12px;padding:6px 0 5px;text-align:center}
+#scr-dash .hourly .hcard.first{background:rgba(38,66,120,.72)}
+#scr-dash .hourly .hcard .hh{font-size:12px;opacity:.85}
+#scr-dash .hourly .hcard .hi{font-size:17px;margin:2px 0}
+#scr-dash .hourly .hcard .ht{font-size:19px;font-weight:800;color:#ffc06e}
+#scr-dash .hourly .hcard .hp{font-size:10px;opacity:.75;margin-top:2px}
+#scr-dash .news{position:absolute;left:30px;top:348px;width:402px}
+#scr-dash .news .ntabs{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}
+#scr-dash .news .ntabs .nlab{font-size:14px;font-weight:700;margin-right:2px;flex:none;white-space:nowrap}
+#scr-dash .news .ntabs .nlab i{color:#57e6a3;font-style:normal}
+#scr-dash .news .ntabs button{background:rgba(10,18,40,.55);color:#e8eefc;border:1px solid rgba(255,255,255,.28);border-radius:9px;padding:5px 10px;font-size:12.5px;flex:none;white-space:nowrap}
+#scr-dash .news .ntabs button.sel{background:rgba(38,110,92,.9);border-color:rgba(87,230,163,.65)}
+#scr-dash .news .nitem{display:flex;gap:9px;align-items:center;font-size:14.5px;margin-top:8px}
+#scr-dash .news .nitem .cat{flex:none;width:36px;font-size:12px;opacity:.75}
+#scr-dash .news .nitem .ttl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 5px rgba(0,0,0,.9)}
+#scr-dash .news .nitem .src{flex:none;background:rgba(8,12,26,.78);border-radius:7px;padding:3px 9px;font-size:11px}
+#scr-dash .news .nitem{cursor:pointer}
+#scr-dash .news .nitem .spk{flex:none;font-size:12px;opacity:.8}
+/* 今日の予定・タスク・リマインダー */
+#today{display:none;margin-top:8px;width:430px}
+#today .trow{display:flex;gap:7px;align-items:center;font-size:13px;line-height:1.25;margin-top:3px;text-shadow:0 1px 5px rgba(0,0,0,.9);white-space:nowrap;overflow:hidden}
+#today .trow .ic{flex:none;width:16px;text-align:center}
+#today .trow .tm{flex:none;color:#ffc06e;font-weight:700;min-width:38px}
+#today .trow .tx{flex:1;overflow:hidden;text-overflow:ellipsis}
+#today .trow.rem .tx{color:#ffb45e;font-weight:700}
+#today .trow.task{cursor:pointer}
+#today .trow.task.done .tx{text-decoration:line-through;opacity:.55}
+#today .trow.more{opacity:.7;font-size:11.5px}
+#scr-dash.has-today .clock{font-size:80px}
+#scr-dash.has-today .hourlylabel{display:none}
+#scr-dash.has-today .hourly .hcard .hp{display:none}
+/* 雨レーダー */
+#btn-radar{margin-left:12px;background:rgba(38,66,120,.72);color:#cfe3ff;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:3px 12px;font-size:12.5px;vertical-align:middle}
+#radar{position:absolute;inset:0;z-index:35;background:#0b1530;color:#fff;display:none}
+#radar.on{display:block}
+#radar .rhead{position:absolute;left:0;top:0;right:0;height:56px;display:flex;align-items:center;padding:0 20px;gap:14px}
+#radar .rtitle{font-size:17px;font-weight:700}
+#radar .rtime{font-size:13px;opacity:.75}
+#radar .rclose{margin-left:auto;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:8px 18px;font-size:14px}
+#radar-map{position:absolute;left:40px;top:62px;width:880px;height:396px;overflow:hidden;border-radius:14px;background:#12234d}
+#radar-map .tiles{position:absolute;width:768px;height:768px}
+#radar-map .tiles img{position:absolute;width:256px;height:256px;display:block;border:0}
+#radar-map .mark{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#ff5252;border:2px solid #fff;box-shadow:0 0 10px rgba(255,82,82,.8);z-index:2}
+#radar .rnote{position:absolute;left:40px;bottom:8px;font-size:11px;opacity:.6}
+#home-chara{transition:opacity .6s}
+#scr-dash .foot{display:none}
+#pager{position:absolute;right:20px;bottom:12px;z-index:22;display:flex;gap:8px}
+#pager button{width:80px;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(10,16,34,.62);color:#fff;font-size:17px}
+#pager button.sel{border-color:#57e6a3;box-shadow:0 0 0 1px rgba(87,230,163,.6),0 0 14px rgba(87,230,163,.25);background:rgba(24,60,54,.75)}
+#scr-gallery{background:#000}
+#scr-gallery img{position:absolute;inset:0;width:960px;height:480px;object-fit:contain;background:#000}
+#scr-gallery .gcap{position:absolute;left:16px;bottom:14px;background:rgba(10,16,30,.6);color:#fff;font-size:12px;padding:5px 12px;border-radius:999px;z-index:3}
+/* 左カラムは縦積み：要素同士が重なることは構造的にない */
+#dash-col{position:absolute;left:30px;top:20px;width:440px;display:flex;flex-direction:column;z-index:2}
+#scr-dash .head{position:static;font-size:15px}
+#scr-dash .clock{position:static;margin-top:6px;font-size:92px;transform:scaleX(.84)}
+#scr-dash .date{position:static;margin-top:6px;font-size:17px}
+#scr-dash .gomi{position:static;margin-top:6px}
+#scr-dash .hourlylabel{position:static;margin-top:10px}
+#scr-dash .hourly{position:static;margin-top:6px}
+#scr-dash .news{position:static;margin-top:10px;width:402px}
+/* ---------- 画面2: 待機 (昼・明るい部屋) ---------- */
+#scr-home{background:#dfe9e2}
+#scr-home .bgimg{position:absolute;inset:0;width:960px;height:480px;object-fit:cover}
+#scr-home .bgnone{position:absolute;inset:0;background:linear-gradient(115deg,#f4ecd9 0%,#e6efdf 38%,#cfe0d2 70%,#b9d2c4 100%)}
+#scr-home .bgnone:after{content:"";position:absolute;inset:0;background:radial-gradient(55% 90% at 18% 20%,rgba(255,255,255,.75),transparent 60%)}
+#scr-home .hdate{position:absolute;left:56px;top:118px;font-size:19px;font-weight:700;color:#173b33;text-shadow:0 1px 0 rgba(255,255,255,.7);z-index:2}
+#scr-home .hclock{position:absolute;left:50px;top:140px;font-size:104px;font-weight:800;color:#14332c;line-height:1;z-index:2;text-shadow:0 2px 0 rgba(255,255,255,.55)}
+#scr-home .hclock .sec{font-size:44px;font-weight:700}
+#scr-home .bubble{position:absolute;right:400px;top:100px;max-width:300px;background:rgba(255,255,255,.92);color:#20534a;border-radius:16px;padding:10px 16px;font-size:16px;z-index:3;box-shadow:0 3px 12px rgba(30,60,50,.18)}
+#scr-home .bubble:after{content:"";position:absolute;right:-9px;top:20px;border:10px solid transparent;border-left-color:rgba(255,255,255,.92);border-right:0}
+#scr-home .hchara{position:absolute;right:56px;bottom:0;height:330px;object-fit:contain;object-position:bottom center;z-index:2;border-radius:20px 20px 0 0;box-shadow:0 4px 24px rgba(30,60,50,.25)}
+#scr-home .hchara{position:absolute;right:56px;bottom:0;height:330px;object-fit:contain;object-position:bottom center;z-index:2}
+#scr-home .radio{position:absolute;left:52px;bottom:44px;z-index:3}
+#scr-home .radio .rlabel{font-size:12px;color:#2c5a4f;margin-bottom:7px;font-weight:700;letter-spacing:.15em}
+#scr-home .radio .rrow{display:flex;gap:8px;margin-top:8px}
+#scr-home .rbtn{background:rgba(255,255,255,.88);border:0;border-radius:999px;padding:9px 18px;font-size:14.5px;color:#1d4a40;box-shadow:0 2px 8px rgba(30,60,50,.15)}
+#scr-home .rbtn.playing{background:#2e7d68;color:#fff}
+/* ---------- 画面3: 聞き取り ---------- */
+#scr-listen{background:#eef3f4;color:#173b33}
+#scr-listen .lhead{position:absolute;left:0;top:0;right:0;height:74px;display:flex;align-items:center;padding:0 26px;gap:14px}
+#scr-listen .back{background:#e2eaec;border:0;border-radius:999px;padding:8px 16px;font-size:14px;color:#33545c}
+#scr-listen .who{display:flex;align-items:center;gap:10px}
+#scr-listen .who img{width:40px;height:40px;border-radius:50%;object-fit:cover;background:#cfe0d2}
+#scr-listen .who .nm{font-size:19px;font-weight:700}
+#scr-listen .who .st{font-size:12px;opacity:.65}
+#scr-listen .ltime{margin-left:auto;margin-right:60px;font-size:17px;font-weight:700}
+#scr-listen .prompt{position:absolute;left:34px;top:120px;font-size:21px}
+#scr-listen .heard{position:absolute;left:34px;top:172px;right:34px;font-size:17px;line-height:1.6;color:#20534a;min-height:56px}
+#scr-listen .lfoot{position:absolute;left:22px;right:22px;bottom:22px;background:#e2eaec;border-radius:14px;padding:14px 18px;display:flex;align-items:center;gap:18px}
+#scr-listen .lfoot .msg{font-size:14.5px;color:#2c5a4f;flex:none}
+#scr-listen .wave{display:flex;align-items:center;gap:3px;height:26px;flex:1;overflow:hidden}
+#scr-listen .wave i{display:block;width:3px;background:#5b8f83;border-radius:2px;height:4px;transition:height .12s}
+/* ---------- 共通 ---------- */
+#gear{position:absolute;right:14px;top:20px;z-index:20;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(10,16,34,.35);color:#fff;font-size:20px;line-height:48px;text-align:center}
+#toast{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);z-index:30;background:rgba(10,16,30,.92);color:#fff;font-size:14px;padding:9px 18px;border-radius:999px;display:none;max-width:860px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wakepill{position:absolute;left:12px;bottom:12px;z-index:20;background:rgba(10,16,30,.55);color:#cfe3ff;font-size:11px;padding:5px 12px;border-radius:999px;display:flex;gap:6px;align-items:center}
+#wakepill .dot{width:8px;height:8px;border-radius:50%;background:#666;display:inline-block}
+#wakepill.on .dot{background:#57e6a3;box-shadow:0 0 8px #57e6a3}
+#wakepill.hit .dot{background:#ffd257;box-shadow:0 0 10px #ffd257}
+#micbtn{position:absolute;right:14px;bottom:12px;z-index:20;width:46px;height:46px;border-radius:50%;border:0;background:rgba(127,180,160,.35);color:#fff;font-size:20px}
+#scr-home~#micbtn{color:#173b33}
+#panel{position:absolute;inset:0;z-index:40;background:rgba(6,10,22,.94);color:#e8eefc;display:none;padding:26px 34px;overflow:auto}
+#panel.on{display:block}
+#panel h2{font-size:19px;margin-bottom:12px}
+#panel label{display:block;font-size:12.5px;opacity:.85;margin-top:12px}
+#panel input,#panel textarea{width:100%;margin-top:4px;background:#16224a;border:1px solid #335;color:#fff;border-radius:8px;padding:8px 10px;font-size:14px}
+#panel .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#panel .row button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:9px 16px;font-size:13.5px}
+#panel .row button.sel{background:#2e7d68}
+#panel .note{font-size:11.5px;opacity:.65;margin-top:14px;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage">
+
+  <!-- 画面1 ダッシュボード -->
+  <section class="screen" id="scr-dash">
+    <img class="bgimg" id="dash-bg" alt="" src="bg-dash.jpg">
+    <div class="shade"></div>
+    <div id="dash-col">
+      <div class="head"><span id="app-title">静かな夜のひととき</span><small id="app-sub"></small></div>
+      <div class="greet" id="greet">おはようございます</div>
+      <div class="clock" id="dash-clock">--:--</div>
+      <div class="date" id="dash-date">-月-日-曜日</div>
+      <div class="gomi"><span class="lab" id="gomi-today-lab">今日・-曜</span><span class="val" id="gomi-today">—</span><span class="tom"><span class="lab" id="gomi-tom-lab">明日・-曜</span><span class="val none" id="gomi-tom">—</span></span></div>
+      <div id="today"></div>
+      <div class="hourlylabel">このあとの天気</div>
+      <div class="hourly" id="hourly"></div>
+      <div class="news"><div class="ntabs" id="ntabs"><span class="nlab"><i>●</i> ニュース</span></div><div id="news-list"><div class="nitem">読み込み中…</div></div></div>
+    </div>
+    <div class="wxnow">
+      <div class="whead">📍 天気</div>
+      <div class="wrow"><span class="wicon" id="wx-icon">🌤️</span><span class="temp" id="wx-temp">--°</span><span class="cond" id="wx-cond">取得中…</span></div>
+      <div class="hilo"><b>↑ <span id="wx-hi">--°</span></b>　<span style="color:#8fb6ff">↓ <span id="wx-lo">--°</span></span><button id="btn-radar" type="button">☔ レーダー</button></div>
+      <div class="sub2"><span id="wx-hum">湿度 --%</span>　<span id="wx-upd">--:-- 更新</span>　<span id="wx-loc"></span></div>
+    </div>
+  </section>
+
+  <!-- 画面2 待機 -->
+  <section class="screen" id="scr-home">
+    <div class="bgnone" id="home-nobg"></div>
+    <img class="bgimg" id="home-bg" alt="" style="display:none">
+    <div class="hdate" id="home-date">-月-日（-）</div>
+    <div class="hclock"><span id="home-clock">--:--</span><span class="sec" id="home-sec">:--</span></div>
+    <div class="bubble" id="bubble">ねえ、何か用事ある？</div>
+    <img class="hchara" id="home-chara" alt="" style="display:none">
+    <div class="radio"><div class="rlabel">ラジオ</div><div id="radio-rows"></div></div>
+  </section>
+
+  <!-- 画面3 聞き取り -->
+  <section class="screen" id="scr-listen">
+    <div class="lhead">
+      <button class="back" id="listen-back">‹ 待機画面</button>
+      <div class="who"><img id="listen-face" alt=""><div><div class="nm" id="listen-name">Sarah</div><div class="st">聞いています</div></div></div>
+      <div class="ltime" id="listen-time">--:--</div>
+    </div>
+    <div class="prompt">声で話しかけてください。</div>
+    <div class="heard" id="heard"></div>
+    <div class="lfoot"><div class="msg">聞いています… タップで中止</div><div class="wave" id="wave"></div></div>
+  </section>
+
+  <!-- 画面4 ギャラリー（壁紙候補を全画面表示・タップで次へ） -->
+  <section class="screen" id="scr-gallery">
+    <img id="gal-img" alt="">
+    <div class="gcap" id="gal-cap">タップで次の画像</div>
+  </section>
+
+  <!-- 雨レーダー -->
+  <section id="radar">
+    <div class="rhead"><span class="rtitle">☔ 雨雲レーダー</span><span class="rtime" id="radar-time"></span><button class="rclose" id="radar-close" type="button">閉じる</button></div>
+    <div id="radar-map"><div class="tiles" id="radar-tiles"></div><div class="mark"></div></div>
+    <div class="rnote">レーダーデータ: RainViewer / 地図: 地理院タイル（10分ごとに更新）</div>
+  </section>
+
+  <div id="pager">
+    <button data-go="dash">1</button>
+    <button data-go="home">2</button>
+    <button data-go="listen">3</button>
+    <button data-go="gallery">🖼</button>
+  </div>
+  <button id="gear" title="設定">⚙</button>
+  <div id="wakepill"><span class="dot"></span><span id="wakepill-txt">ウェイクワード：準備中</span></div>
+  <button id="micbtn" title="聞き取り">🎤</button>
+  <div id="toast"></div>
+  <audio id="player"></audio>
+
+  <!-- 設定 -->
+  <div id="panel">
+    <h2>設定</h2>
+    <div class="row" id="mode-row">
+      <button data-mode="dash">画面1 ダッシュボード</button>
+      <button data-mode="home">画面2 待機</button>
+      <button data-mode="listen">画面3 聞き取り</button>
+      <button data-mode="gallery">画面4 ギャラリー</button>
+    </div>
+    <label>画面1のタイトル<input id="in-title" placeholder="静かな夜のひととき"></label>
+    <label>ごみの日（曜日ごと・1行ずつ「日:登録なし」の形）<textarea id="in-garbage" rows="4" placeholder="月:燃えるごみ&#10;火:登録なし"></textarea></label>
+    <label>予定・タスクのデータURL（today.json。空欄なら標準の場所から取得）<input id="in-todayurl" placeholder="https://raw.githubusercontent.com/yyoossk/echoshow5/main/data/today.json"></label>
+    <label>予定の取得元（アプリがカレンダーから直接読みます。iCal の URL は予定が見られる鍵なので、他人には見せないでください）
+      <select id="in-calsource" style="width:100%;margin-top:4px;background:#16224a;border:1px solid #335;color:#fff;border-radius:8px;padding:8px 10px;font-size:14px">
+        <option value="off">なし（today.json の予定を使う）</option>
+        <option value="google">Google カレンダー</option>
+        <option value="yahoo">Yahoo!カレンダー</option>
+      </select>
+    </label>
+    <label>Google カレンダーの iCal URL（Google カレンダーの設定→対象カレンダー→「iCal 形式の秘密のアドレス」）<input id="in-calgoogle" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"></label>
+    <label>Yahoo!カレンダーの iCal URL（Yahoo!カレンダーの設定で共有・同期用の URL を発行）<input id="in-calyahoo" placeholder="https://…ics"></label>
+    <label>リマインダー（1行ずつ「2026-11-26:権利付最終日」または毎年なら「11-26:誕生日」。当日と前日に表示）<textarea id="in-reminders" rows="3" placeholder="2026-12-31:大掃除&#10;04-01:記念日"></textarea></label>
+    <label>場所の名前（天気の見出し）<input id="in-locname" placeholder="例：板橋区"></label>
+    <label>緯度（空欄なら東京）<input id="in-lat" inputmode="decimal" placeholder="35.68"></label>
+    <label>経度（空欄なら東京）<input id="in-lon" inputmode="decimal" placeholder="139.69"></label>
+    <label>キャラクター名（聞き取り画面）<input id="in-charname" placeholder="Sarah"></label>
+    <label>ウェイクワード（この言葉で呼びかけると聞き取り画面になります）<input id="in-wakeword" placeholder="アレクサ"></label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13.5px;opacity:1"><input id="in-wakeon" type="checkbox" style="width:auto;margin:0"> ウェイクワードを有効にする</label>
+    <label>壁紙＝画面1の全面背景画像（ファイルを選ぶとこの端末に保存されます。画面4ギャラリーでダブルタップでも設定可）<input id="in-dash" type="file" accept="image/*"></label>
+    <label>キャラクター画像（複数選ぶと待機画面でスライドショーになります。この端末に保存されます）<input id="in-chara" type="file" accept="image/*" multiple></label>
+    <label>スライドショーの切り替え間隔
+      <select id="in-slidemin" style="width:100%;margin-top:4px;background:#16224a;border:1px solid #335;color:#fff;border-radius:8px;padding:8px 10px;font-size:14px">
+        <option value="10">10分</option>
+        <option value="30">30分</option>
+        <option value="60">1時間</option>
+      </select>
+    </label>
+    <label>背景画像・待機画面用（ファイルを選ぶとこの端末に保存されます）<input id="in-bg" type="file" accept="image/*"></label>
+    <label>ラジオのURL（1行に1つ「名前|URL」。空欄のボタンは押しても鳴りません）</label>
+    <div id="radio-inputs"></div>
+    <div class="row"><button id="btn-save">保存して閉じる</button><button id="btn-close">閉じる</button><button id="btn-clearimg">画像を消す</button></div>
+    <p class="note">天気は Open-Meteo（キー不要）から30分ごと、ニュースは Yahoo!ニュース RSS から15分ごとに取得します。直接取得できない環境では公開プロキシ経由に切り替えます。<br>音声の聞き取りは Chrome の音声認識（対応環境のみ）を使います。非対応の環境ではマイクの音量で波形だけ動きます。母艦PC側で Whisper 等につなぐ場合は VoxMate 方式（README参照）がおすすめです。</p>
+  </div>
+
+</div></div>
+<script>
+"use strict";
+/* ===== 設定（ここを直接書き換えてもOK。画面の⚙からも変えられます） ===== */
+var CONFIG = {
+  title: "静かな夜のひととき", sub: "",
+  locName: "", lat: 35.68, lon: 139.69,   /* 空欄/既定は東京 */
+  charName: "Sarah",
+  wakeWord: "アレクサ",   /* Xの作例と同じ。設定で変更可（例：むぎ、ちょっと聞いて） */
+  charaFile: "chara.jpg",   /* index.html と同じ場所に置けば自動で出ます */
+  bgFile: "bg.jpg",         /* 待機画面の背景。同じ場所に置けば自動で出ます */
+  phrases: ["ねえ、何か用事ある？","おかえり。今日はどうだった？","天気、見ておく？","少し休んだら？"],
+  radio: [
+    {label:"朝のニュース", url:""}, {label:"作業用 lo-fi", url:""},
+    {label:"環境音・雨", url:""},   {label:"夜のチル", url:""},
+    {label:"クラシック", url:""}
+  ]
+};
+var LS = "echoshow5-fe-v1";
+var store = {};
+try { store = JSON.parse(localStorage.getItem(LS) || "{}"); } catch(e) { store = {}; }
+function save(){ try { localStorage.setItem(LS, JSON.stringify(store)); } catch(e){} }
+function cfg(k){ return (store[k] !== undefined && store[k] !== "") ? store[k] : CONFIG[k]; }
+
+/* ===== ステージを画面にフィット ===== */
+var stage = document.getElementById("stage");
+function fit(){
+  var s = Math.min(window.innerWidth/960, window.innerHeight/480);
+  stage.style.transform = "scale(" + s + ")";
+}
+window.addEventListener("resize", fit); fit();
+if (navigator.wakeLock && navigator.wakeLock.request) {
+  navigator.wakeLock.request("screen").catch(function(){});
+}
+
+/* ===== 画面切替 ===== */
+var MODES = ["dash","home","listen","gallery"];
+function show(mode){
+  MODES.forEach(function(m){
+    document.getElementById("scr-"+m).classList.toggle("on", m===mode);
+  });
+  store.mode = mode; save();
+  document.querySelectorAll("#mode-row button").forEach(function(b){
+    b.classList.toggle("sel", b.getAttribute("data-mode")===mode);
+  });
+  document.querySelectorAll("#pager button").forEach(function(b){
+    b.classList.toggle("sel", b.getAttribute("data-go")===mode);
+  });
+  var chrome = (mode === "listen" || mode === "gallery") ? "none" : "";
+  document.getElementById("pager").style.display = (mode === "listen") ? "none" : "flex";
+  document.getElementById("micbtn").style.display = "none";
+  document.getElementById("wakepill").style.display = (mode === "home") ? "" : "none";
+  if (mode === "gallery") galShow(galIdx);
+  if (mode === "listen") { stopWake(); startListen(); } else { stopListen(); startWake(); }
+}
+document.querySelectorAll("#pager button").forEach(function(b){
+  b.addEventListener("click", function(){ show(b.getAttribute("data-go")); });
+});
+/* ギャラリー：同梱・保存した画像を全画面で巡回。ダブルタップで壁紙に設定 */
+var galIdx = 0;
+function charaListAll(){
+  if (store.charaImgs && store.charaImgs.length) return store.charaImgs;
+  if (store.charaImg) return [store.charaImg];
+  return [CONFIG.charaFile];
+}
+function galList(){
+  var list = [
+    { src: store.dashImg || "bg-dash.jpg", name: "壁紙（画面1）" },
+    { src: store.bgImg || CONFIG.bgFile, name: "待機画面の背景" }
+  ];
+  var cs = charaListAll();
+  cs.forEach(function(src, i){
+    list.push({ src: src, name: "キャラクター" + (cs.length > 1 ? " " + (i+1) + "/" + cs.length : "") });
+  });
+  return list;
+}
+function galShow(i){
+  var list = galList();
+  galIdx = ((i % list.length) + list.length) % list.length;
+  document.getElementById("gal-img").src = list[galIdx].src;
+  document.getElementById("gal-cap").textContent = list[galIdx].name + "（" + (galIdx+1) + "/" + list.length + "）タップ：次へ　ダブルタップ：この画像を壁紙にする";
+}
+var galClickTimer = null;
+document.getElementById("scr-gallery").addEventListener("click", function(){
+  if (galClickTimer) return;
+  galClickTimer = setTimeout(function(){ galClickTimer = null; galShow(galIdx + 1); }, 280);
+});
+document.getElementById("scr-gallery").addEventListener("dblclick", function(){
+  if (galClickTimer) { clearTimeout(galClickTimer); galClickTimer = null; }
+  var cur = galList()[galIdx];
+  store.dashImg = cur.src; save(); applyImages();
+  toast("壁紙に設定しました");
+});
+document.querySelectorAll("#mode-row button").forEach(function(b){
+  b.addEventListener("click", function(){ show(b.getAttribute("data-mode")); });
+});
+document.getElementById("micbtn").addEventListener("click", function(){ show("listen"); });
+document.getElementById("listen-back").addEventListener("click", function(){ show("home"); });
+document.querySelector("#scr-listen .lfoot").addEventListener("click", function(){ show("home"); });
+
+/* ===== トースト ===== */
+var toastTimer = null;
+function toast(msg){
+  var t = document.getElementById("toast");
+  t.textContent = msg; t.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.style.display = "none"; }, 3400);
+}
+
+/* ===== 時計 ===== */
+var WD = ["日","月","火","水","木","金","土"];
+function pad(n){ return (n<10?"0":"") + n; }
+function greeting(h){
+  if (h < 5) return "おつかれさまです";
+  if (h < 11) return "おはようございます";
+  if (h < 17) return "こんにちは";
+  if (h < 23) return "こんばんは";
+  return "おつかれさまです";
+}
+function tick(){
+  var d = new Date();
+  var hm = pad(d.getHours()) + ":" + pad(d.getMinutes());
+  document.getElementById("dash-clock").textContent = hm;
+  document.getElementById("dash-date").textContent =
+    (d.getMonth()+1) + "月" + d.getDate() + "日" + WD[d.getDay()] + "曜日";
+  document.getElementById("greet").textContent = greeting(d.getHours());
+  document.getElementById("home-date").textContent =
+    (d.getMonth()+1) + "月" + d.getDate() + "日（" + WD[d.getDay()] + "）";
+  document.getElementById("home-clock").textContent = hm;
+  document.getElementById("home-sec").textContent = ":" + pad(d.getSeconds());
+  document.getElementById("listen-time").textContent = hm;
+  var g = garbageMap();
+  var t1 = g[d.getDay()] || "登録なし";
+  var tm = new Date(d.getTime() + 86400000);
+  var t2 = g[tm.getDay()] || "登録なし";
+  document.getElementById("gomi-today-lab").textContent = "今日・" + WD[d.getDay()] + "曜";
+  var e1 = document.getElementById("gomi-today");
+  e1.textContent = t1; e1.className = "val" + (t1 === "登録なし" ? " none" : "");
+  document.getElementById("gomi-tom-lab").textContent = "明日・" + WD[tm.getDay()] + "曜";
+  var e2 = document.getElementById("gomi-tom");
+  e2.textContent = t2; e2.className = "val" + (t2 === "登録なし" ? " none" : "");
+}
+var GARBAGE_DEFAULT = "日:登録なし\n月:登録なし\n火:登録なし\n水:登録なし\n木:登録なし\n金:登録なし\n土:燃えるごみ";
+function garbageMap(){
+  var map = {}, src = store.garbage || GARBAGE_DEFAULT;
+  src.split(/\n/).forEach(function(line){
+    var m = line.trim().match(/^([日月火水木金土])\s*[:：]\s*(.+)$/);
+    if (m) map["日月火水木金土".indexOf(m[1])] = m[2].trim();
+  });
+  return map;
+}
+setInterval(tick, 1000); tick();
+
+/* 吹き出しをゆっくり切り替え */
+var phr = cfg("phrases") || CONFIG.phrases, phrIdx = 0;
+setInterval(function(){
+  phrIdx = (phrIdx + 1) % phr.length;
+  document.getElementById("bubble").textContent = phr[phrIdx];
+}, 20000);
+
+/* ===== 天気 (Open-Meteo, キー不要) ===== */
+var WCODE = {0:"晴れ",1:"晴れ",2:"晴れ時々くもり",3:"くもり",45:"霧",48:"霧",
+ 51:"小雨",53:"雨",55:"雨",56:"雨",57:"雨",61:"雨",63:"雨",65:"大雨",66:"雨",67:"雨",
+ 71:"雪",73:"雪",75:"大雪",77:"雪",80:"にわか雨",81:"にわか雨",82:"激しい雨",
+ 85:"雪",86:"雪",95:"雷雨",96:"雷雨",99:"雷雨"};
+var WICON = {0:"☀️",1:"🌤️",2:"⛅",3:"☁️",45:"🌫️",48:"🌫️",51:"🌦️",53:"🌧️",55:"🌧️",
+ 56:"🌧️",57:"🌧️",61:"🌧️",63:"🌧️",65:"🌧️",66:"🌧️",67:"🌧️",71:"🌨️",73:"🌨️",75:"🌨️",
+ 77:"🌨️",80:"🌦️",81:"🌧️",82:"🌧️",85:"🌨️",86:"🌨️",95:"⛈️",96:"⛈️",99:"⛈️"};
+function wname(c){ return WCODE[c] || "—"; }
+function wicon(c){ return WICON[c] || "☁️"; }
+function loadWeather(){
+  var lat = parseFloat(cfg("lat")) || CONFIG.lat;
+  var lon = parseFloat(cfg("lon")) || CONFIG.lon;
+  var url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
+    "&current=temperature_2m,relative_humidity_2m,weather_code" +
+    "&hourly=temperature_2m,weather_code,precipitation_probability" +
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Asia%2FTokyo&forecast_days=3";
+  fetch(url).then(function(r){ return r.json(); }).then(function(j){
+    var cur = j.current, day = j.daily;
+    lastWx = { temp: Math.round(cur.temperature_2m), cond: wname(cur.weather_code),
+               hi: Math.round(day.temperature_2m_max[0]), lo: Math.round(day.temperature_2m_min[0]) };
+    document.getElementById("wx-loc").textContent = cfg("locName") || "";
+    document.getElementById("wx-icon").textContent = wicon(cur.weather_code);
+    document.getElementById("wx-temp").textContent = Math.round(cur.temperature_2m) + "°";
+    document.getElementById("wx-cond").textContent = wname(cur.weather_code);
+    document.getElementById("wx-hi").textContent = Math.round(day.temperature_2m_max[0]) + "°";
+    document.getElementById("wx-lo").textContent = Math.round(day.temperature_2m_min[0]) + "°";
+    document.getElementById("wx-hum").textContent = "湿度 " + Math.round(cur.relative_humidity_2m) + "%";
+    var d = new Date();
+    document.getElementById("wx-upd").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes()) + " 更新";
+    /* 時間別: 今日の 9/12/15/18/21時 + 明日0時 */
+    var hours = j.hourly, cards = "";
+    var startH = Math.floor(d.getHours() / 3) * 3;
+    for (var k = 0; k < 5; k++) {
+      var target = new Date(d.getFullYear(), d.getMonth(), d.getDate(), startH + k*3, 0, 0, 0);
+      var key = target.getFullYear() + "-" + pad(target.getMonth()+1) + "-" + pad(target.getDate()) + "T" + pad(target.getHours()) + ":00";
+      var i = hours.time.indexOf(key);
+      if (i < 0) continue;
+      cards += '<div class="hcard' + (k === 0 ? ' first' : '') + '"><div class="hh">' + target.getHours() + '時</div><div class="hi">' + wicon(hours.weather_code[i]) +
+        '</div><div class="ht">' + Math.round(hours.temperature_2m[i]) + '°</div><div class="hp">降水 ' +
+        (hours.precipitation_probability[i] == null ? 0 : hours.precipitation_probability[i]) + '%</div></div>';
+    }
+    document.getElementById("hourly").innerHTML = cards;
+  }).catch(function(){ document.getElementById("wx-cond").textContent = "取得できませんでした"; });
+}
+loadWeather(); setInterval(loadWeather, 30*60*1000);
+
+/* ===== ニュース (Yahoo!ニュース RSS) ===== */
+function parseNews(xmlText){
+  var doc = new DOMParser().parseFromString(xmlText, "text/xml");
+  var items = doc.querySelectorAll("item"), out = [];
+  items.forEach(function(it){
+    var t = it.querySelector("title");
+    if (t && t.textContent) out.push(t.textContent.trim());
+  });
+  return out;
+}
+var NEWS_CATS = [
+  { id:"all",   label:"全体", src:"Yahoo!ニュース",   url:"https://news.yahoo.co.jp/rss/topics/top-picks.xml" },
+  { id:"world", label:"世界", src:"Yahoo!ニュース",   url:"https://news.yahoo.co.jp/rss/topics/world.xml" },
+  { id:"ai",    label:"AI",   src:"ITmedia AI+",      url:"https://rss.itmedia.co.jp/rss/2.0/aiplus.xml" },
+  { id:"pc",    label:"PC",   src:"ITmedia PC USER",  url:"https://rss.itmedia.co.jp/rss/2.0/pcuser.xml" },
+  { id:"craft", label:"工作", src:"MONOist",          url:"https://rss.itmedia.co.jp/rss/2.0/monoist.xml" },
+  { id:"it",    label:"IT",   src:"ITmedia NEWS",     url:"https://rss.itmedia.co.jp/rss/2.0/news_bursts.xml" }
+];
+var newsCat = "craft", newsCache = {};
+function buildNewsTabs(){
+  var box = document.getElementById("ntabs");
+  NEWS_CATS.forEach(function(c){
+    var b = document.createElement("button");
+    b.textContent = c.label; b.setAttribute("data-cat", c.id);
+    if (c.id === newsCat) b.className = "sel";
+    b.addEventListener("click", function(){
+      newsCat = c.id;
+      box.querySelectorAll("button").forEach(function(x){ x.classList.toggle("sel", x.getAttribute("data-cat") === newsCat); });
+      loadNews();
+    });
+    box.appendChild(b);
+  });
+}
+function renderNews(list){
+  var cat = NEWS_CATS.find(function(c){ return c.id === newsCat; }) || NEWS_CATS[0];
+  lastNews = list.slice();
+  var el = document.getElementById("news-list");
+  if (!list.length) { el.innerHTML = '<div class="nitem">ニュースを取得できませんでした</div>'; return; }
+  var limit = document.getElementById("scr-dash").classList.contains("has-today") ? 2 : 3;
+  el.innerHTML = list.slice(0,limit).map(function(t){
+    return '<div class="nitem"><span class="cat">' + cat.label + '</span><span class="ttl">' +
+      t.replace(/</g,"&lt;") + '</span><span class="spk">🔊</span><span class="src">' + cat.src + '</span></div>';
+  }).join("");
+  el.querySelectorAll(".nitem").forEach(function(n, i){
+    n.addEventListener("click", function(){ speak(list[i]); });
+  });
+}
+function fetchWithTimeout(url, ms){
+  var ctl = new AbortController();
+  var t = setTimeout(function(){ ctl.abort(); }, ms);
+  return fetch(url, { signal: ctl.signal }).then(function(r){ clearTimeout(t); return r; },
+    function(e){ clearTimeout(t); throw e; });
+}
+function fetchNewsList(cat){
+  // 1) rss2json (JSON) — Yahoo/ITmedia both block direct CORS reads.
+  return fetchWithTimeout("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(cat.url), 9000)
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      var list = (j.items || []).map(function(it){ return it.title; })
+        .filter(function(t){ return t; });
+      if (!list.length) throw new Error("empty");
+      return list;
+    })
+    .catch(function(){
+      // 2) allorigins raw XML
+      return fetchWithTimeout("https://api.allorigins.win/raw?url=" + encodeURIComponent(cat.url), 9000)
+        .then(function(r){ return r.text(); })
+        .then(function(x){
+          var list = parseNews(x);
+          if (!list.length) throw new Error("empty");
+          return list;
+        });
+    })
+    .catch(function(){
+      // 3) codetabs proxy XML
+      return fetchWithTimeout("https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(cat.url), 9000)
+        .then(function(r){ return r.text(); })
+        .then(function(x){
+          var list = parseNews(x);
+          if (!list.length) throw new Error("empty");
+          return list;
+        });
+    });
+}
+function loadNews(){
+  var cat = NEWS_CATS.find(function(c){ return c.id === newsCat; }) || NEWS_CATS[0];
+  if (newsCache[cat.id]) { renderNews(newsCache[cat.id]); return; }
+  document.getElementById("news-list").innerHTML = '<div class="nitem">読み込み中…</div>';
+  fetchNewsList(cat).then(function(list){
+    newsCache[cat.id] = list; if (newsCat === cat.id) renderNews(list);
+  }).catch(function(){ if (newsCat === cat.id) renderNews([]); });
+}
+buildNewsTabs();
+loadNews(); setInterval(function(){ newsCache = {}; loadNews(); }, 15*60*1000);
+
+/* ===== 今日の予定・タスク（Muse が作る today.json）＋リマインダー ===== */
+var DEFAULT_TODAY_URL = "https://raw.githubusercontent.com/yyoossk/echoshow5/main/data/today.json";
+var todayData = null;
+function todayUrl(){ return store.todayUrl || DEFAULT_TODAY_URL; }
+function fetchToday(){
+  var url = todayUrl();
+  if (!url) { renderTodayBlock(); return; }
+  fetchWithTimeout(url + (url.indexOf("?") >= 0 ? "&" : "?") + "t=" + Date.now(), 9000)
+    .then(function(r){ if (!r.ok) throw new Error("http"); return r.json(); })
+    .then(function(j){
+      todayData = j;
+      try { localStorage.setItem(LS + "-today", JSON.stringify(j)); } catch(e){}
+      renderTodayBlock();
+    })
+    .catch(function(){
+      if (!todayData) {
+        try { todayData = JSON.parse(localStorage.getItem(LS + "-today") || "null"); } catch(e){ todayData = null; }
+      }
+      renderTodayBlock();
+    });
+}
+function reminderRows(){
+  var rows = [];
+  var src = store.reminders || "";
+  var now = new Date();
+  function keyOf(d){ return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
+  function mdOf(d){ return pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
+  var tom = new Date(now.getTime() + 86400000);
+  src.split(/\n/).forEach(function(line){
+    var m = line.trim().match(/^(\d{4}-\d{2}-\d{2}|\d{2}-\d{2})\s*[:：]\s*(.+)$/);
+    if (!m) return;
+    var when = null;
+    if (m[1] === keyOf(now) || m[1] === mdOf(now)) when = "今日";
+    else if (m[1] === keyOf(tom) || m[1] === mdOf(tom)) when = "明日";
+    if (when) rows.push({ kind:"rem", when:when, text:m[2].trim() });
+  });
+  rows.sort(function(a,b){ return (a.when === "今日" ? 0 : 1) - (b.when === "今日" ? 0 : 1); });
+  return rows;
+}
+function renderTodayBlock(){
+  var box = document.getElementById("today");
+  var dash = document.getElementById("scr-dash");
+  var rows = [];
+  reminderRows().forEach(function(r){ rows.push(r); });
+  var evs = activeEvents();
+  var tks = (todayData && todayData.tasks) || [];
+  if (tks.length && evs.length > 3) evs = evs.slice(0, 3);
+  evs.forEach(function(e){ rows.push({ kind:"ev", time:e.time || "", text:e.title || "" }); });
+  var doneMap = {};
+  try { doneMap = JSON.parse(localStorage.getItem(LS + "-taskdone") || "{}"); } catch(e){}
+  var dkey = new Date().toISOString().slice(0,10);
+  tks.forEach(function(t){
+    var title = (typeof t === "string") ? t : (t.title || "");
+    if (title) rows.push({ kind:"task", text:title, done: !!doneMap[dkey + "|" + title] });
+  });
+  var MAX = 4;
+  var extra = rows.length - MAX;
+  var shown = rows.slice(0, MAX);
+  if (!shown.length) {
+    box.style.display = "none"; box.innerHTML = "";
+    dash.classList.remove("has-today");
+    if (typeof lastNews !== "undefined" && lastNews && lastNews.length) renderNews(lastNews);
+    return;
+  }
+  box.innerHTML = shown.map(function(r){
+    if (r.kind === "rem")
+      return '<div class="trow rem"><span class="ic">📌</span><span class="tm">' + r.when + '</span><span class="tx">' + r.text.replace(/</g,"&lt;") + '</span></div>';
+    if (r.kind === "ev")
+      return '<div class="trow"><span class="ic">🗓</span><span class="tm">' + (r.time || "") + '</span><span class="tx">' + r.text.replace(/</g,"&lt;") + '</span></div>';
+    return '<div class="trow task' + (r.done ? " done" : "") + '" data-task="' + r.text.replace(/"/g,"&quot;") + '"><span class="ic">' + (r.done ? "☑" : "☐") + '</span><span class="tx">' + r.text.replace(/</g,"&lt;") + '</span></div>';
+  }).join("") + (extra > 0 ? '<div class="trow more">他 ' + extra + ' 件</div>' : "");
+  box.style.display = "block";
+  dash.classList.add("has-today");
+  box.querySelectorAll(".trow.task").forEach(function(el){
+    el.addEventListener("click", function(){
+      var title = el.getAttribute("data-task");
+      var map = {};
+      try { map = JSON.parse(localStorage.getItem(LS + "-taskdone") || "{}"); } catch(e){}
+      var k = new Date().toISOString().slice(0,10) + "|" + title;
+      if (map[k]) delete map[k]; else map[k] = 1;
+      try { localStorage.setItem(LS + "-taskdone", JSON.stringify(map)); } catch(e){}
+      renderTodayBlock();
+    });
+  });
+  if (typeof lastNews !== "undefined" && lastNews && lastNews.length) renderNews(lastNews);
+}
+fetchToday(); setInterval(fetchToday, 15*60*1000);
+fetchCalendar(); setInterval(fetchCalendar, 15*60*1000);
+setInterval(renderTodayBlock, 60*1000);
+
+/* ===== カレンダー直接読み（Google / Yahoo! の iCal） ===== */
+var calEvents = null;
+function dkeyOf(d){ return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
+function activeEvents(){
+  if (calEvents && calEvents.date === dkeyOf(new Date())) return calEvents.list;
+  return (todayData && todayData.events) || [];
+}
+function fetchTextWithFallback(url){
+  function asText(r){ if (!r.ok) throw new Error("http"); return r.text(); }
+  return fetchWithTimeout(url, 9000).then(asText).catch(function(){
+    return fetchWithTimeout("https://api.allorigins.win/raw?url=" + encodeURIComponent(url), 9000).then(asText);
+  }).catch(function(){
+    return fetchWithTimeout("https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(url), 9000).then(asText);
+  });
+}
+function fetchCalendar(){
+  var src = store.calSource || "off";
+  var url = src === "google" ? (store.calGoogleUrl || "") : src === "yahoo" ? (store.calYahooUrl || "") : "";
+  if (!url) { calEvents = null; renderTodayBlock(); return; }
+  fetchTextWithFallback(url).then(function(text){
+    calEvents = { date: dkeyOf(new Date()), list: parseIcsEvents(text, new Date()) };
+    try { localStorage.setItem(LS + "-cal", JSON.stringify(calEvents)); } catch(e){}
+    renderTodayBlock();
+  }).catch(function(){
+    if (!calEvents) { try { calEvents = JSON.parse(localStorage.getItem(LS + "-cal") || "null"); } catch(e){ calEvents = null; } }
+    renderTodayBlock();
+  });
+}
+function parseIcsDateTime(val){
+  var m = String(val).match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/);
+  if (!m) return null;
+  if (m[7] === "Z") {
+    var dt = new Date(Date.UTC(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +(m[6]||0)));
+    return { y: dt.getFullYear(), mo: dt.getMonth()+1, d: dt.getDate(), hh: dt.getHours(), mi: dt.getMinutes(), allDay: false };
+  }
+  return { y:+m[1], mo:+m[2], d:+m[3], hh: m[4] ? +m[4] : 0, mi: m[5] ? +m[5] : 0, allDay: !m[4] };
+}
+function dayDateOf(o){ return new Date(o.y, o.mo - 1, o.d); }
+var WDNUM = { SU:0, MO:1, TU:2, WE:3, TH:4, FR:5, SA:6 };
+function parseRRule(val){
+  var rr = { freq: null, interval: 1, count: 0, until: null, byday: null, bymonthday: null };
+  val.split(";").forEach(function(p){
+    var kv = p.split("="), k = kv[0], v = kv[1] || "";
+    if (k === "FREQ") rr.freq = v;
+    else if (k === "INTERVAL") rr.interval = parseInt(v, 10) || 1;
+    else if (k === "COUNT") rr.count = parseInt(v, 10) || 0;
+    else if (k === "UNTIL") { var u = parseIcsDateTime(v); if (u) rr.until = dayDateOf(u); }
+    else if (k === "BYDAY") rr.byday = v.split(",").map(function(t){
+      var m = t.match(/^(-?\d+)?([A-Z]{2})$/);
+      return m ? { ord: m[1] ? parseInt(m[1], 10) : null, wd: WDNUM[m[2]] } : null;
+    }).filter(Boolean);
+    else if (k === "BYMONTHDAY") rr.bymonthday = v.split(",").map(function(t){ return parseInt(t, 10); });
+  });
+  return rr;
+}
+function rrMatches(ev, day){
+  var rr = ev.rrule, startDay = dayDateOf(ev.start);
+  var diffDays = Math.round((day - startDay) / 86400000);
+  if (diffDays < 0) return false;
+  if (rr.freq === "DAILY") return diffDays % rr.interval === 0;
+  if (rr.freq === "WEEKLY") {
+    var days = rr.byday ? rr.byday.map(function(b){ return b.wd; }) : [startDay.getDay()];
+    if (days.indexOf(day.getDay()) < 0) return false;
+    var sow = function(d){ var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - x.getDay()); return x; };
+    var weekDiff = Math.round((sow(day) - sow(startDay)) / (7 * 86400000));
+    return weekDiff % rr.interval === 0;
+  }
+  if (rr.freq === "MONTHLY") {
+    var md = (day.getFullYear() - startDay.getFullYear()) * 12 + (day.getMonth() - startDay.getMonth());
+    if (md < 0 || md % rr.interval !== 0) return false;
+    if (rr.bymonthday) {
+      var dim = new Date(day.getFullYear(), day.getMonth() + 1, 0).getDate();
+      return rr.bymonthday.some(function(bd){ return bd > 0 ? day.getDate() === bd : day.getDate() === dim + bd + 1; });
+    }
+    if (rr.byday) return rr.byday.some(function(b){
+      if (b.wd !== day.getDay()) return false;
+      if (b.ord == null) return true;
+      if (b.ord > 0) return Math.ceil(day.getDate() / 7) === b.ord;
+      var dim2 = new Date(day.getFullYear(), day.getMonth() + 1, 0).getDate();
+      return Math.ceil((dim2 - day.getDate() + 1) / 7) === -b.ord;
+    });
+    return day.getDate() === startDay.getDate();
+  }
+  if (rr.freq === "YEARLY") {
+    return day.getMonth() === startDay.getMonth() && day.getDate() === startDay.getDate() &&
+      (day.getFullYear() - startDay.getFullYear()) % rr.interval === 0;
+  }
+  return false;
+}
+function icsOccursOn(ev, day){
+  var startDay = dayDateOf(ev.start);
+  var tDay = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+  if (tDay < startDay) return false;
+  if (!ev.rrule) {
+    var last = ev.end ? dayDateOf(ev.end) : startDay;
+    if (ev.start.allDay && ev.end) last = new Date(last.getTime() - 86400000);
+    return tDay <= last;
+  }
+  if (!rrMatches(ev, tDay)) return false;
+  if (ev.exdates[dkeyOf(tDay)]) return false;
+  if (ev.rrule.until && tDay > ev.rrule.until) return false;
+  if (ev.rrule.count) {
+    var c = 0, d = new Date(startDay.getTime());
+    for (var i = 0; i < 5000; i++) {
+      if (d > tDay) return false;
+      if (rrMatches(ev, d) && !ev.exdates[dkeyOf(d)]) {
+        c++;
+        if (d.getTime() === tDay.getTime()) return c <= ev.rrule.count;
+      }
+      d.setDate(d.getDate() + 1);
+    }
+    return false;
+  }
+  return true;
+}
+function parseIcsEvents(text, now){
+  var unfolded = String(text).replace(/\r\n[ \t]/g, "").replace(/\n[ \t]/g, "");
+  var blocks = unfolded.split("BEGIN:VEVENT").slice(1);
+  var out = [];
+  blocks.forEach(function(b){
+    var ev = { start: null, end: null, title: "", rrule: null, exdates: {} };
+    b.split(/\r?\n/).forEach(function(line){
+      var ci = line.indexOf(":");
+      if (ci < 0) return;
+      var head = line.slice(0, ci), val = line.slice(ci + 1);
+      var name = head.split(";")[0];
+      if (name === "DTSTART") ev.start = parseIcsDateTime(val);
+      else if (name === "DTEND") ev.end = parseIcsDateTime(val);
+      else if (name === "SUMMARY") ev.title = val.replace(/\\n/g, " ").replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\\\/g, "\\").trim();
+      else if (name === "RRULE") ev.rrule = parseRRule(val);
+      else if (name === "EXDATE") val.split(",").forEach(function(v){ var x = parseIcsDateTime(v); if (x) ev.exdates[dkeyOf(dayDateOf(x))] = 1; });
+    });
+    if (ev.start && ev.title && icsOccursOn(ev, now)) {
+      out.push({ time: ev.start.allDay ? "" : pad(ev.start.hh) + ":" + pad(ev.start.mi), title: ev.title });
+    }
+  });
+  out.sort(function(a, b){ return (a.time || "00:00") < (b.time || "00:00") ? -1 : 1; });
+  return out;
+}
+
+/* ===== 雨雲レーダー (RainViewer) ===== */
+var radarTimer = null;
+function lonToTileX(lon, z){ return (lon + 180) / 360 * Math.pow(2, z); }
+function latToTileY(lat, z){
+  var rad = lat * Math.PI / 180;
+  return (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * Math.pow(2, z);
+}
+function loadRadar(){
+  fetchWithTimeout("https://api.rainviewer.com/public/weather-maps.json", 9000)
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      var past = (j.radar && j.radar.past) || [];
+      if (!past.length) throw new Error("empty");
+      var fr = past[past.length - 1];
+      var rbase = (j.host || "https://tilecache.rainviewer.com") + (fr.path || ("/v2/radar/" + fr.time));
+      var lat = parseFloat(cfg("lat")) || CONFIG.lat;
+      var lon = parseFloat(cfg("lon")) || CONFIG.lon;
+      var z = 8;
+      var fx = lonToTileX(lon, z), fy = latToTileY(lat, z);
+      var cx = Math.floor(fx), cy = Math.floor(fy);
+      var box = document.getElementById("radar-tiles");
+      var html = "";
+      for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+        var tx = cx + dx, ty = cy + dy;
+        var pos = 'left:' + ((dx+1)*256) + 'px;top:' + ((dy+1)*256) + 'px';
+        html += '<img alt="" src="https://cyberjapandata.gsi.go.jp/xyz/pale/' + z + '/' + tx + '/' + ty + '.png" style="' + pos + ';opacity:.75">';
+        html += '<img alt="" src="' + rbase + '/256/' + z + '/' + tx + '/' + ty + '/4/1_1.png" style="' + pos + '">';
+      }
+      box.innerHTML = html;
+      /* 中心タイルの中心がコンテナ中心に来るよう、端数ぶんずらす */
+      var offX = 440 - 384 - (fx - cx - 0.5) * 256;
+      var offY = 198 - 384 - (fy - cy - 0.5) * 256;
+      box.style.left = offX + "px"; box.style.top = offY + "px";
+      var d = new Date(fr.time * 1000);
+      document.getElementById("radar-time").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes()) + " 時点";
+    })
+    .catch(function(){
+      document.getElementById("radar-time").textContent = "取得できませんでした";
+    });
+}
+function openRadar(){
+  document.getElementById("radar").classList.add("on");
+  loadRadar();
+  clearInterval(radarTimer);
+  radarTimer = setInterval(loadRadar, 10*60*1000);
+}
+function closeRadar(){
+  document.getElementById("radar").classList.remove("on");
+  clearInterval(radarTimer); radarTimer = null;
+}
+document.getElementById("btn-radar").addEventListener("click", openRadar);
+document.getElementById("radar-close").addEventListener("click", closeRadar);
+
+/* ===== ラジオ ===== */
+var player = document.getElementById("player");
+function buildRadio(){
+  var radio = cfg("radio") || CONFIG.radio;
+  var rows = document.getElementById("radio-rows"); rows.innerHTML = "";
+  var inputs = document.getElementById("radio-inputs"); inputs.innerHTML = "";
+  var row = null;
+  radio.forEach(function(st, i){
+    if (i % 3 === 0) { row = document.createElement("div"); row.className = "rrow"; rows.appendChild(row); }
+    var b = document.createElement("button"); b.className = "rbtn"; b.textContent = st.label;
+    b.addEventListener("click", function(){
+      if (!st.url) { toast("「" + st.label + "」のURLは未設定です（⚙から入力）"); return; }
+      if (player.getAttribute("data-i") === String(i) && !player.paused) {
+        player.pause(); b.classList.remove("playing"); player.removeAttribute("data-i"); return;
+      }
+      document.querySelectorAll(".rbtn").forEach(function(x){ x.classList.remove("playing"); });
+      player.src = st.url; player.setAttribute("data-i", i);
+      player.play().then(function(){ b.classList.add("playing"); })
+        .catch(function(){ toast("再生できませんでした"); });
+    });
+    row.appendChild(b);
+    var inp = document.createElement("input");
+    inp.placeholder = st.label + " | URL"; inp.value = st.url ? (st.label + "|" + st.url) : "";
+    inp.setAttribute("data-radio", i); inputs.appendChild(inp);
+  });
+}
+
+/* ===== 画像（同梱ファイル or 設定で保存した画像） ===== */
+var slideIdx = 0, lastSlideAt = Date.now();
+function applyImages(){
+  var cs = charaListAll();
+  var chara = cs[slideIdx % cs.length];
+  var bg = store.bgImg || CONFIG.bgFile;
+  var dbgi = document.getElementById("dash-bg");
+  dbgi.onerror = function(){ dbgi.style.display = "none"; };
+  dbgi.onload = function(){ dbgi.style.display = "block"; };
+  dbgi.src = store.dashImg || "bg-dash.jpg";
+  [["home-chara",null],["listen-face",null]].forEach(function(p){
+    var img = document.getElementById(p[0]); if (!img) return;
+    img.onerror = function(){ img.style.display = "none"; if (p[1]) document.getElementById(p[1]).style.display = "block"; };
+    img.onload = function(){ img.style.display = "block"; if (p[1]) document.getElementById(p[1]).style.display = "none"; };
+    img.src = chara;
+  });
+  var bgi = document.getElementById("home-bg");
+  bgi.onerror = function(){ bgi.style.display = "none"; document.getElementById("home-nobg").style.display = "block"; };
+  bgi.onload = function(){ bgi.style.display = "block"; document.getElementById("home-nobg").style.display = "none"; };
+  bgi.src = bg;
+  document.getElementById("listen-name").textContent = cfg("charName") || CONFIG.charName;
+  document.getElementById("app-title").textContent = store.title || CONFIG.title;
+}
+/* キャラクターのスライドショー（待機画面） */
+setInterval(function(){
+  var cs = charaListAll();
+  if (cs.length < 2) return;
+  var mins = parseInt(store.slideMin || "60", 10) || 60;
+  if (Date.now() - lastSlideAt < mins * 60000) return;
+  lastSlideAt = Date.now();
+  slideIdx = (slideIdx + 1) % cs.length;
+  var img = document.getElementById("home-chara");
+  img.style.opacity = "0";
+  setTimeout(function(){
+    img.onerror = function(){ img.style.display = "none"; };
+    img.onload = function(){ img.style.display = "block"; img.style.opacity = "1"; };
+    img.src = cs[slideIdx];
+  }, 320);
+}, 30000);
+
+/* ===== 聞き取り ===== */
+var waveEl = document.getElementById("wave"), bars = [];
+for (var wi = 0; wi < 90; wi++) { var bi = document.createElement("i"); waveEl.appendChild(bi); bars.push(bi); }
+var recog = null, audioCtx = null, analyser = null, micStream = null, waveTimer = null;
+function waveLoop(level){
+  bars.forEach(function(b, i){
+    var v = level ? Math.max(3, Math.min(24, level * (0.5 + Math.abs(Math.sin(i*0.7 + Date.now()/160))))) 
+                   : 3 + Math.abs(Math.sin(i*0.6 + Date.now()/220)) * 5;
+    b.style.height = v + "px";
+  });
+}
+function startListen(){
+  document.getElementById("heard").textContent = "";
+  waveTimer = setInterval(function(){ waveLoop(analyser ? micLevel() : 0); }, 120);
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SR) {
+    try {
+      recog = new SR(); recog.lang = "ja-JP"; recog.interimResults = true; recog.continuous = true;
+      recog.onresult = function(ev){
+        var txt = "", finalTxt = "";
+        for (var i = 0; i < ev.results.length; i++) {
+          txt += ev.results[i][0].transcript;
+          if (ev.results[i].isFinal) finalTxt = ev.results[i][0].transcript;
+        }
+        document.getElementById("heard").textContent = txt;
+        if (finalTxt) answerCommand(finalTxt);
+      };
+      recog.onend = function(){ if (store.mode === "listen" && recog) { try { recog.start(); } catch(e){} } };
+      recog.start();
+    } catch(e) { recog = null; }
+  }
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+      micStream = stream;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      var src = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser(); analyser.fftSize = 256; src.connect(analyser);
+    }).catch(function(){});
+  }
+}
+function micLevel(){
+  if (!analyser) return 0;
+  var a = new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteTimeDomainData(a);
+  var sum = 0; for (var i = 0; i < a.length; i++) { var v = (a[i]-128)/128; sum += v*v; }
+  return Math.sqrt(sum / a.length) * 90;
+}
+function stopListen(){
+  clearInterval(waveTimer); waveTimer = null;
+  if (recog) { var r = recog; recog = null; try { r.onend = null; r.stop(); } catch(e){} }
+  if (micStream) { micStream.getTracks().forEach(function(t){ t.stop(); }); micStream = null; }
+  if (audioCtx) { audioCtx.close().catch(function(){}); audioCtx = null; analyser = null; }
+}
+
+/* ===== ウェイクワード ===== */
+var lastWx = null, lastNews = [];
+var wakeRecog = null, wakeActive = false, wakeArmed = false;
+function wakeWord(){ return (store.wakeWord || CONFIG.wakeWord || "アレクサ").replace(/\s/g, ""); }
+function pill(state, txt){
+  var p = document.getElementById("wakepill");
+  p.className = state || "";
+  document.getElementById("wakepill-txt").textContent = txt;
+}
+function chime(){
+  try {
+    var ac = new (window.AudioContext || window.webkitAudioContext)();
+    [880, 1318].forEach(function(fr, i){
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = fr; o.type = "sine";
+      g.gain.setValueAtTime(0.0001, ac.currentTime + i*0.13);
+      g.gain.exponentialRampToValueAtTime(0.18, ac.currentTime + i*0.13 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + i*0.13 + 0.16);
+      o.connect(g); g.connect(ac.destination);
+      o.start(ac.currentTime + i*0.13); o.stop(ac.currentTime + i*0.13 + 0.18);
+    });
+    setTimeout(function(){ ac.close().catch(function(){}); }, 600);
+  } catch(e){}
+}
+function speak(text){
+  if (!window.speechSynthesis) return;
+  try {
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = "ja-JP"; u.rate = 1.05;
+    speechSynthesis.speak(u);
+  } catch(e){}
+}
+function answerCommand(txt){
+  txt = (txt || "").trim(); if (!txt) return;
+  var ans;
+  var d = new Date();
+  if (/何時|時刻|じこく/.test(txt)) {
+    ans = "今は" + d.getHours() + "時" + d.getMinutes() + "分です。";
+  } else if (/天気|てんき/.test(txt)) {
+    ans = lastWx ? ("今は" + lastWx.cond + "、" + lastWx.temp + "度です。最高" + lastWx.hi + "度、最低" + lastWx.lo + "度です。")
+                 : "天気はまだ取得できていません。";
+  } else if (/ニュース/.test(txt)) {
+    ans = lastNews.length ? ("ニュースです。" + lastNews.slice(0,2).join("。") + "。") : "ニュースはまだ取得できていません。";
+  } else if (/おはよう/.test(txt)) { ans = "おはようございます。";
+  } else if (/こんにちは/.test(txt)) { ans = "こんにちは。";
+  } else if (/こんばんは/.test(txt)) { ans = "こんばんは。";
+  } else if (/ありがとう/.test(txt)) { ans = "どういたしまして。";
+  } else {
+    ans = "「" + txt + "」と聞こえました。時刻・天気・ニュースなら今すぐ答えられます。それ以外は母艦PC（Whisper＋LLM）接続時に扱えます。";
+  }
+  var h = document.getElementById("heard");
+  h.textContent = txt + "\n→ " + ans;
+  speak(ans);
+}
+function startWake(){
+  if (store.wakeOn === "0") { pill("", "ウェイクワード：OFF"); return; }
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { pill("", "ウェイクワード：この環境は音声認識非対応"); return; }
+  if (!wakeArmed) { pill("", "ウェイクワード：画面を一度タップすると開始"); return; }
+  if (wakeActive || store.mode === "listen") return;
+  try {
+    wakeRecog = new SR();
+    wakeRecog.lang = "ja-JP"; wakeRecog.interimResults = true; wakeRecog.continuous = true;
+    wakeRecog.onresult = function(ev){
+      var ww = wakeWord(); if (!ww) return;
+      for (var i = ev.resultIndex; i < ev.results.length; i++) {
+        var t = (ev.results[i][0].transcript || "").replace(/\s/g, "");
+        var pos = t.indexOf(ww);
+        if (pos >= 0) {
+          var rest = t.slice(pos + ww.length).replace(/^[、,。\s]+/, "");
+          pill("hit", "ウェイクワード検知：" + ww);
+          chime();
+          stopWake();
+          show("listen");
+          if (rest.length >= 2) {
+            document.getElementById("heard").textContent = rest;
+            setTimeout(function(){ answerCommand(rest); }, 250);
+          }
+          return;
+        }
+      }
+    };
+    wakeRecog.onend = function(){ if (wakeActive && store.mode !== "listen") { try { wakeRecog.start(); } catch(e){} } };
+    wakeRecog.onerror = function(ev){
+      if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+        wakeActive = false; wakeArmed = false;
+        pill("", "ウェイクワード：マイク許可が必要です（画面をタップ）");
+      }
+    };
+    wakeRecog.start();
+    wakeActive = true;
+    pill("on", "ウェイクワード待機中：「" + wakeWord() + "」");
+  } catch(e) { pill("", "ウェイクワード：開始できませんでした"); }
+}
+function stopWake(){
+  wakeActive = false;
+  if (wakeRecog) { var r = wakeRecog; wakeRecog = null; try { r.onend = null; r.stop(); } catch(e){} }
+}
+document.addEventListener("pointerdown", function(){
+  if (!wakeArmed) { wakeArmed = true; startWake(); }
+}, false);
+
+/* ===== 設定パネル ===== */
+var panel = document.getElementById("panel");
+document.getElementById("gear").addEventListener("click", function(){
+  document.getElementById("in-locname").value = store.locName || "";
+  document.getElementById("in-title").value = store.title || "";
+  document.getElementById("in-garbage").value = store.garbage || GARBAGE_DEFAULT;
+  document.getElementById("in-lat").value = store.lat || "";
+  document.getElementById("in-lon").value = store.lon || "";
+  document.getElementById("in-charname").value = store.charName || "";
+  document.getElementById("in-wakeword").value = store.wakeWord || "";
+  document.getElementById("in-wakeon").checked = store.wakeOn !== "0";
+  document.getElementById("in-todayurl").value = store.todayUrl || "";
+  document.getElementById("in-calsource").value = store.calSource || "off";
+  document.getElementById("in-calgoogle").value = store.calGoogleUrl || "";
+  document.getElementById("in-calyahoo").value = store.calYahooUrl || "";
+  document.getElementById("in-reminders").value = store.reminders || "";
+  document.getElementById("in-slidemin").value = store.slideMin || "60";
+  buildRadio(); panel.classList.add("on");
+});
+document.getElementById("btn-close").addEventListener("click", function(){ panel.classList.remove("on"); });
+document.getElementById("btn-clearimg").addEventListener("click", function(){
+  delete store.charaImg; delete store.charaImgs; delete store.bgImg; delete store.dashImg; save(); applyImages(); toast("保存した画像を消しました");
+});
+function fileToDataURL(f){
+  return new Promise(function(res){
+    var rd = new FileReader();
+    rd.onload = function(){
+      var img = new Image();
+      img.onload = function(){
+        var w = img.width, h = img.height, max = 960;
+        if (Math.max(w, h) <= max && f.size < 900000) { res(rd.result); return; }
+        var s = Math.min(1, max / Math.max(w, h));
+        var cv = document.createElement("canvas");
+        cv.width = Math.round(w * s); cv.height = Math.round(h * s);
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+        res(f.type === "image/png" ? cv.toDataURL("image/png") : cv.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = function(){ res(rd.result); };
+      img.src = rd.result;
+    };
+    rd.onerror = function(){ res(null); };
+    rd.readAsDataURL(f);
+  });
+}
+document.getElementById("btn-save").addEventListener("click", function(){
+  store.locName = document.getElementById("in-locname").value.trim();
+  store.title = document.getElementById("in-title").value.trim();
+  store.garbage = document.getElementById("in-garbage").value;
+  store.lat = document.getElementById("in-lat").value.trim();
+  store.lon = document.getElementById("in-lon").value.trim();
+  store.charName = document.getElementById("in-charname").value.trim();
+  store.wakeWord = document.getElementById("in-wakeword").value.trim();
+  store.wakeOn = document.getElementById("in-wakeon").checked ? "1" : "0";
+  store.todayUrl = document.getElementById("in-todayurl").value.trim();
+  store.calSource = document.getElementById("in-calsource").value;
+  store.calGoogleUrl = document.getElementById("in-calgoogle").value.trim();
+  store.calYahooUrl = document.getElementById("in-calyahoo").value.trim();
+  store.reminders = document.getElementById("in-reminders").value;
+  store.slideMin = document.getElementById("in-slidemin").value;
+  var jobs = [];
+  var fd = document.getElementById("in-dash");
+  if (fd.files && fd.files[0]) jobs.push(fileToDataURL(fd.files[0]).then(function(u){ if (u) store.dashImg = u; }));
+  var fb = document.getElementById("in-bg");
+  if (fb.files && fb.files[0]) jobs.push(fileToDataURL(fb.files[0]).then(function(u){ if (u) store.bgImg = u; }));
+  var fc = document.getElementById("in-chara");
+  if (fc.files && fc.files.length) {
+    var ps = Array.prototype.map.call(fc.files, function(f){ return fileToDataURL(f); });
+    jobs.push(Promise.all(ps).then(function(us){
+      us = us.filter(Boolean);
+      if (us.length) { store.charaImgs = us; delete store.charaImg; slideIdx = 0; lastSlideAt = Date.now(); }
+    }));
+  }
+  var radio = [];
+  document.querySelectorAll("[data-radio]").forEach(function(inp){
+    var v = inp.value.trim(); if (!v) return;
+    var p = v.split("|");
+    radio.push({label:(p[0]||"ラジオ").trim(), url:(p[1]||"").trim()});
+  });
+  if (radio.length) store.radio = radio;
+  Promise.all(jobs).then(function(){ save(); buildRadio(); applyImages(); tick(); loadWeather(); fetchToday(); fetchCalendar(); stopWake(); startWake(); panel.classList.remove("on"); toast("保存しました"); });
+});
+
+/* 初期化 */
+buildRadio(); applyImages();
+var hashMode = (location.hash || "").replace("#", "");
+show(MODES.indexOf(hashMode) >= 0 ? hashMode : (store.mode && MODES.indexOf(store.mode) >= 0 ? store.mode : "dash"));
+if (hashMode === "radar") openRadar();
+</script>
+</body>
+</html>
