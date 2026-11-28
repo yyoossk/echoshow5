@@ -125,6 +125,33 @@ button{font-family:inherit;cursor:pointer}
 #scr-home .rbtn{background:rgba(255,255,255,.88);border:0;border-radius:999px;padding:9px 18px;font-size:14.5px;color:#1d4a40;box-shadow:0 2px 8px rgba(30,60,50,.15)}
 #scr-home .rbtn.playing{background:#2e7d68;color:#fff}
 /* ---------- 画面3: 聞き取り ---------- */
+/* 画面5 音楽 */
+#scr-music{color:#fff;overflow:hidden;background:#0b0e1c}
+#scr-music .bgimg{position:absolute;inset:0;width:960px;height:480px;object-fit:cover}
+#scr-music .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,10,24,.78) 0%,rgba(8,10,24,.52) 55%,rgba(8,10,24,.30) 100%)}
+#scr-music .mtitle{position:absolute;left:34px;top:20px;font-size:14px;font-weight:700;letter-spacing:.38em;opacity:.85;z-index:2}
+#scr-music .np{position:absolute;left:34px;top:58px;width:302px;z-index:2}
+#scr-music .npcover{width:168px;height:168px;border-radius:20px;box-shadow:0 14px 34px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-size:62px;font-weight:800;color:rgba(255,255,255,.93);position:relative;overflow:hidden;background:linear-gradient(135deg,#3a1c71,#d76d77)}
+#scr-music .npcover .eq{position:absolute;left:0;right:0;bottom:0;height:46px;display:none;align-items:flex-end;justify-content:center;gap:4px;padding-bottom:10px;background:linear-gradient(transparent,rgba(0,0,0,.38))}
+#scr-music.playing .npcover .eq{display:flex}
+#scr-music .eq i{display:block;width:5px;background:#fff;border-radius:3px;height:8px;animation:eqb .9s ease-in-out infinite}
+#scr-music .eq i:nth-child(2){animation-delay:.15s}#scr-music .eq i:nth-child(3){animation-delay:.3s}#scr-music .eq i:nth-child(4){animation-delay:.45s}#scr-music .eq i:nth-child(5){animation-delay:.2s}#scr-music .eq i:nth-child(6){animation-delay:.55s}#scr-music .eq i:nth-child(7){animation-delay:.35s}
+@keyframes eqb{0%,100%{height:7px}50%{height:27px}}
+#scr-music .npname{margin-top:15px;font-size:24px;font-weight:800;line-height:1.25}
+#scr-music .nptrack{margin-top:5px;font-size:13.5px;opacity:.88;min-height:20px;line-height:1.45}
+#scr-music .npctl{display:flex;align-items:center;gap:14px;margin-top:13px}
+#scr-music .npplay{width:56px;height:56px;border-radius:50%;border:0;background:#fff;color:#14213d;font-size:21px;box-shadow:0 8px 20px rgba(0,0,0,.4);cursor:pointer;flex:none}
+#scr-music .nplive{font-size:11px;font-weight:800;letter-spacing:.15em;background:#e5484d;color:#fff;border-radius:6px;padding:3px 8px;display:none}
+#scr-music.playing .nplive{display:inline-block}
+#scr-music .npelapsed{font-size:13px;opacity:.85;font-variant-numeric:tabular-nums}
+#scr-music .npvol{display:flex;align-items:center;gap:9px;margin-top:13px;font-size:13px}
+#scr-music .npvol input{flex:1;accent-color:#ffb454}
+#scr-music .mgrid{position:absolute;left:368px;right:22px;top:52px;bottom:62px;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:11px;overflow-y:auto;padding-right:2px;align-content:start}
+#scr-music .mcard{display:flex;gap:11px;align-items:center;background:rgba(14,18,36,.55);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:10px 12px;text-align:left;color:#fff;cursor:pointer;font-family:inherit}
+#scr-music .mcard .cov{width:46px;height:46px;flex:none;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:rgba(255,255,255,.95)}
+#scr-music .mcard .mn{font-size:14.5px;font-weight:700;line-height:1.3}
+#scr-music .mcard .md{font-size:11px;opacity:.75;line-height:1.35;margin-top:2px}
+#scr-music .mcard.on{border-color:#ffb454;background:rgba(64,42,8,.55)}
 #scr-listen{background:#eef3f4;color:#173b33}
 #scr-listen .lhead{position:absolute;left:0;top:0;right:0;height:74px;display:flex;align-items:center;padding:0 26px;gap:14px}
 #scr-listen .back{background:#e2eaec;border:0;border-radius:999px;padding:8px 16px;font-size:14px;color:#33545c}
@@ -231,6 +258,25 @@ button{font-family:inherit;cursor:pointer}
     <div class="gcap" id="gal-cap">タップで次の画像</div>
   </section>
 
+  <!-- 画面5 音楽 -->
+  <section class="screen" id="scr-music">
+    <img class="bgimg" src="wp-music.jpg" alt="">
+    <div class="shade"></div>
+    <div class="mtitle">MUSIC</div>
+    <div class="np">
+      <div class="npcover" id="np-cover"><span id="np-initial">♪</span><div class="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      <div class="npname" id="np-name">選局してください</div>
+      <div class="nptrack" id="np-track">カードを選ぶと再生が始まります</div>
+      <div class="npctl">
+        <button class="npplay" id="np-play" type="button">▶</button>
+        <span class="nplive">LIVE</span>
+        <span class="npelapsed" id="np-elapsed"></span>
+      </div>
+      <div class="npvol"><span>音量</span><input id="np-vol" type="range" min="0" max="100" value="80"></div>
+    </div>
+    <div class="mgrid" id="mgrid"></div>
+  </section>
+
   <!-- 雨レーダー -->
   <section id="radar">
     <div class="rhead"><span class="rtitle">☔ 雨雲レーダー</span><span class="rtime" id="radar-time"></span><button class="rclose" id="radar-close" type="button">閉じる</button></div>
@@ -241,6 +287,7 @@ button{font-family:inherit;cursor:pointer}
   <div id="pager">
     <button data-go="dash">1</button>
     <button data-go="home">2</button>
+    <button data-go="music">♪</button>
     <button data-go="gallery">🖼</button>
   </div>
   <button id="gear" title="設定">⚙</button>
@@ -257,6 +304,7 @@ button{font-family:inherit;cursor:pointer}
       <button data-mode="home">画面2 待機</button>
       <button data-mode="listen">画面3 聞き取り</button>
       <button data-mode="gallery">画面4 ギャラリー</button>
+      <button data-mode="music">音楽</button>
     </div>
     <label>画面1のタイトル（空欄なら何も出ません）<input id="in-title" placeholder="例：おかえりなさい"></label>
     <label>ごみの日（曜日ごと・1行ずつ「日:登録なし」の形）<textarea id="in-garbage" rows="4" placeholder="月:燃えるごみ&#10;火:登録なし"></textarea></label>
@@ -366,7 +414,7 @@ if (navigator.wakeLock && navigator.wakeLock.request) {
 }
 
 /* ===== 画面切替 ===== */
-var MODES = ["dash","home","listen","gallery"];
+var MODES = ["dash","home","listen","gallery","music"];
 function show(mode){
   MODES.forEach(function(m){
     document.getElementById("scr-"+m).classList.toggle("on", m===mode);
@@ -383,6 +431,7 @@ function show(mode){
   document.getElementById("micbtn").style.display = "none";
   document.getElementById("wakepill").style.display = (mode === "home") ? "" : "none";
   if (mode === "gallery") galShow(galIdx);
+  if (mode === "music") refreshSoma();
   if (mode === "listen") { stopWake(); startListen(); } else { stopListen(); startWake(); }
 }
 document.querySelectorAll("#pager button").forEach(function(b){
@@ -976,13 +1025,7 @@ function buildRadio(){
     var b = document.createElement("button"); b.className = "rbtn"; b.textContent = st.label;
     b.addEventListener("click", function(){
       if (!st.url) { toast("「" + st.label + "」のURLは未設定です（⚙から入力）"); return; }
-      if (player.getAttribute("data-i") === String(i) && !player.paused) {
-        player.pause(); b.classList.remove("playing"); player.removeAttribute("data-i"); return;
-      }
-      document.querySelectorAll(".rbtn").forEach(function(x){ x.classList.remove("playing"); });
-      player.src = st.url; player.setAttribute("data-i", i);
-      player.play().then(function(){ b.classList.add("playing"); })
-        .catch(function(){ toast("再生できませんでした"); });
+      togglePlay({kind:"radio", idx:i, label:st.label, url:st.url, soma:somaIdForUrl(st.url), desc:stationDesc(st), cover:COVERS[i % COVERS.length]});
     });
     row.appendChild(b);
     var inp = document.createElement("input");
@@ -990,6 +1033,120 @@ function buildRadio(){
     inp.setAttribute("data-radio", i); inputs.appendChild(inp);
   });
 }
+
+/* ===== 音楽画面（ラジオと再生を共有） ===== */
+var COVERS = ["linear-gradient(135deg,#f83600,#f9d423)","linear-gradient(135deg,#11998e,#38ef7d)","linear-gradient(135deg,#8e2de2,#4a00e0)","linear-gradient(135deg,#fc4a1a,#f7b733)","linear-gradient(135deg,#2193b0,#6dd5ed)","linear-gradient(135deg,#ee0979,#ff6a00)","linear-gradient(135deg,#232526,#414345)","linear-gradient(135deg,#134e5e,#71b280)","linear-gradient(135deg,#c33764,#1d2671)","linear-gradient(135deg,#ff5f6d,#ffc371)","linear-gradient(135deg,#3a1c71,#d76d77)","linear-gradient(135deg,#0f2027,#2c5364)"];
+var MUSIC_EXTRA = [
+  {title:"Groove Salad", desc:"チルアウト・ビート（SomaFM）", url:"https://ice1.somafm.com/groovesalad-128-mp3", soma:"groovesalad"},
+  {title:"Secret Agent", desc:"スパイ映画風ラウンジ（SomaFM）", url:"https://ice1.somafm.com/secretagent-128-mp3", soma:"secretagent"},
+  {title:"Sonic Universe", desc:"ジャズ（SomaFM）", url:"https://ice1.somafm.com/sonicuniverse-128-mp3", soma:"sonicuniverse"},
+  {title:"Bossa Beyond", desc:"ボサノバ（SomaFM）", url:"https://ice1.somafm.com/bossa-128-mp3", soma:"bossa"},
+  {title:"Illinois Street Lounge", desc:"レトロなラウンジ（SomaFM）", url:"https://ice1.somafm.com/illstreet-128-mp3", soma:"illstreet"},
+  {title:"Seven Inch Soul", desc:"60〜70年代ソウル（SomaFM）", url:"https://ice1.somafm.com/7soul-128-mp3", soma:"7soul"}
+];
+var SOMA_DESC = {fluid:"インストのローファイ（SomaFM）", dronezone:"深いアンビエント（SomaFM）", lush:"メロウなダウンテンポ（SomaFM）", groovesalad:"チルアウト・ビート（SomaFM）", secretagent:"スパイ映画風ラウンジ（SomaFM）", sonicuniverse:"ジャズ（SomaFM）", bossa:"ボサノバ（SomaFM）", illstreet:"レトロなラウンジ（SomaFM）", "7soul":"60〜70年代ソウル（SomaFM）"};
+function somaIdForUrl(u){ var m = /somafm\.com\/([a-z0-9]+)-/i.exec(u || ""); return m ? m[1].toLowerCase() : ""; }
+function stationDesc(st){
+  var u = st.url || "";
+  if (u.indexOf("listen.moe") >= 0) return "アニメソングとJ-POP（LISTEN.moe）";
+  if (u.indexOf("plaza.one") >= 0) return "日本のシティポップ（Nightwave Plaza）";
+  if (u.indexOf("srg-ssr.ch") >= 0) return "スイスのクラシック専門局";
+  var s = somaIdForUrl(u); if (s && SOMA_DESC[s]) return SOMA_DESC[s];
+  return "インターネットラジオ";
+}
+function initials(label){
+  if (/^[\x00-\x7F ]+$/.test(label)) { var w = label.split(/\s+/); return (w[0].charAt(0) + (w[1] ? w[1].charAt(0) : "")).toUpperCase(); }
+  return label.slice(0, 1);
+}
+var curPlay = {kind:"", idx:-1, label:"", url:"", soma:"", desc:"", cover:""};
+var playStartedAt = 0;
+var somaTracks = {}; var somaFetchedAt = 0;
+function refreshSoma(){
+  if (Date.now() - somaFetchedAt < 60000) return;
+  somaFetchedAt = Date.now();
+  fetch("https://somafm.com/channels.json").then(function(r){ return r.json(); }).then(function(j){
+    (j.channels || []).forEach(function(c){ somaTracks[c.id] = c.lastPlaying || ""; });
+    updateNpTrack();
+  }).catch(function(){});
+}
+function updateNpTrack(){
+  var t = "";
+  if (curPlay.soma && somaTracks[curPlay.soma]) t = "♪ " + somaTracks[curPlay.soma];
+  document.getElementById("np-track").textContent = t || curPlay.desc || "カードを選ぶと再生が始まります";
+}
+function setPlayingUI(){
+  var playing = !player.paused && !!curPlay.url;
+  document.getElementById("scr-music").classList.toggle("playing", playing);
+  document.getElementById("np-play").textContent = playing ? "⏸" : "▶";
+  document.querySelectorAll(".rbtn").forEach(function(x, xi){
+    x.classList.toggle("playing", !!(playing && curPlay.kind === "radio" && curPlay.idx === xi));
+  });
+  document.querySelectorAll(".mcard").forEach(function(x){
+    x.classList.toggle("on", !!(playing && x.getAttribute("data-key") === curPlay.kind + ":" + curPlay.idx));
+  });
+  if (curPlay.url) {
+    document.getElementById("np-name").textContent = curPlay.label;
+    document.getElementById("np-initial").textContent = initials(curPlay.label);
+    document.getElementById("np-cover").style.background = curPlay.cover;
+    updateNpTrack();
+  }
+  if (!playing) document.getElementById("np-elapsed").textContent = "";
+}
+function togglePlay(item){
+  var key = item.kind + ":" + item.idx;
+  var curKey = curPlay.kind + ":" + curPlay.idx;
+  if (curPlay.url && curKey === key) {
+    if (!player.paused) { player.pause(); setPlayingUI(); return; }
+    player.play().then(setPlayingUI).catch(function(){ toast("再生できませんでした"); });
+    return;
+  }
+  curPlay = item; playStartedAt = Date.now();
+  player.src = item.url;
+  if (item.kind === "radio") player.setAttribute("data-i", item.idx); else player.removeAttribute("data-i");
+  player.play().then(function(){ setPlayingUI(); refreshSoma(); }).catch(function(){ toast("再生できませんでした"); setPlayingUI(); });
+  setPlayingUI();
+}
+player.addEventListener("play", setPlayingUI);
+player.addEventListener("pause", setPlayingUI);
+function musicStations(){
+  var list = [];
+  (cfg("radio") || CONFIG.radio).forEach(function(st, i){
+    if (st.url) list.push({kind:"radio", idx:i, label:st.label, url:st.url, soma:somaIdForUrl(st.url), desc:stationDesc(st)});
+  });
+  MUSIC_EXTRA.forEach(function(x, i){ list.push({kind:"music", idx:i, label:x.title, url:x.url, soma:x.soma, desc:x.desc}); });
+  return list;
+}
+function buildMusic(){
+  var grid = document.getElementById("mgrid"); grid.innerHTML = "";
+  musicStations().forEach(function(item, pos){
+    item.cover = COVERS[pos % COVERS.length];
+    var b = document.createElement("button"); b.className = "mcard"; b.setAttribute("data-key", item.kind + ":" + item.idx);
+    var cov = document.createElement("span"); cov.className = "cov"; cov.style.background = item.cover; cov.textContent = initials(item.label);
+    var tx = document.createElement("span");
+    var nm = document.createElement("div"); nm.className = "mn"; nm.textContent = item.label;
+    var ds = document.createElement("div"); ds.className = "md"; ds.textContent = item.desc;
+    tx.appendChild(nm); tx.appendChild(ds); b.appendChild(cov); b.appendChild(tx);
+    b.addEventListener("click", function(){ togglePlay(item); });
+    grid.appendChild(b);
+  });
+  setPlayingUI();
+}
+document.getElementById("np-play").addEventListener("click", function(){
+  if (!curPlay.url) { toast("先にカードから選んでください"); return; }
+  togglePlay(curPlay);
+});
+var npVol = document.getElementById("np-vol");
+npVol.addEventListener("input", function(){
+  player.volume = Number(npVol.value) / 100;
+  store.musicVol = npVol.value; save();
+});
+setInterval(function(){
+  if (!player.paused && curPlay.url && playStartedAt) {
+    var s = Math.floor((Date.now() - playStartedAt) / 1000);
+    document.getElementById("np-elapsed").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    refreshSoma();
+  }
+}, 1000);
 
 /* ===== 画像（同梱ファイル or 設定で保存した画像） ===== */
 var WP_DASH = ["wp-dash-1.jpg", "wp-dash-2.jpg"];
@@ -1332,7 +1489,7 @@ document.getElementById("btn-save").addEventListener("click", function(){
     radio.push({label:(p[0]||"ラジオ").trim(), url:(p[1]||"").trim()});
   });
   if (radio.length) store.radio = radio;
-  Promise.all(jobs).then(function(){ save(); buildRadio(); applyImages(); tick(); loadWeather(); fetchToday(); fetchCalendar(); stopWake(); startWake(); panel.classList.remove("on"); toast("保存しました"); });
+  Promise.all(jobs).then(function(){ save(); buildRadio(); buildMusic(); applyImages(); tick(); loadWeather(); fetchToday(); fetchCalendar(); stopWake(); startWake(); panel.classList.remove("on"); toast("保存しました"); });
 });
 
 /* ===== 初回設定ウィザード ===== */
@@ -1442,7 +1599,9 @@ document.getElementById("btn-wizard").addEventListener("click", function(){
 });
 
 /* 初期化 */
-buildRadio(); applyImages();
+buildRadio(); buildMusic(); applyImages();
+if (store.musicVol != null) { npVol.value = store.musicVol; }
+player.volume = Number(npVol.value) / 100;
 var hashMode = (location.hash || "").replace("#", "");
 show(MODES.indexOf(hashMode) >= 0 ? hashMode : (store.mode && MODES.indexOf(store.mode) >= 0 ? store.mode : "dash"));
 if (hashMode === "radar") openRadar();
