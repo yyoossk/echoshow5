@@ -94,10 +94,8 @@ button{font-family:inherit;cursor:pointer}
 #scr-dash .foot{display:none}
 #pager{position:absolute;right:20px;bottom:12px;z-index:22;display:flex;gap:8px}
 #pager button{width:80px;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(10,16,34,.62);color:#fff;font-size:17px}
+#pager button svg{width:23px;height:23px;display:block;margin:0 auto}
 #pager button.sel{border-color:#57e6a3;box-shadow:0 0 0 1px rgba(87,230,163,.6),0 0 14px rgba(87,230,163,.25);background:rgba(24,60,54,.75)}
-#scr-gallery{background:#000}
-#scr-gallery img{position:absolute;inset:0;width:960px;height:480px;object-fit:contain;background:#000}
-#scr-gallery .gcap{position:absolute;left:16px;bottom:14px;background:rgba(10,16,30,.6);color:#fff;font-size:12px;padding:5px 12px;border-radius:999px;z-index:3}
 /* 左カラムは縦積み：要素同士が重なることは構造的にない */
 #dash-col{position:absolute;left:30px;top:20px;width:440px;display:flex;flex-direction:column;z-index:2}
 #scr-dash .head{position:static;font-size:15px}
@@ -107,24 +105,7 @@ button{font-family:inherit;cursor:pointer}
 #scr-dash .hourlylabel{position:static;margin-top:10px}
 #scr-dash .hourly{position:static;margin-top:6px}
 #scr-dash .news{position:static;margin-top:10px;width:402px}
-/* ---------- 画面2: 待機 (昼・明るい部屋) ---------- */
-#scr-home{background:#dfe9e2}
-#scr-home .bgimg{position:absolute;inset:0;width:960px;height:480px;object-fit:cover}
-#scr-home .bgnone{position:absolute;inset:0;background:linear-gradient(115deg,#f4ecd9 0%,#e6efdf 38%,#cfe0d2 70%,#b9d2c4 100%)}
-#scr-home .bgnone:after{content:"";position:absolute;inset:0;background:radial-gradient(55% 90% at 18% 20%,rgba(255,255,255,.75),transparent 60%)}
-#scr-home .hdate{position:absolute;left:56px;top:118px;font-size:19px;font-weight:700;color:#173b33;text-shadow:0 1px 0 rgba(255,255,255,.7);z-index:2}
-#scr-home .hclock{position:absolute;left:50px;top:140px;font-size:104px;font-weight:800;color:#14332c;line-height:1;z-index:2;text-shadow:0 2px 0 rgba(255,255,255,.55)}
-#scr-home .hclock .sec{font-size:44px;font-weight:700}
-#scr-home .bubble{position:absolute;right:400px;top:100px;max-width:300px;background:rgba(255,255,255,.92);color:#20534a;border-radius:16px;padding:10px 16px;font-size:16px;z-index:3;box-shadow:0 3px 12px rgba(30,60,50,.18)}
-#scr-home .bubble:after{content:"";position:absolute;right:-9px;top:20px;border:10px solid transparent;border-left-color:rgba(255,255,255,.92);border-right:0}
-#scr-home .hchara{position:absolute;right:56px;bottom:0;height:330px;object-fit:contain;object-position:bottom center;z-index:2;border-radius:20px 20px 0 0;box-shadow:0 4px 24px rgba(30,60,50,.25)}
-#scr-home .hchara{position:absolute;right:56px;bottom:0;height:330px;object-fit:contain;object-position:bottom center;z-index:2}
-#scr-home .radio{position:absolute;left:52px;bottom:44px;z-index:3}
-#scr-home .radio .rlabel{font-size:12px;color:#2c5a4f;margin-bottom:7px;font-weight:700;letter-spacing:.15em}
-#scr-home .radio .rrow{display:flex;gap:8px;margin-top:8px}
-#scr-home .rbtn{background:rgba(255,255,255,.88);border:0;border-radius:999px;padding:9px 18px;font-size:14.5px;color:#1d4a40;box-shadow:0 2px 8px rgba(30,60,50,.15)}
-#scr-home .rbtn.playing{background:#2e7d68;color:#fff}
-/* ---------- 画面3: 聞き取り ---------- */
+/* ---------- 聞き取り ---------- */
 /* 画面5 音楽 */
 #scr-music{color:#fff;overflow:hidden;background:#0b0e1c}
 #scr-music .bgimg{position:absolute;inset:0;width:960px;height:480px;object-fit:cover}
@@ -173,12 +154,7 @@ button{font-family:inherit;cursor:pointer}
 /* ---------- 共通 ---------- */
 #gear{position:absolute;right:14px;top:20px;z-index:20;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(10,16,34,.35);color:#fff;font-size:20px;line-height:48px;text-align:center}
 #toast{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);z-index:30;background:rgba(10,16,30,.92);color:#fff;font-size:14px;padding:9px 18px;border-radius:999px;display:none;max-width:860px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#wakepill{position:absolute;left:12px;bottom:12px;z-index:20;background:rgba(10,16,30,.55);color:#cfe3ff;font-size:11px;padding:5px 12px;border-radius:999px;display:flex;gap:6px;align-items:center}
-#wakepill .dot{width:8px;height:8px;border-radius:50%;background:#666;display:inline-block}
-#wakepill.on .dot{background:#57e6a3;box-shadow:0 0 8px #57e6a3}
-#wakepill.hit .dot{background:#ffd257;box-shadow:0 0 10px #ffd257}
 #micbtn{position:absolute;right:14px;bottom:12px;z-index:20;width:46px;height:46px;border-radius:50%;border:0;background:rgba(127,180,160,.35);color:#fff;font-size:20px}
-#scr-home~#micbtn{color:#173b33}
 #panel{position:absolute;inset:0;z-index:40;background:rgba(6,10,22,.96);color:#e8eefc;display:none;padding:26px 40px;overflow:auto;font-size:15px}
 #panel.on{display:block}
 #panel h2{font-size:22px;margin-bottom:14px}
@@ -189,6 +165,9 @@ button{font-family:inherit;cursor:pointer}
 #panel .row button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:11px 18px;font-size:14.5px}
 #panel .row button.sel{background:#2e7d68}
 #panel .note{font-size:12.5px;opacity:.75;margin-top:16px;line-height:1.7}
+.grows .grow{display:flex;align-items:center;gap:10px;margin-top:8px}
+.grows .grow span{width:2.2em;text-align:center;font-weight:700;font-size:15.5px;flex:none}
+#panel .grow input,#wizard .grow input{flex:1;margin-top:0;width:auto}
 #wizard{position:absolute;inset:0;z-index:50;background:rgba(6,10,22,.97);color:#e8eefc;display:none;padding:26px 34px;overflow:auto}
 #wizard.on{display:block}
 #wizard h2{font-size:20px;margin-bottom:8px}
@@ -234,19 +213,10 @@ button{font-family:inherit;cursor:pointer}
     </div>
   </section>
 
-  <!-- 画面2 待機 -->
-  <section class="screen" id="scr-home">
-    <div class="bgnone" id="home-nobg"></div>
-    <img class="bgimg" id="home-bg" alt="" style="display:none">
-    <div class="hdate" id="home-date">-月-日（-）</div>
-    <div class="hclock"><span id="home-clock">--:--</span><span class="sec" id="home-sec">:--</span></div>
-    <div class="radio"><div class="rlabel">ラジオ</div><div id="radio-rows"></div></div>
-  </section>
-
-  <!-- 画面3 聞き取り -->
+  <!-- 聞き取り -->
   <section class="screen" id="scr-listen">
     <div class="lhead">
-      <button class="back" id="listen-back">‹ 待機画面</button>
+      <button class="back" id="listen-back">‹ ダッシュボード</button>
       <div class="who"><img id="listen-face" alt=""><div><div class="nm" id="listen-name">Sarah</div><div class="st">聞いています</div></div></div>
       <div class="ltime" id="listen-time">--:--</div>
     </div>
@@ -259,7 +229,7 @@ button{font-family:inherit;cursor:pointer}
   <section class="screen" id="scr-music">
     <img class="bgimg" src="wp-music.jpg" alt="">
     <div class="shade"></div>
-    <div class="mtitle">MUSIC</div>
+    <div class="mtitle" id="mtitle">MUSIC</div>
     <div class="np">
       <div class="npcover" id="np-cover"><span id="np-initial">♪</span><div class="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
       <div class="npname" id="np-name">選局してください</div>
@@ -282,12 +252,11 @@ button{font-family:inherit;cursor:pointer}
   </section>
 
   <div id="pager">
-    <button data-go="dash">🏠</button>
-    <button data-go="music">♪</button>
-    <button data-go="home">📻</button>
+    <button data-go="dash" aria-label="ダッシュボード"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11.2 12 4l8.5 7.2"/><path d="M5.8 9.8V20h12.4V9.8"/><path d="M9.8 20v-5.2h4.4V20"/></svg></button>
+    <button data-go="music" aria-label="音楽"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18.2V6.4L20 4.2v11.6"/><circle cx="6.8" cy="18.2" r="2.7"/><circle cx="17.3" cy="15.8" r="2.7"/></svg></button>
+    <button data-go="radio" aria-label="ラジオ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5 17.5 6.5"/><rect x="3" y="11" width="18" height="9" rx="1.6"/><circle cx="8.2" cy="15.5" r="1.9"/><path d="M13.2 14h5M13.2 17h5"/></svg></button>
   </div>
   <button id="gear" title="設定">⚙</button>
-  <div id="wakepill"><span class="dot"></span><span id="wakepill-txt">ウェイクワード：準備中</span></div>
   <button id="micbtn" title="聞き取り">🎤</button>
   <div id="toast"></div>
   <audio id="player"></audio>
@@ -297,13 +266,13 @@ button{font-family:inherit;cursor:pointer}
     <h2>設定</h2>
     <div class="row" id="mode-row">
       <button data-mode="dash">画面1 ダッシュボード</button>
-      <button data-mode="home">画面2 待機</button>
-      <button data-mode="listen">画面3 聞き取り</button>
+      <button data-mode="listen">聞き取り</button>
       <button data-mode="music">音楽</button>
     </div>
     <h3 class="psec">画面・曜日メモ</h3>
     <label>画面1のタイトル（空欄なら何も出ません）<input id="in-title" placeholder="例：おかえりなさい"></label>
-    <label>曜日ごとのメモ（1行ずつ「月:内容」の形。今日と明日の分が画面1に出ます。ごみ出しでも予定でも何でも書けます）<textarea id="in-garbage" rows="4" placeholder="月:燃えるごみ&#10;金:病院"></textarea></label>
+    <label>曜日ごとのメモ（今日と明日の分が画面1に出ます。ごみ出しでも予定でも何でも書けます）</label>
+    <div class="grows" id="in-garbage-rows"></div>
     <h3 class="psec">予定・タスク</h3>
     <label>予定・タスクのデータURL（today.json。空欄なら標準の場所から取得）<input id="in-todayurl" placeholder="https://raw.githubusercontent.com/yyoossk/echoshow5/main/data/today.json"></label>
     <label>予定の取得元（iCal の URL は鍵なので、他人には見せないでください）
@@ -355,7 +324,8 @@ button{font-family:inherit;cursor:pointer}
     <p class="lead" style="font-size:12.5px">見たいものを選んでください（あとから追加・削除できます）。</p>
     <div class="chips" id="wz-news"></div>
     <h3>曜日ごとのメモ</h3>
-    <label>1行ずつ「日:内容」の形（ごみ出しでも予定でも何でも。今日と明日の分が画面に出ます）<textarea id="wz-garbage" rows="4"></textarea></label>
+    <label>曜日ごとに打ち込んでください（ごみ出しでも予定でも何でも。今日と明日の分が画面に出ます）</label>
+    <div class="grows" id="wz-garbage-rows"></div>
     <div class="row" style="margin-top:18px"><button id="wz-save" type="button" class="primary">保存して始める</button><button id="wz-skip" type="button">あとで設定する</button></div>
     <p class="note">天気は Open-Meteo（登録不要・無料）から取得します。天気の場所は、選んだ都道府県の県庁所在地になります。</p>
   </div>
@@ -399,8 +369,22 @@ if (navigator.wakeLock && navigator.wakeLock.request) {
 }
 
 /* ===== 画面切替 ===== */
-var MODES = ["dash","home","listen","music"];
+var MODES = ["dash","listen","music"];
+var musicView = "all"; /* 音楽画面の表示: "all"=全部, "radio"=ラジオだけ */
+function setMusicView(v){
+  musicView = v;
+  document.querySelectorAll("#mgrid .mcard").forEach(function(c){
+    c.style.display = (v === "radio" && c.getAttribute("data-kind") !== "radio") ? "none" : "";
+  });
+  document.getElementById("mtitle").textContent = v === "radio" ? "RADIO" : "MUSIC";
+  document.querySelectorAll("#pager button").forEach(function(b){
+    var go = b.getAttribute("data-go");
+    b.classList.toggle("sel", go === (v === "radio" ? "radio" : "music"));
+  });
+}
 function show(mode){
+  if (mode === "radio") { show("music"); setMusicView("radio"); return; }
+  if (MODES.indexOf(mode) < 0) mode = "dash";
   MODES.forEach(function(m){
     document.getElementById("scr-"+m).classList.toggle("on", m===mode);
   });
@@ -411,11 +395,9 @@ function show(mode){
   document.querySelectorAll("#pager button").forEach(function(b){
     b.classList.toggle("sel", b.getAttribute("data-go")===mode);
   });
-  var chrome = (mode === "listen" || mode === "gallery") ? "none" : "";
   document.getElementById("pager").style.display = (mode === "listen") ? "none" : "flex";
   document.getElementById("micbtn").style.display = "none";
-  document.getElementById("wakepill").style.display = (mode === "home") ? "" : "none";
-  if (mode === "music") refreshSoma();
+  if (mode === "music") { setMusicView("all"); refreshSoma(); }
   if (mode === "listen") { stopWake(); startListen(); } else { stopListen(); startWake(); }
 }
 document.querySelectorAll("#pager button").forEach(function(b){
@@ -430,8 +412,8 @@ document.querySelectorAll("#mode-row button").forEach(function(b){
   b.addEventListener("click", function(){ show(b.getAttribute("data-mode")); });
 });
 document.getElementById("micbtn").addEventListener("click", function(){ show("listen"); });
-document.getElementById("listen-back").addEventListener("click", function(){ show("home"); });
-document.querySelector("#scr-listen .lfoot").addEventListener("click", function(){ show("home"); });
+document.getElementById("listen-back").addEventListener("click", function(){ show("dash"); });
+document.querySelector("#scr-listen .lfoot").addEventListener("click", function(){ show("dash"); });
 
 /* ===== トースト ===== */
 var toastTimer = null;
@@ -459,10 +441,6 @@ function tick(){
   document.getElementById("dash-date").textContent =
     (d.getMonth()+1) + "月" + d.getDate() + "日" + WD[d.getDay()] + "曜日";
   document.getElementById("greet").textContent = greeting(d.getHours());
-  document.getElementById("home-date").textContent =
-    (d.getMonth()+1) + "月" + d.getDate() + "日（" + WD[d.getDay()] + "）";
-  document.getElementById("home-clock").textContent = hm;
-  document.getElementById("home-sec").textContent = ":" + pad(d.getSeconds());
   document.getElementById("listen-time").textContent = hm;
   var g = garbageMap();
   var t1 = g[d.getDay()] || "登録なし";
@@ -474,6 +452,35 @@ function tick(){
   document.getElementById("gomi-tom-lab").textContent = "明日・" + WD[tm.getDay()] + "曜";
   var e2 = document.getElementById("gomi-tom");
   e2.textContent = t2; e2.className = "val" + (t2 === "登録なし" ? " none" : "");
+}
+var WD_CHARS = ["日","月","火","水","木","金","土"];
+function buildGarbageRows(boxId, srcText){
+  var box = document.getElementById(boxId); if (!box) return;
+  box.innerHTML = "";
+  var map = {};
+  (srcText || "").split("\n").forEach(function(line){
+    var i = line.indexOf(":");
+    if (i < 0) i = line.indexOf("：");
+    if (i > 0) map[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+  });
+  WD_CHARS.forEach(function(wd){
+    var row = document.createElement("div"); row.className = "grow";
+    var s = document.createElement("span"); s.textContent = wd;
+    var inp = document.createElement("input");
+    inp.setAttribute("data-dow", wd);
+    inp.placeholder = "登録なし";
+    var v = map[wd];
+    inp.value = (v && v !== "登録なし") ? v : "";
+    row.appendChild(s); row.appendChild(inp); box.appendChild(row);
+  });
+}
+function readGarbageRows(boxId){
+  var lines = [];
+  document.querySelectorAll("#" + boxId + " input").forEach(function(inp){
+    var v = inp.value.trim();
+    if (v) lines.push(inp.getAttribute("data-dow") + ":" + v);
+  });
+  return lines.join("\n");
 }
 var GARBAGE_DEFAULT = "日:登録なし\n月:登録なし\n火:登録なし\n水:登録なし\n木:登録なし\n金:登録なし\n土:燃えるごみ";
 function garbageMap(){
@@ -960,21 +967,12 @@ function closeRadar(){
 document.getElementById("btn-radar").addEventListener("click", openRadar);
 document.getElementById("radar-close").addEventListener("click", closeRadar);
 
-/* ===== ラジオ ===== */
+/* ===== ラジオ（設定のURL入力欄。再生は音楽画面） ===== */
 var player = document.getElementById("player");
-function buildRadio(){
+function buildRadioInputs(){
   var radio = cfg("radio") || CONFIG.radio;
-  var rows = document.getElementById("radio-rows"); rows.innerHTML = "";
   var inputs = document.getElementById("radio-inputs"); inputs.innerHTML = "";
-  var row = null;
   radio.forEach(function(st, i){
-    if (i % 3 === 0) { row = document.createElement("div"); row.className = "rrow"; rows.appendChild(row); }
-    var b = document.createElement("button"); b.className = "rbtn"; b.textContent = st.label;
-    b.addEventListener("click", function(){
-      if (!st.url) { toast("「" + st.label + "」のURLは未設定です（⚙から入力）"); return; }
-      togglePlay({kind:"radio", idx:i, label:st.label, url:st.url, soma:somaIdForUrl(st.url), desc:stationDesc(st), cover:COVERS[i % COVERS.length]});
-    });
-    row.appendChild(b);
     var inp = document.createElement("input");
     inp.placeholder = st.label + " | URL"; inp.value = st.url ? (st.label + "|" + st.url) : "";
     inp.setAttribute("data-radio", i); inputs.appendChild(inp);
@@ -1025,9 +1023,6 @@ function setPlayingUI(){
   var playing = !player.paused && !!curPlay.url;
   document.getElementById("scr-music").classList.toggle("playing", playing);
   document.getElementById("np-play").textContent = playing ? "⏸" : "▶";
-  document.querySelectorAll(".rbtn").forEach(function(x, xi){
-    x.classList.toggle("playing", !!(playing && curPlay.kind === "radio" && curPlay.idx === xi));
-  });
   document.querySelectorAll(".mcard").forEach(function(x){
     x.classList.toggle("on", !!(playing && x.getAttribute("data-key") === curPlay.kind + ":" + curPlay.idx));
   });
@@ -1067,7 +1062,7 @@ function buildMusic(){
   var grid = document.getElementById("mgrid"); grid.innerHTML = "";
   musicStations().forEach(function(item, pos){
     item.cover = COVERS[pos % COVERS.length];
-    var b = document.createElement("button"); b.className = "mcard"; b.setAttribute("data-key", item.kind + ":" + item.idx);
+    var b = document.createElement("button"); b.className = "mcard"; b.setAttribute("data-key", item.kind + ":" + item.idx); b.setAttribute("data-kind", item.kind);
     var cov = document.createElement("span"); cov.className = "cov"; cov.style.background = item.cover; cov.textContent = initials(item.label);
     var tx = document.createElement("span");
     var nm = document.createElement("div"); nm.className = "mn"; nm.textContent = item.label;
@@ -1078,6 +1073,7 @@ function buildMusic(){
     b.addEventListener("click", function(){ togglePlay(item); });
     grid.appendChild(b);
   });
+  setMusicView(musicView);
   setPlayingUI();
 }
 document.getElementById("np-play").addEventListener("click", function(){
@@ -1100,7 +1096,6 @@ setInterval(function(){
 /* ===== 画像（同梱ファイル or 設定で保存した画像） ===== */
 /* 壁紙は同梱プリセット固定（設定では変えません） */
 function dashWall(){ return "wp-dash-1.jpg"; }
-function homeWall(){ return "wp-home-1.jpg"; }
 function applyImages(){
   var cs = charaListAll();
   var chara = cs[0];
@@ -1112,10 +1107,6 @@ function applyImages(){
   face.onerror = function(){ face.style.display = "none"; };
   face.onload = function(){ face.style.display = "block"; };
   face.src = chara;
-  var bgi = document.getElementById("home-bg");
-  bgi.onerror = function(){ bgi.style.display = "none"; document.getElementById("home-nobg").style.display = "block"; };
-  bgi.onload = function(){ bgi.style.display = "block"; document.getElementById("home-nobg").style.display = "none"; };
-  bgi.src = homeWall();
   document.getElementById("listen-name").textContent = cfg("charName") || CONFIG.charName;
   document.getElementById("app-title").textContent = store.title || CONFIG.title;
 }
@@ -1194,11 +1185,6 @@ function stopListen(){
 var lastWx = null, lastNews = [];
 var wakeRecog = null, wakeActive = false, wakeArmed = false;
 function wakeWord(){ return (store.wakeWord || CONFIG.wakeWord || "アレクサ").replace(/\s/g, ""); }
-function pill(state, txt){
-  var p = document.getElementById("wakepill");
-  p.className = state || "";
-  document.getElementById("wakepill-txt").textContent = txt;
-}
 function chime(){
   try {
     var ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -1256,10 +1242,10 @@ function answerCommand(txt){
   }
 }
 function startWake(){
-  if (store.wakeOn === "0") { pill("", "ウェイクワード：OFF"); return; }
+  if (store.wakeOn === "0") return;
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { pill("", "ウェイクワード：この環境は音声認識非対応"); return; }
-  if (!wakeArmed) { pill("", "ウェイクワード：画面を一度タップすると開始"); return; }
+  if (!SR) return;
+  if (!wakeArmed) return;
   if (wakeActive || store.mode === "listen") return;
   try {
     wakeRecog = new SR();
@@ -1273,7 +1259,6 @@ function startWake(){
         var pos = t.indexOf(ww);
         if (pos < 0 || pos > 4) continue;
         var rest = t.slice(pos + ww.length).replace(/^[、,。\s]+/, "");
-        pill("hit", "ウェイクワード検知：" + ww);
         chime();
         window._wakeFrom = store.mode;
         stopWake();
@@ -1289,13 +1274,11 @@ function startWake(){
     wakeRecog.onerror = function(ev){
       if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
         wakeActive = false; wakeArmed = false;
-        pill("", "ウェイクワード：マイク許可が必要です（画面をタップ）");
       }
     };
     wakeRecog.start();
     wakeActive = true;
-    pill("on", "ウェイクワード待機中：「" + wakeWord() + "」");
-  } catch(e) { pill("", "ウェイクワード：開始できませんでした"); }
+  } catch(e) {}
 }
 function stopWake(){
   wakeActive = false;
@@ -1304,14 +1287,12 @@ function stopWake(){
 document.addEventListener("pointerdown", function(){
   if (!wakeArmed) { wakeArmed = true; startWake(); }
 }, false);
-document.getElementById("wakepill").addEventListener("click", function(){ show("listen"); });
-
 /* ===== 設定パネル ===== */
 var panel = document.getElementById("panel");
 document.getElementById("gear").addEventListener("click", function(){
   document.getElementById("in-locname").value = store.locName || "";
   document.getElementById("in-title").value = store.title || "";
-  document.getElementById("in-garbage").value = store.garbage || GARBAGE_DEFAULT;
+  buildGarbageRows("in-garbage-rows", store.garbage || GARBAGE_DEFAULT);
   document.getElementById("in-lat").value = store.lat || "";
   document.getElementById("in-lon").value = store.lon || "";
   document.getElementById("in-charname").value = store.charName || "";
@@ -1322,7 +1303,7 @@ document.getElementById("gear").addEventListener("click", function(){
   document.getElementById("in-calgoogle").value = store.calGoogleUrl || "";
   document.getElementById("in-calyahoo").value = store.calYahooUrl || "";
   document.getElementById("in-reminders").value = store.reminders || "";
-  buildRadio(); renderNewsSettings(); panel.classList.add("on");
+  buildRadioInputs(); renderNewsSettings(); panel.classList.add("on");
 });
 document.getElementById("btn-close").addEventListener("click", function(){ panel.classList.remove("on"); });
 document.getElementById("btn-newsadd").addEventListener("click", function(){
@@ -1366,7 +1347,7 @@ function fileToDataURL(f){
 document.getElementById("btn-save").addEventListener("click", function(){
   store.locName = document.getElementById("in-locname").value.trim();
   store.title = document.getElementById("in-title").value.trim();
-  store.garbage = document.getElementById("in-garbage").value;
+  store.garbage = readGarbageRows("in-garbage-rows");
   store.lat = document.getElementById("in-lat").value.trim();
   store.lon = document.getElementById("in-lon").value.trim();
   store.charName = document.getElementById("in-charname").value.trim();
@@ -1393,7 +1374,7 @@ document.getElementById("btn-save").addEventListener("click", function(){
     radio.push({label:(p[0]||"ラジオ").trim(), url:(p[1]||"").trim()});
   });
   if (radio.length) store.radio = radio;
-  Promise.all(jobs).then(function(){ save(); buildRadio(); buildMusic(); applyImages(); tick(); loadWeather(); fetchToday(); fetchCalendar(); stopWake(); startWake(); panel.classList.remove("on"); toast("保存しました"); });
+  Promise.all(jobs).then(function(){ save(); buildRadioInputs(); buildMusic(); applyImages(); tick(); loadWeather(); fetchToday(); fetchCalendar(); stopWake(); startWake(); panel.classList.remove("on"); toast("保存しました"); });
 });
 
 /* ===== 初回設定ウィザード ===== */
@@ -1428,7 +1409,7 @@ function openWizard(){
   document.getElementById("wz-wakeword").value = cfg("wakeWord");
   document.getElementById("wz-wakeon").checked = store.wakeOn !== "0";
   document.getElementById("wz-charname").value = cfg("charName");
-  document.getElementById("wz-garbage").value = store.garbage || GARBAGE_DEFAULT;
+  buildGarbageRows("wz-garbage-rows", store.garbage || GARBAGE_DEFAULT);
   var box = document.getElementById("wz-news");
   box.innerHTML = "";
   var have = newsCats().map(function(c){ return c.url; });
@@ -1454,7 +1435,7 @@ document.getElementById("wz-save").addEventListener("click", function(){
   store.wakeOn = document.getElementById("wz-wakeon").checked ? "1" : "0";
   var cn = document.getElementById("wz-charname").value.trim();
   if (cn) store.charName = cn;
-  store.garbage = document.getElementById("wz-garbage").value;
+  store.garbage = readGarbageRows("wz-garbage-rows");
   var picked = [];
   document.querySelectorAll("#wz-news input").forEach(function(cb){
     if (!cb.checked) return;
@@ -1478,7 +1459,7 @@ document.getElementById("btn-wizard").addEventListener("click", function(){
 });
 
 /* 初期化 */
-buildRadio(); buildMusic(); applyImages();
+buildRadioInputs(); buildMusic(); applyImages();
 if (store.musicVol != null) { npVol.value = store.musicVol; }
 player.volume = Number(npVol.value) / 100;
 var hashMode = (location.hash || "").replace("#", "");
