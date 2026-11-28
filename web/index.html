@@ -107,36 +107,36 @@ button{font-family:inherit;cursor:pointer}
 #scr-dash .news{position:static;margin-top:10px;width:402px}
 /* ---------- 聞き取り ---------- */
 /* 画面5 音楽 */
-#scr-music{color:#fff;overflow:hidden;background:#0b0e1c}
-#scr-music .bgimg{position:absolute;inset:0;width:960px;height:480px;object-fit:cover}
-#scr-music .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,10,24,.78) 0%,rgba(8,10,24,.52) 55%,rgba(8,10,24,.30) 100%)}
-#scr-music .mtitle{position:absolute;left:34px;top:20px;font-size:14px;font-weight:700;letter-spacing:.38em;opacity:.85;z-index:2}
-#scr-music .np{position:absolute;left:24px;top:50px;width:318px;z-index:2;background:rgba(10,14,30,.48);border:1px solid rgba(255,255,255,.16);border-radius:22px;padding:20px 20px 16px;box-shadow:0 16px 40px rgba(0,0,0,.35);backdrop-filter:blur(4px)}
-#scr-music .npcover{width:184px;height:184px;border-radius:22px;box-shadow:0 14px 34px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-size:62px;font-weight:800;color:rgba(255,255,255,.93);position:relative;overflow:hidden;background:linear-gradient(135deg,#3a1c71,#d76d77)}
-#scr-music .npcover .eq{position:absolute;left:0;right:0;bottom:0;height:46px;display:none;align-items:flex-end;justify-content:center;gap:4px;padding-bottom:10px;background:linear-gradient(transparent,rgba(0,0,0,.38))}
-#scr-music.playing .npcover .eq{display:flex}
-#scr-music .eq i{display:block;width:5px;background:#fff;border-radius:3px;height:8px;animation:eqb .9s ease-in-out infinite}
-#scr-music .eq i:nth-child(2){animation-delay:.15s}#scr-music .eq i:nth-child(3){animation-delay:.3s}#scr-music .eq i:nth-child(4){animation-delay:.45s}#scr-music .eq i:nth-child(5){animation-delay:.2s}#scr-music .eq i:nth-child(6){animation-delay:.55s}#scr-music .eq i:nth-child(7){animation-delay:.35s}
+#scr-radio{color:#fff;overflow:hidden;background:#0b0e1c}
+#scr-radio .bgimg{position:absolute;inset:0;width:960px;height:480px;object-fit:cover}
+#scr-radio .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,10,24,.78) 0%,rgba(8,10,24,.52) 55%,rgba(8,10,24,.30) 100%)}
+#scr-radio .mtitle{position:absolute;left:34px;top:20px;font-size:14px;font-weight:700;letter-spacing:.38em;opacity:.85;z-index:2}
+#scr-radio .np{position:absolute;left:24px;top:50px;width:318px;z-index:2;background:rgba(10,14,30,.48);border:1px solid rgba(255,255,255,.16);border-radius:22px;padding:20px 20px 16px;box-shadow:0 16px 40px rgba(0,0,0,.35);backdrop-filter:blur(4px)}
+#scr-radio .npcover{width:184px;height:184px;border-radius:22px;box-shadow:0 14px 34px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-size:62px;font-weight:800;color:rgba(255,255,255,.93);position:relative;overflow:hidden;background:linear-gradient(135deg,#3a1c71,#d76d77)}
+#scr-radio .npcover .eq{position:absolute;left:0;right:0;bottom:0;height:46px;display:none;align-items:flex-end;justify-content:center;gap:4px;padding-bottom:10px;background:linear-gradient(transparent,rgba(0,0,0,.38))}
+#scr-radio.playing .npcover .eq{display:flex}
+#scr-radio .eq i{display:block;width:5px;background:#fff;border-radius:3px;height:8px;animation:eqb .9s ease-in-out infinite}
+#scr-radio .eq i:nth-child(2){animation-delay:.15s}#scr-radio .eq i:nth-child(3){animation-delay:.3s}#scr-radio .eq i:nth-child(4){animation-delay:.45s}#scr-radio .eq i:nth-child(5){animation-delay:.2s}#scr-radio .eq i:nth-child(6){animation-delay:.55s}#scr-radio .eq i:nth-child(7){animation-delay:.35s}
 @keyframes eqb{0%,100%{height:7px}50%{height:27px}}
-#scr-music .npname{margin-top:15px;font-size:26px;font-weight:800;line-height:1.25}
-#scr-music .mcard .meq{display:none;align-items:flex-end;gap:2.5px;height:16px;margin-left:auto;flex:none}
-#scr-music .mcard.on .meq{display:flex}
-#scr-music .mcard .meq i{display:block;width:3.5px;background:#ffb454;border-radius:2px;height:6px;animation:eqb .8s ease-in-out infinite}
-#scr-music .mcard .meq i:nth-child(2){animation-delay:.18s}#scr-music .mcard .meq i:nth-child(3){animation-delay:.36s}
-#scr-music .nptrack{margin-top:5px;font-size:13.5px;opacity:.88;min-height:20px;line-height:1.45}
-#scr-music .npctl{display:flex;align-items:center;gap:14px;margin-top:13px}
-#scr-music .npplay{width:56px;height:56px;border-radius:50%;border:0;background:#fff;color:#14213d;font-size:21px;box-shadow:0 8px 20px rgba(0,0,0,.4);cursor:pointer;flex:none}
-#scr-music .nplive{font-size:11px;font-weight:800;letter-spacing:.15em;background:#e5484d;color:#fff;border-radius:6px;padding:3px 8px;display:none}
-#scr-music.playing .nplive{display:inline-block}
-#scr-music .npelapsed{font-size:13px;opacity:.85;font-variant-numeric:tabular-nums}
-#scr-music .npvol{display:flex;align-items:center;gap:9px;margin-top:13px;font-size:13px}
-#scr-music .npvol input{flex:1;accent-color:#ffb454}
-#scr-music .mgrid{position:absolute;left:368px;right:22px;top:52px;bottom:62px;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:11px;overflow-y:auto;padding-right:2px;align-content:start}
-#scr-music .mcard{display:flex;gap:11px;align-items:center;background:rgba(14,18,36,.55);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:10px 12px;text-align:left;color:#fff;cursor:pointer;font-family:inherit}
-#scr-music .mcard .cov{width:46px;height:46px;flex:none;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:rgba(255,255,255,.95)}
-#scr-music .mcard .mn{font-size:14.5px;font-weight:700;line-height:1.3}
-#scr-music .mcard .md{font-size:11px;opacity:.75;line-height:1.35;margin-top:2px}
-#scr-music .mcard.on{border-color:#ffb454;background:rgba(64,42,8,.55)}
+#scr-radio .npname{margin-top:15px;font-size:26px;font-weight:800;line-height:1.25}
+#scr-radio .mcard .meq{display:none;align-items:flex-end;gap:2.5px;height:16px;margin-left:auto;flex:none}
+#scr-radio .mcard.on .meq{display:flex}
+#scr-radio .mcard .meq i{display:block;width:3.5px;background:#ffb454;border-radius:2px;height:6px;animation:eqb .8s ease-in-out infinite}
+#scr-radio .mcard .meq i:nth-child(2){animation-delay:.18s}#scr-radio .mcard .meq i:nth-child(3){animation-delay:.36s}
+#scr-radio .nptrack{margin-top:5px;font-size:13.5px;opacity:.88;min-height:20px;line-height:1.45}
+#scr-radio .npctl{display:flex;align-items:center;gap:14px;margin-top:13px}
+#scr-radio .npplay{width:56px;height:56px;border-radius:50%;border:0;background:#fff;color:#14213d;font-size:21px;box-shadow:0 8px 20px rgba(0,0,0,.4);cursor:pointer;flex:none}
+#scr-radio .nplive{font-size:11px;font-weight:800;letter-spacing:.15em;background:#e5484d;color:#fff;border-radius:6px;padding:3px 8px;display:none}
+#scr-radio.playing .nplive{display:inline-block}
+#scr-radio .npelapsed{font-size:13px;opacity:.85;font-variant-numeric:tabular-nums}
+#scr-radio .npvol{display:flex;align-items:center;gap:9px;margin-top:13px;font-size:13px}
+#scr-radio .npvol input{flex:1;accent-color:#ffb454}
+#scr-radio .mgrid{position:absolute;left:368px;right:22px;top:52px;bottom:62px;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:11px;overflow-y:auto;padding-right:2px;align-content:start}
+#scr-radio .mcard{display:flex;gap:11px;align-items:center;background:rgba(14,18,36,.55);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:10px 12px;text-align:left;color:#fff;cursor:pointer;font-family:inherit}
+#scr-radio .mcard .cov{width:46px;height:46px;flex:none;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:rgba(255,255,255,.95)}
+#scr-radio .mcard .mn{font-size:14.5px;font-weight:700;line-height:1.3}
+#scr-radio .mcard .md{font-size:11px;opacity:.75;line-height:1.35;margin-top:2px}
+#scr-radio .mcard.on{border-color:#ffb454;background:rgba(64,42,8,.55)}
 #scr-listen{background:#eef3f4;color:#173b33}
 #scr-listen .lhead{position:absolute;left:0;top:0;right:0;height:74px;display:flex;align-items:center;padding:0 26px;gap:14px}
 #scr-listen .back{background:#e2eaec;border:0;border-radius:999px;padding:8px 16px;font-size:14px;color:#33545c}
@@ -155,6 +155,42 @@ button{font-family:inherit;cursor:pointer}
 #gear{position:absolute;right:14px;top:20px;z-index:20;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(10,16,34,.35);color:#fff;font-size:20px;line-height:48px;text-align:center}
 #toast{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);z-index:30;background:rgba(10,16,30,.92);color:#fff;font-size:14px;padding:9px 18px;border-radius:999px;display:none;max-width:860px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #micbtn{position:absolute;right:14px;bottom:12px;z-index:20;width:46px;height:46px;border-radius:50%;border:0;background:rgba(127,180,160,.35);color:#fff;font-size:20px}
+/* ---------- 音楽ファイルプレイヤー ---------- */
+#scr-music{color:#fff;overflow:hidden;background:#0b0e1c}
+#scr-music .bgimg{position:absolute;inset:0;width:960px;height:480px;object-fit:cover}
+#scr-music .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,10,24,.80) 0%,rgba(8,10,24,.55) 55%,rgba(8,10,24,.35) 100%)}
+#scr-music .mtitle{position:absolute;left:34px;top:20px;font-size:14px;font-weight:700;letter-spacing:.38em;opacity:.85;z-index:2}
+#scr-music .fpanel{position:absolute;left:24px;top:50px;width:318px;z-index:2;background:rgba(10,14,30,.48);border:1px solid rgba(255,255,255,.16);border-radius:22px;padding:20px 20px 16px;box-shadow:0 16px 40px rgba(0,0,0,.35);backdrop-filter:blur(4px)}
+#scr-music .fpcover{width:158px;height:158px;border-radius:22px;box-shadow:0 14px 34px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-size:64px;font-weight:800;color:rgba(255,255,255,.93);position:relative;overflow:hidden;background:linear-gradient(135deg,#3a1c71,#d76d77)}
+#scr-music .fpcover .eq{position:absolute;left:0;right:0;bottom:0;height:46px;display:none;align-items:flex-end;justify-content:center;gap:4px;padding-bottom:10px;background:linear-gradient(transparent,rgba(0,0,0,.38))}
+#scr-music.playing .fpcover .eq{display:flex}
+#scr-music .eq i{display:block;width:5px;background:#fff;border-radius:3px;height:8px;animation:eqb .9s ease-in-out infinite}
+#scr-music .eq i:nth-child(2){animation-delay:.15s}#scr-music .eq i:nth-child(3){animation-delay:.3s}#scr-music .eq i:nth-child(4){animation-delay:.45s}#scr-music .eq i:nth-child(5){animation-delay:.2s}#scr-music .eq i:nth-child(6){animation-delay:.55s}#scr-music .eq i:nth-child(7){animation-delay:.35s}
+#scr-music .fpname{margin-top:14px;font-size:21px;font-weight:800;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scr-music .fpsub{font-size:12.5px;opacity:.75;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scr-music .fpprog{display:flex;align-items:center;gap:9px;margin-top:13px;font-size:12px;opacity:.95}
+#scr-music .fpprog input{flex:1;accent-color:#ffb454}
+#scr-music .fpctl{display:flex;align-items:center;gap:10px;margin-top:11px;flex-wrap:wrap}
+#scr-music .fpctl button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:50%;width:46px;height:46px;font-size:17px}
+#scr-music .fpctl #fp-play{width:56px;height:56px;font-size:21px;background:#ffb454;color:#23180a;border:0}
+#scr-music .fpctl .mini{border-radius:999px;width:auto;height:36px;padding:0 13px;font-size:12.5px;flex:1 1 100px;white-space:nowrap}
+#scr-music .fpctl .mini.on{background:#2e7d68;border-color:#57e6a3}
+#scr-music .fpvol{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:12.5px;opacity:.9}
+#scr-music .fpvol input{flex:1;accent-color:#ffb454}
+#scr-music .flistwrap{position:absolute;left:378px;right:24px;top:50px;bottom:64px;z-index:2;display:flex;flex-direction:column}
+#scr-music .flisthead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+#scr-music .flisthead .fh{font-size:15px;font-weight:700;letter-spacing:.14em;opacity:.9}
+#scr-music .fadd{background:#ffb454;color:#23180a;font-weight:700;font-size:13.5px;border-radius:999px;padding:9px 16px;cursor:pointer}
+#scr-music .flist{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px}
+#scr-music .frow{display:flex;align-items:center;gap:11px;text-align:left;background:rgba(13,20,40,.55);border:1px solid rgba(255,255,255,.10);border-radius:14px;padding:10px 13px;color:#eef2ff;font-size:14.5px;cursor:pointer;width:100%}
+#scr-music .frow .no{opacity:.55;font-size:12px;width:1.6em;text-align:right;flex:none}
+#scr-music .frow .fn{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scr-music .frow.on{border-color:#ffb454;background:rgba(70,48,14,.5)}
+#scr-music .frow .meq{display:none;align-items:flex-end;gap:2.5px;height:15px;flex:none}
+#scr-music .frow.on .meq{display:flex}
+#scr-music .frow .meq i{display:block;width:3.5px;background:#ffb454;border-radius:2px;height:6px;animation:eqb .8s ease-in-out infinite}
+#scr-music .frow .meq i:nth-child(2){animation-delay:.18s}#scr-music .frow .meq i:nth-child(3){animation-delay:.36s}
+#scr-music .fempty{opacity:.8;font-size:14px;line-height:1.7;background:rgba(13,20,40,.45);border:1px dashed rgba(255,255,255,.25);border-radius:14px;padding:16px}
 #panel{position:absolute;inset:0;z-index:40;background:rgba(6,10,22,.96);color:#e8eefc;display:none;padding:26px 40px;overflow:auto;font-size:15px}
 #panel.on{display:block}
 #panel h2{font-size:22px;margin-bottom:14px}
@@ -225,11 +261,37 @@ button{font-family:inherit;cursor:pointer}
     <div class="lfoot"><div class="msg">聞いています… タップで中止</div><div class="wave" id="wave"></div></div>
   </section>
 
-  <!-- 音楽 -->
+  <!-- 音楽ファイル -->
   <section class="screen" id="scr-music">
     <img class="bgimg" src="wp-music.jpg" alt="">
     <div class="shade"></div>
-    <div class="mtitle" id="mtitle">MUSIC</div>
+    <div class="mtitle">MUSIC PLAYER</div>
+    <div class="fpanel">
+      <div class="fpcover" id="fp-cover"><span id="fp-initial">♪</span><div class="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      <div class="fpname" id="fp-name">ファイルを選んでください</div>
+      <div class="fpsub" id="fp-sub">端末の中の音楽ファイルを再生します</div>
+      <div class="fpprog"><span id="fp-cur">0:00</span><input id="fp-seek" type="range" min="0" max="1000" value="0"><span id="fp-dur">0:00</span></div>
+      <div class="fpctl">
+        <button id="fp-prev" aria-label="前へ">⏮</button>
+        <button id="fp-play" aria-label="再生・一時停止">▶</button>
+        <button id="fp-next" aria-label="次へ">⏭</button>
+        <button id="fp-shuffle" class="mini">シャッフル</button>
+        <button id="fp-repeat" class="mini">リピート</button>
+      </div>
+      <div class="fpvol"><span>音量</span><input id="fp-vol" type="range" min="0" max="100" value="80"></div>
+    </div>
+    <div class="flistwrap">
+      <div class="flisthead"><span class="fh">プレイリスト</span><label class="fadd">＋ ファイルを追加<input id="fp-files" type="file" accept="audio/*" multiple hidden></label></div>
+      <div class="flist" id="fp-list"></div>
+    </div>
+    <audio id="fplayer" preload="metadata"></audio>
+  </section>
+
+  <!-- ラジオ -->
+  <section class="screen" id="scr-radio">
+    <img class="bgimg" src="wp-music.jpg" alt="">
+    <div class="shade"></div>
+    <div class="mtitle">RADIO</div>
     <div class="np">
       <div class="npcover" id="np-cover"><span id="np-initial">♪</span><div class="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
       <div class="npname" id="np-name">選局してください</div>
@@ -268,6 +330,7 @@ button{font-family:inherit;cursor:pointer}
       <button data-mode="dash">画面1 ダッシュボード</button>
       <button data-mode="listen">聞き取り</button>
       <button data-mode="music">音楽</button>
+      <button data-mode="radio">ラジオ</button>
     </div>
     <h3 class="psec">画面・曜日メモ</h3>
     <label>画面1のタイトル（空欄なら何も出ません）<input id="in-title" placeholder="例：おかえりなさい"></label>
@@ -369,21 +432,8 @@ if (navigator.wakeLock && navigator.wakeLock.request) {
 }
 
 /* ===== 画面切替 ===== */
-var MODES = ["dash","listen","music"];
-var musicView = "all"; /* 音楽画面の表示: "all"=全部, "radio"=ラジオだけ */
-function setMusicView(v){
-  musicView = v;
-  document.querySelectorAll("#mgrid .mcard").forEach(function(c){
-    c.style.display = (v === "radio" && c.getAttribute("data-kind") !== "radio") ? "none" : "";
-  });
-  document.getElementById("mtitle").textContent = v === "radio" ? "RADIO" : "MUSIC";
-  document.querySelectorAll("#pager button").forEach(function(b){
-    var go = b.getAttribute("data-go");
-    b.classList.toggle("sel", go === (v === "radio" ? "radio" : "music"));
-  });
-}
+var MODES = ["dash","listen","music","radio"];
 function show(mode){
-  if (mode === "radio") { show("music"); setMusicView("radio"); return; }
   if (MODES.indexOf(mode) < 0) mode = "dash";
   MODES.forEach(function(m){
     document.getElementById("scr-"+m).classList.toggle("on", m===mode);
@@ -397,7 +447,7 @@ function show(mode){
   });
   document.getElementById("pager").style.display = (mode === "listen") ? "none" : "flex";
   document.getElementById("micbtn").style.display = "none";
-  if (mode === "music") { setMusicView("all"); refreshSoma(); }
+  if (mode === "radio") refreshSoma();
   if (mode === "listen") { stopWake(); startListen(); } else { stopListen(); startWake(); }
 }
 document.querySelectorAll("#pager button").forEach(function(b){
@@ -482,7 +532,11 @@ function readGarbageRows(boxId){
   });
   return lines.join("\n");
 }
-var GARBAGE_DEFAULT = "日:登録なし\n月:登録なし\n火:登録なし\n水:登録なし\n木:登録なし\n金:登録なし\n土:燃えるごみ";
+var GARBAGE_DEFAULT = "";
+/* 旧既定（土曜=燃えるごみ）がそのまま保存されている場合は、既定ごと移行して空にする */
+if (store.garbage === "日:登録なし\n月:登録なし\n火:登録なし\n水:登録なし\n木:登録なし\n金:登録なし\n土:燃えるごみ") {
+  store.garbage = ""; save();
+}
 function garbageMap(){
   var map = {}, src = store.garbage || GARBAGE_DEFAULT;
   src.split(/\n/).forEach(function(line){
@@ -1021,7 +1075,7 @@ function updateNpTrack(){
 }
 function setPlayingUI(){
   var playing = !player.paused && !!curPlay.url;
-  document.getElementById("scr-music").classList.toggle("playing", playing);
+  document.getElementById("scr-radio").classList.toggle("playing", playing);
   document.getElementById("np-play").textContent = playing ? "⏸" : "▶";
   document.querySelectorAll(".mcard").forEach(function(x){
     x.classList.toggle("on", !!(playing && x.getAttribute("data-key") === curPlay.kind + ":" + curPlay.idx));
@@ -1043,6 +1097,7 @@ function togglePlay(item){
     return;
   }
   curPlay = item; playStartedAt = Date.now();
+  stopFilePlayer();
   player.src = item.url;
   if (item.kind === "radio") player.setAttribute("data-i", item.idx); else player.removeAttribute("data-i");
   player.play().then(function(){ setPlayingUI(); refreshSoma(); }).catch(function(){ toast("再生できませんでした"); setPlayingUI(); });
@@ -1058,7 +1113,7 @@ function musicStations(){
   MUSIC_EXTRA.forEach(function(x, i){ list.push({kind:"music", idx:i, label:x.title, url:x.url, soma:x.soma, desc:x.desc}); });
   return list;
 }
-function buildMusic(){
+function buildStations(){
   var grid = document.getElementById("mgrid"); grid.innerHTML = "";
   musicStations().forEach(function(item, pos){
     item.cover = COVERS[pos % COVERS.length];
@@ -1073,7 +1128,6 @@ function buildMusic(){
     b.addEventListener("click", function(){ togglePlay(item); });
     grid.appendChild(b);
   });
-  setMusicView(musicView);
   setPlayingUI();
 }
 document.getElementById("np-play").addEventListener("click", function(){
@@ -1092,6 +1146,108 @@ setInterval(function(){
     refreshSoma();
   }
 }, 1000);
+
+/* ===== 音楽ファイルプレイヤー ===== */
+var fplayer = document.getElementById("fplayer");
+var fpList = [], fpIdx = -1, fpShuffle = false, fpRepeat = false;
+function stopFilePlayer(){
+  try { fplayer.pause(); } catch(e){}
+  document.getElementById("scr-music").classList.remove("playing");
+  document.getElementById("fp-play").textContent = "▶";
+}
+function fpFmt(s){ s = Math.max(0, Math.floor(Number(s) || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+function fpCoverFor(name){ var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0; return COVERS[h % COVERS.length]; }
+function fpRender(){
+  var box = document.getElementById("fp-list"); box.innerHTML = "";
+  if (!fpList.length) {
+    var e = document.createElement("div"); e.className = "fempty";
+    e.textContent = "まだファイルがありません。「ファイルを追加」から、端末の中の音楽を選んでください。";
+    box.appendChild(e); return;
+  }
+  fpList.forEach(function(it, i){
+    var b = document.createElement("button"); b.className = "frow" + (i === fpIdx ? " on" : "");
+    var no = document.createElement("span"); no.className = "no"; no.textContent = i + 1;
+    var fn = document.createElement("span"); fn.className = "fn"; fn.textContent = it.name;
+    var meq = document.createElement("span"); meq.className = "meq"; meq.innerHTML = "<i></i><i></i><i></i>";
+    b.appendChild(no); b.appendChild(fn); b.appendChild(meq);
+    b.addEventListener("click", function(){ fpPlay(i); });
+    box.appendChild(b);
+  });
+}
+function fpPlay(i){
+  if (!fpList.length) return;
+  fpIdx = ((i % fpList.length) + fpList.length) % fpList.length;
+  var it = fpList[fpIdx];
+  try { player.pause(); } catch(e){}
+  setPlayingUI();
+  fplayer.src = it.url;
+  var p = fplayer.play();
+  if (p && p.catch) p.catch(function(){ toast("再生できませんでした"); });
+  document.getElementById("fp-name").textContent = it.name;
+  document.getElementById("fp-sub").textContent = "端末の音楽ファイル";
+  document.getElementById("fp-initial").textContent = initials(it.name);
+  document.getElementById("fp-cover").style.background = fpCoverFor(it.name);
+  fpRender();
+}
+function fpUi(){
+  var playing = !fplayer.paused && !!fplayer.src;
+  document.getElementById("scr-music").classList.toggle("playing", playing);
+  document.getElementById("fp-play").textContent = playing ? "⏸" : "▶";
+}
+fplayer.addEventListener("play", fpUi);
+fplayer.addEventListener("pause", fpUi);
+fplayer.addEventListener("loadedmetadata", function(){
+  document.getElementById("fp-dur").textContent = fpFmt(fplayer.duration);
+});
+fplayer.addEventListener("timeupdate", function(){
+  if (fplayer.duration > 0) {
+    document.getElementById("fp-seek").value = Math.round(fplayer.currentTime / fplayer.duration * 1000);
+    document.getElementById("fp-cur").textContent = fpFmt(fplayer.currentTime);
+  }
+});
+fplayer.addEventListener("ended", function(){
+  if (fpRepeat) { fpPlay(fpIdx); return; }
+  if (fpShuffle && fpList.length > 1) { var n = fpIdx; while (n === fpIdx) n = Math.floor(Math.random() * fpList.length); fpPlay(n); return; }
+  if (fpIdx < fpList.length - 1) fpPlay(fpIdx + 1);
+});
+document.getElementById("fp-files").addEventListener("change", function(ev){
+  var files = ev.target.files;
+  if (files && files.length) {
+    Array.prototype.forEach.call(files, function(f){
+      var url = "";
+      try { url = URL.createObjectURL(f); } catch(e){}
+      fpList.push({ name: (f.name || "曲").replace(/\.[^.]+$/, ""), url: url });
+    });
+    fpRender();
+    toast(fpList.length + "曲をプレイリストに入れました");
+    if (fpIdx < 0) fpPlay(0);
+  }
+  ev.target.value = "";
+});
+document.getElementById("fp-play").addEventListener("click", function(){
+  if (!fpList.length) { toast("先にファイルを追加してください"); return; }
+  if (fpIdx < 0) { fpPlay(0); return; }
+  if (fplayer.paused) { var p = fplayer.play(); if (p && p.catch) p.catch(function(){}); } else fplayer.pause();
+});
+document.getElementById("fp-prev").addEventListener("click", function(){ if (fpList.length) fpPlay(fpIdx - 1); });
+document.getElementById("fp-next").addEventListener("click", function(){ if (fpList.length) fpPlay(fpIdx + 1); });
+document.getElementById("fp-seek").addEventListener("input", function(ev){
+  if (fplayer.duration > 0) fplayer.currentTime = fplayer.duration * Number(ev.target.value) / 1000;
+});
+document.getElementById("fp-shuffle").addEventListener("click", function(ev){
+  fpShuffle = !fpShuffle; ev.currentTarget.classList.toggle("on", fpShuffle);
+});
+document.getElementById("fp-repeat").addEventListener("click", function(ev){
+  fpRepeat = !fpRepeat; ev.currentTarget.classList.toggle("on", fpRepeat);
+});
+var fpVol = document.getElementById("fp-vol");
+if (store.fpVol) fpVol.value = store.fpVol;
+fplayer.volume = Number(fpVol.value) / 100;
+fpVol.addEventListener("input", function(){
+  fplayer.volume = Number(fpVol.value) / 100;
+  store.fpVol = fpVol.value; save();
+});
+fpRender();
 
 /* ===== 画像（同梱ファイル or 設定で保存した画像） ===== */
 /* 壁紙は同梱プリセット固定（設定では変えません） */
@@ -1374,7 +1530,7 @@ document.getElementById("btn-save").addEventListener("click", function(){
     radio.push({label:(p[0]||"ラジオ").trim(), url:(p[1]||"").trim()});
   });
   if (radio.length) store.radio = radio;
-  Promise.all(jobs).then(function(){ save(); buildRadioInputs(); buildMusic(); applyImages(); tick(); loadWeather(); fetchToday(); fetchCalendar(); stopWake(); startWake(); panel.classList.remove("on"); toast("保存しました"); });
+  Promise.all(jobs).then(function(){ save(); buildRadioInputs(); buildStations(); applyImages(); tick(); loadWeather(); fetchToday(); fetchCalendar(); stopWake(); startWake(); panel.classList.remove("on"); toast("保存しました"); });
 });
 
 /* ===== 初回設定ウィザード ===== */
@@ -1459,7 +1615,7 @@ document.getElementById("btn-wizard").addEventListener("click", function(){
 });
 
 /* 初期化 */
-buildRadioInputs(); buildMusic(); applyImages();
+buildRadioInputs(); buildStations(); applyImages();
 if (store.musicVol != null) { npVol.value = store.musicVol; }
 player.volume = Number(npVol.value) / 100;
 var hashMode = (location.hash || "").replace("#", "");
