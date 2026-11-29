@@ -102,6 +102,7 @@ button{font-family:inherit;cursor:pointer}
 #scr-dash .head .npeq{display:none;align-items:flex-end;gap:2.5px;height:14px;margin-right:8px}
 #scr-dash .head.playing .npeq{display:inline-flex}
 #scr-dash .head .npeq i{display:block;width:3.5px;background:#57e6a3;border-radius:2px;height:6px;animation:eqb .8s ease-in-out infinite}
+#scr-dash .head #np-toggle{margin-left:12px;background:rgba(10,16,34,.55);border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:999px;padding:5px 16px;font-size:13.5px;flex:none;cursor:pointer}
 #scr-dash .head .npeq i:nth-child(2){animation-delay:.18s}#scr-dash .head .npeq i:nth-child(3){animation-delay:.36s}
 #calpanel{position:absolute;right:22px;top:80px;bottom:60px;width:398px;z-index:2;display:flex;flex-direction:column;background:rgba(10,14,30,.48);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:12px 16px 10px;box-shadow:0 16px 40px rgba(0,0,0,.35);backdrop-filter:blur(4px);color:#fff}
 #calpanel .calhead{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:800;letter-spacing:.08em;margin-bottom:8px}
@@ -287,7 +288,7 @@ button{font-family:inherit;cursor:pointer}
     <img class="bgimg" id="dash-bg" alt="" src="wp-dash-1.jpg">
     <div class="shade"></div>
     <div id="dash-col">
-      <div class="head" id="nowplaying" style="display:none"><span class="npeq"><i></i><i></i><i></i></span><span id="np-title"></span></div>
+      <div class="head" id="nowplaying" style="display:none"><span class="npeq"><i></i><i></i><i></i></span><span id="np-title"></span><button id="np-toggle" type="button">停止</button></div>
       <div class="greet" id="greet">おはようございます</div>
       <div class="clock" id="dash-clock">--:--</div>
       <div class="date" id="dash-date">-月-日-曜日</div>
@@ -1285,8 +1286,21 @@ function renderNowPlaying(){
   el.style.display = label ? "" : "none";
   el.classList.toggle("playing", playing);
   document.getElementById("np-title").textContent = label;
+  var tb = document.getElementById("np-toggle");
+  if (tb) tb.textContent = playing ? "停止" : "再開";
 }
 setInterval(renderNowPlaying, 5000);
+function npToggle(){
+  var fp = (typeof fplayer !== "undefined") ? fplayer : null;
+  var rp = (typeof player !== "undefined") ? player : null;
+  var fpLoaded = !!(fp && typeof fpIdx !== "undefined" && fpIdx >= 0);
+  var rpLoaded = !!(rp && typeof curPlay !== "undefined" && curPlay && curPlay.url);
+  if (fpLoaded && !fp.paused) { fp.pause(); return; }
+  if (rpLoaded && !rp.paused) { rp.pause(); return; }
+  if (fpLoaded) { var p = fp.play(); if (p && p.catch) p.catch(function(){}); return; }
+  if (rpLoaded) { togglePlay(curPlay); }
+}
+document.getElementById("np-toggle").addEventListener("click", npToggle);
 
 /* ===== 雨雲レーダー (RainViewer) ===== */
 var radarTimer = null;
