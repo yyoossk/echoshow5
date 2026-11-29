@@ -610,7 +610,7 @@ function show(mode){
   document.getElementById("micbtn").style.display = "none";
   if (mode === "radio") refreshSoma();
   if (mode === "music" && typeof libMergePhone === "function") libMergePhone();
-  if (mode === "listen") { stopWake(); startListen(); } else { stopListen(); startWake(); }
+  if (mode === "listen") { stopWake(); startListen(); } else { stopListen(); refreshWakeGate(); }
 }
 document.querySelectorAll("#pager button").forEach(function(b){
   b.addEventListener("click", function(){ show(b.getAttribute("data-go")); });
@@ -1496,6 +1496,7 @@ function setPlayingUI(){
   }
   if (!playing) document.getElementById("np-elapsed").textContent = "";
   renderNowPlaying();
+  refreshWakeGate();
 }
 function togglePlay(item){
   var key = item.kind + ":" + item.idx;
@@ -1810,6 +1811,7 @@ function fpUi(){
   document.getElementById("scr-music").classList.toggle("playing", playing);
   document.getElementById("fp-play").textContent = playing ? "⏸" : "▶";
   renderNowPlaying();
+  refreshWakeGate();
 }
 fplayer.addEventListener("play", fpUi);
 fplayer.addEventListener("pause", fpUi);
@@ -2213,7 +2215,8 @@ function uiBusy(){
 function wakeTick(){
   wakeTimer = null;
   if (!wakeActive || !wakeRecog || store.mode === "listen") return;
-  if (uiBusy()) { wakeTimer = setTimeout(wakeTick, 3000); return; }
+  if (store.mode !== "dash") { stopWake(); return; }
+  if (audioPlayingNow() || uiBusy()) { wakeTimer = setTimeout(wakeTick, 3000); return; }
   wakeStartedAt = Date.now();
   try { wakeRecog.start(); } catch(e){ scheduleWakeRestart(); }
 }
@@ -2283,6 +2286,17 @@ function answerCommand(txt){
     }, 9000);
   }
 }
+function audioPlayingNow(){
+  var fp = (typeof fplayer !== "undefined") ? fplayer : null;
+  var rp = (typeof player !== "undefined") ? player : null;
+  if (fp && typeof fpCurrent === "function" && fpCurrent() && !fp.paused) return true;
+  if (rp && typeof curPlay !== "undefined" && curPlay && curPlay.url && !rp.paused) return true;
+  return false;
+}
+function refreshWakeGate(){
+  if (store.mode !== "dash" || audioPlayingNow()) { stopWake(); return; }
+  startWake();
+}
 function startWake(){
   if (store.wakeOn === "0") return;
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -2290,6 +2304,8 @@ function startWake(){
   if (!wakeArmed) return;
   if (wakeActive || store.mode === "listen") return;
   if (uiBusy()) return;
+  if (store.mode !== "dash") return;
+  if (audioPlayingNow()) return;
   try {
     wakeRecog = new SR();
     wakeRecog.lang = "ja-JP"; wakeRecog.interimResults = true; wakeRecog.continuous = true;
