@@ -159,6 +159,8 @@ button{font-family:inherit;cursor:pointer}
 #fplistpop .fpp-row{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid rgba(255,255,255,.10);font-size:14.5px}
 #fplistpop .fpp-row .fpp-check{margin-left:auto;background:#22336b;color:#fff;border:0;border-radius:999px;padding:6px 14px;font-size:12.5px;cursor:pointer}
 #fplistpop .fpp-row .fpp-check.in{background:#2e7d68}
+#fplistpop .fpp-row .fpp-yes{background:#8e2f35}
+#fplistpop .fpp-row .fpp-check ~ .fpp-check{margin-left:0}
 #fplistpop .fpp-new{display:flex;gap:8px;margin-top:14px}
 #fplistpop .fpp-new input{flex:1;background:#1a2a55;border:1px solid #4662a8;color:#fff;border-radius:10px;padding:10px 12px;font-size:14.5px}
 #fplistpop .fpp-new button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-size:14px;cursor:pointer}
@@ -1972,11 +1974,27 @@ var fppTarget = null;
 var fppInitial = {};
 function openListPop(t){
   fppTarget = t;
+  fppConfirmId = null;
   fppInitial = {};
   (t.lists || []).forEach(function(id){ fppInitial[id] = true; });
   document.getElementById("fpp-title").textContent = "「" + t.name + "」のプレイリスト";
   renderListPop();
   document.getElementById("fplistpop").style.display = "flex";
+}
+var fppConfirmId = null;
+function deletePlaylist(p){
+  playlists = playlists.filter(function(x){ return x.id !== p.id; });
+  store.fplists = JSON.stringify(playlists); save();
+  lib.forEach(function(t){
+    if (t.lists && t.lists.indexOf(p.id) >= 0) {
+      t.lists = t.lists.filter(function(id){ return id !== p.id; });
+      trackSaveMeta(t);
+    }
+  });
+  if (fpView === "pl:" + p.id) fpView = "all";
+  fppConfirmId = null;
+  fpRebuildView(); fpRender(); renderListPop();
+  toast("プレイリストを削除しました");
 }
 function renderListPop(){
   var box = document.getElementById("fpp-list"); box.innerHTML = "";
@@ -1986,6 +2004,18 @@ function renderListPop(){
   }
   playlists.forEach(function(p){
     var row = document.createElement("div"); row.className = "fpp-row";
+    if (fppConfirmId === p.id) {
+      var q = document.createElement("span"); q.textContent = "「" + p.name + "」を削除しますか？";
+      var yes = document.createElement("button"); yes.type = "button";
+      yes.className = "fpp-check fpp-yes"; yes.textContent = "削除する";
+      yes.addEventListener("click", function(){ deletePlaylist(p); });
+      var no = document.createElement("button"); no.type = "button";
+      no.className = "fpp-check"; no.textContent = "やめる";
+      no.addEventListener("click", function(){ fppConfirmId = null; renderListPop(); });
+      row.appendChild(q); row.appendChild(yes); row.appendChild(no);
+      box.appendChild(row);
+      return;
+    }
     var nm = document.createElement("span"); nm.textContent = p.name;
     var inList = !!(fppTarget && (fppTarget.lists || []).indexOf(p.id) >= 0);
     var b = document.createElement("button"); b.type = "button";
@@ -2001,7 +2031,10 @@ function renderListPop(){
       if (fpView.indexOf("pl:") === 0) fpRebuildView();
       fpRender();
     });
-    row.appendChild(nm); row.appendChild(b);
+    var del = document.createElement("button"); del.type = "button";
+    del.className = "fpp-check fpp-del"; del.textContent = "削除";
+    del.addEventListener("click", function(){ fppConfirmId = p.id; renderListPop(); });
+    row.appendChild(nm); row.appendChild(b); row.appendChild(del);
     box.appendChild(row);
   });
 }
