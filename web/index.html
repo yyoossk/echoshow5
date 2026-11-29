@@ -276,6 +276,8 @@ button{font-family:inherit;cursor:pointer}
 #scr-music .fpctl #fp-shuffle, #scr-music .fpctl #fp-repeat{opacity:.45}
 #scr-music .fpctl #fp-shuffle.on, #scr-music .fpctl #fp-repeat.on{opacity:1}
 #scr-music .fpctl button svg{width:22px;height:22px;fill:#fff;display:block;margin:auto}
+#fpmode-toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(6,10,22,.9);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:999px;padding:14px 36px;font-size:27px;font-weight:700;letter-spacing:.04em;opacity:0;pointer-events:none;transition:opacity .18s;z-index:40;white-space:nowrap}
+#fpmode-toast.show{opacity:1}
 #scr-music .frow .meq{display:none;align-items:flex-end;gap:2.5px;height:15px;flex:none}
 #scr-music .frow.on .meq{display:flex}
 #scr-music .frow .meq i{display:block;width:3.5px;background:#ffb454;border-radius:2px;height:6px;animation:eqb .8s ease-in-out infinite}
@@ -431,6 +433,7 @@ button{font-family:inherit;cursor:pointer}
       </div>
     </div>
   </div>
+  <div id="fpmode-toast"></div>
   <div id="addpage" style="display:none">
     <div class="rp-head"><button id="ap-back" type="button">← 戻る</button><span class="rp-title">音楽ファイルを追加</span></div>
     <div class="ap-sec">この端末から追加</div>
@@ -2140,12 +2143,23 @@ document.getElementById("fp-next").addEventListener("click", function(){
   if (fpShuffle && fpList.length > 1) { var n = fpIdx; while (n === fpIdx) n = Math.floor(Math.random() * fpList.length); fpPlay(n); return; }
   fpPlay(fpIdx + 1);
 });
+var fpToastTimer = null;
+function fpModeToast(word){
+  var el = document.getElementById("fpmode-toast");
+  if (!el) return;
+  el.textContent = word;
+  el.classList.add("show");
+  if (fpToastTimer) clearTimeout(fpToastTimer);
+  fpToastTimer = setTimeout(function(){ el.classList.remove("show"); }, 1200);
+}
 document.getElementById("fp-shuffle").addEventListener("click", function(){
   fpShuffle = !fpShuffle; fpSaveMode(); fpTransportRender();
+  fpModeToast(fpShuffle ? "シャッフル" : "オフ");
 });
 document.getElementById("fp-repeat").addEventListener("click", function(){
   fpRepeat = fpRepeat === "off" ? "all" : (fpRepeat === "all" ? "one" : "off");
   fpSaveMode(); fpTransportRender();
+  fpModeToast(fpRepeat === "all" ? "リピートオール" : (fpRepeat === "one" ? "リピート" : "オフ"));
 });
 document.getElementById("fp-seek").addEventListener("input", function(ev){
   if (fplayer.duration > 0) fplayer.currentTime = fplayer.duration * Number(ev.target.value) / 1000;
