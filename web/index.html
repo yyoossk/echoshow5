@@ -276,7 +276,7 @@ button{font-family:inherit;cursor:pointer}
 #scr-music .fpctl #fp-shuffle, #scr-music .fpctl #fp-repeat{opacity:.45}
 #scr-music .fpctl #fp-shuffle.on, #scr-music .fpctl #fp-repeat.on{opacity:1}
 #scr-music .fpctl button svg{width:22px;height:22px;fill:#fff;display:block;margin:auto}
-#fpmode-toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(6,10,22,.9);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:999px;padding:14px 36px;font-size:27px;font-weight:700;letter-spacing:.04em;opacity:0;pointer-events:none;transition:opacity .18s;z-index:40;white-space:nowrap}
+#fpmode-toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(6,10,22,.9);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:999px;padding:8px 22px;font-size:18px;font-weight:700;letter-spacing:.04em;opacity:0;pointer-events:none;transition:opacity .18s;z-index:40;white-space:nowrap}
 #fpmode-toast.show{opacity:1}
 #scr-music .frow .meq{display:none;align-items:flex-end;gap:2.5px;height:15px;flex:none}
 #scr-music .frow.on .meq{display:flex}
@@ -1607,6 +1607,24 @@ function u32be(b, o){ return ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) 
 function synchsafe(b, o){ return ((b[o] & 0x7f) << 21) | ((b[o + 1] & 0x7f) << 14) | ((b[o + 2] & 0x7f) << 7) | (b[o + 3] & 0x7f); }
 function id3Cover(u8){
   var ver = u8[3], size = synchsafe(u8, 6), end = Math.min(10 + size, u8.length), o = 10;
+  if (ver === 2) {
+    while (o + 6 <= end) {
+      var id2 = String.fromCharCode(u8[o], u8[o + 1], u8[o + 2]);
+      if (!/^[A-Z0-9]{3}$/.test(id2)) break;
+      var fs2 = (u8[o + 3] << 16) | (u8[o + 4] << 8) | u8[o + 5];
+      if (fs2 <= 0) break;
+      if (id2 === "PIC") {
+        var p2 = o + 6, fend2 = Math.min(p2 + fs2, u8.length), enc2 = u8[p2];
+        p2 += 1 + 3 + 1;
+        if (enc2 === 1 || enc2 === 2) { while (p2 + 1 < fend2 && !(u8[p2] === 0 && u8[p2 + 1] === 0)) p2 += 2; p2 += 2; }
+        else { while (p2 < fend2 && u8[p2] !== 0) p2++; p2++; }
+        if (p2 < fend2) return new Blob([u8.slice(p2, fend2)], { type: "image/jpeg" });
+        return null;
+      }
+      o += 6 + fs2;
+    }
+    return null;
+  }
   while (o + 10 <= end) {
     var id = String.fromCharCode(u8[o], u8[o + 1], u8[o + 2], u8[o + 3]);
     if (!/^[A-Z0-9]{4}$/.test(id)) break;
@@ -1626,23 +1644,72 @@ function id3Cover(u8){
   }
   return null;
 }
+function flacPictureAt(u8, o){
+  var p = o + 4, ml = u32be(u8, p); p += 4;
+  var mime = ""; for (var i = 0; i < ml; i++) mime += String.fromCharCode(u8[p + i]);
+  p += ml;
+  var dl = u32be(u8, p); p += 4 + dl + 16;
+  var dl2 = u32be(u8, p); p += 4;
+  if (dl2 > 0 && p + dl2 <= u8.length) return new Blob([u8.slice(p, p + dl2)], { type: mime || "image/jpeg" });
+  return null;
+}
 function flacCover(u8){
   var o = 4;
   while (o + 4 <= u8.length) {
     var last = (u8[o] & 0x80) !== 0, type = u8[o] & 0x7f;
     var len = (u8[o + 1] << 16) | (u8[o + 2] << 8) | u8[o + 3];
     o += 4;
-    if (type === 6) {
-      var p = o + 4, ml = u32be(u8, p); p += 4;
-      var mime = ""; for (var i = 0; i < ml; i++) mime += String.fromCharCode(u8[p + i]);
-      p += ml;
-      var dl = u32be(u8, p); p += 4 + dl + 16;
-      var dl2 = u32be(u8, p); p += 4;
-      if (p + dl2 <= u8.length) return new Blob([u8.slice(p, p + dl2)], { type: mime || "image/jpeg" });
-      return null;
-    }
+    if (type === 6) return flacPictureAt(u8, o);
     o += len;
     if (last) break;
+  }
+  return null;
+}
+function oggUnpack(u8){
+  var out = [], o = 0;
+  while (o + 27 <= u8.length && o < 6 * 1024 * 1024) {
+    if (!(u8[o] === 0x4f && u8[o + 1] === 0x67 && u8[o + 2] === 0x67 && u8[o + 3] === 0x53)) break;
+    var nseg = u8[o + 26], p = o + 27 + nseg, total = 0;
+    for (var s = 0; s < nseg; s++) total += u8[o + 27 + s];
+    if (p + total > u8.length) break;
+    for (var q = 0; q < total; q++) out.push(u8[p + q]);
+    o = p + total;
+  }
+  return new Uint8Array(out);
+}
+function oggCover(u8){
+  var pat = "metadata_block_picture";
+  for (var i = 0; i + pat.length < u8.length; i++) {
+    var ok = true;
+    for (var k = 0; k < pat.length; k++) {
+      var c = u8[i + k]; if (c >= 65 && c <= 90) c += 32;
+      if (c !== pat.charCodeAt(k)) { ok = false; break; }
+    }
+    if (!ok) continue;
+    var p = i + pat.length;
+    if (u8[p] !== 61) continue;
+    p++;
+    var b64 = "";
+    while (p < u8.length) {
+      var ch = u8[p];
+      if ((ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122) || (ch >= 48 && ch <= 57) || ch === 43 || ch === 47 || ch === 61) { b64 += String.fromCharCode(ch); p++; }
+      else break;
+    }
+    if (b64.length < 20) return null;
+    try {
+      var bin = atob(b64), arr = new Uint8Array(bin.length);
+      for (var j = 0; j < bin.length; j++) arr[j] = bin.charCodeAt(j);
+      return flacPictureAt(arr, 0);
+    } catch(e){ return null; }
+  }
+  return null;
+}
+function embeddedId3Cover(u8){
+  for (var i = 0; i + 10 < u8.length; i++) {
+    if (u8[i] === 0x49 && u8[i + 1] === 0x44 && u8[i + 2] === 0x33 && u8[i + 3] >= 2 && u8[i + 3] <= 4) {
+      var c = id3Cover(u8.subarray(i));
+      if (c) return c;
+    }
   }
   return null;
 }
@@ -1674,7 +1741,10 @@ function extractCover(blob){
     try {
       if (u8.length > 10 && u8[0] === 0x49 && u8[1] === 0x44 && u8[2] === 0x33) return id3Cover(u8);
       if (u8.length > 4 && u8[0] === 0x66 && u8[1] === 0x4c && u8[2] === 0x61 && u8[3] === 0x43) return flacCover(u8);
-      return mp4Cover(u8);
+      if (u8.length > 4 && u8[0] === 0x4f && u8[1] === 0x67 && u8[2] === 0x67 && u8[3] === 0x53) return oggCover(oggUnpack(u8)) || oggCover(u8);
+      var c4 = mp4Cover(u8);
+      if (c4) return c4;
+      return embeddedId3Cover(u8) || oggCover(u8);
     } catch(e){ return null; }
   }).catch(function(){ return null; });
 }
@@ -1988,6 +2058,19 @@ function libLoad(){
       try { t.url = safeUrl(r.blob); } catch(e){}
       try { if (r.cover) t.coverUrl = safeUrl(r.cover); } catch(e){}
       lib.push(t);
+      if (!r.cover && r.blob) {
+        extractCover(r.blob).then(function(cover){
+          if (!cover) return;
+          t.coverBlob = cover;
+          try { t.coverUrl = safeUrl(cover); } catch(e){}
+          idbPut("tracks", { id: t.id, name: t.name, blob: t.blob, cover: cover, fav: t.fav, lists: t.lists, addedAt: t.addedAt });
+          fpRender();
+          if (fpCur === t) {
+            var img = document.getElementById("fp-coverimg");
+            if (img && t.coverUrl) { img.src = t.coverUrl; img.style.display = "block"; }
+          }
+        });
+      }
     });
     libMergePhone();
     fpRebuildView(); fpRender();
