@@ -113,38 +113,35 @@ button{font-family:inherit;cursor:pointer}
 #cal-grid .cwd.w6{color:#9dc4ff;opacity:1}
 #cal-grid .cday{position:relative;font-size:16.5px;line-height:42px;border-radius:50%;width:42px;height:42px;margin:0 auto}
 #cal-grid .cday.has{cursor:pointer}
-#rempage{position:absolute;inset:0;z-index:50;background:rgba(6,10,22,.97);color:#e8eefc;padding:22px 34px;font-size:15px}
-#rempage .rp-head{display:flex;align-items:center;gap:16px;margin-bottom:14px}
+#rempage{position:absolute;inset:0;z-index:50;background:rgba(6,10,22,.96);color:#e8eefc;padding:26px 40px;font-size:15px;overflow:auto}
+#rempage .rp-head{display:flex;align-items:center;gap:16px;margin-bottom:6px}
 #rempage .rp-title{font-size:19px;font-weight:800}
-#rempage button{background:#16224a;border:1px solid #335;color:#fff;border-radius:10px;padding:8px 14px;font-size:14.5px;cursor:pointer}
-#rempage .rp-body{display:flex;gap:30px}
+#rempage button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:11px 18px;font-size:14.5px;cursor:pointer}
+#rempage .rp-body{display:flex;gap:34px;margin-top:10px}
 #rempage .rp-left{width:400px;flex:none}
-#rempage .rp-modes{display:flex;gap:8px;margin-bottom:10px}
+#rempage .rp-modes{display:flex;gap:8px;margin-bottom:12px}
 #rempage .rp-modes button{flex:1}
-#rempage .rp-modes button.on{background:#ffb454;color:#23180a;border-color:#ffb454;font-weight:800}
+#rempage .rp-modes button.on{background:#2e7d68}
 #rempage .rp-calnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
 #rempage .rp-calnav span{font-size:17px;font-weight:800}
-#rempage .rp-calnav button{width:40px}
-#rempage .rp-yearrow{display:flex;align-items:center;gap:10px;margin-bottom:8px}
-#rempage .rp-yearrow #rp-year{font-weight:800;min-width:64px;text-align:center}
+#rempage .rp-calnav button{width:44px;padding:8px 0}
+#rempage .rp-yearrow{display:flex;align-items:center;gap:8px;margin-bottom:8px;color:#dbe4ff}
+#rempage .rp-yearrow #rp-year{font-weight:700;min-width:64px;text-align:center}
+#rempage .rp-yearrow button{padding:8px 16px}
 #rp-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
 #rp-cal .cwd{font-size:12px;opacity:.75;padding:3px 0}
 #rp-cal .cwd.w0{color:#ff9d9d;opacity:1}
 #rp-cal .cwd.w6{color:#9dc4ff;opacity:1}
 #rp-cal .cday{font-size:15.5px;line-height:38px;width:38px;height:38px;border-radius:50%;margin:0 auto;cursor:pointer}
-#rp-cal .cday.today{box-shadow:inset 0 0 0 2px #ffb454}
-#rp-cal .cday.sel{background:#ffb454;color:#23180a;font-weight:800}
+#rp-cal .cday.today{box-shadow:inset 0 0 0 2px #4662a8}
+#rp-cal .cday.sel{background:#2e7d68;font-weight:800}
 #rempage .rp-right{flex:1;min-width:0}
-#rempage .rp-sel{font-size:16.5px;font-weight:800;margin-bottom:10px}
-#rempage #rp-text{width:100%;box-sizing:border-box;background:#16224a;border:1px solid #335;color:#fff;border-radius:10px;padding:11px 12px;font-size:15.5px;margin-bottom:10px}
-#rempage #rp-add{width:100%;background:#ffb454;color:#23180a;border-color:#ffb454;font-weight:800;padding:11px}
-#rempage .rp-listlabel{margin:16px 0 6px;font-size:13px;opacity:.75}
-#rempage #rp-list{max-height:216px;overflow:auto}
-#rempage .rp-item{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,.12)}
-#rempage .rp-item .rp-date{color:#ffcf87;font-weight:700;white-space:nowrap}
-#rempage .rp-item .rp-text{flex:1}
-#rempage .rp-item button{padding:5px 10px;font-size:13px}
-#rempage .rp-none{opacity:.7;padding:8px 2px}
+#rempage .rp-sel{display:block;font-size:14.5px;color:#dbe4ff;line-height:1.55;margin-bottom:2px}
+#rempage #rp-text{width:100%;box-sizing:border-box;margin-top:6px;background:#1a2a55;border:1px solid #4662a8;color:#fff;border-radius:10px;padding:11px 12px;font-size:15.5px;line-height:1.5}
+#rempage .rp-addrow{display:flex;gap:8px;margin-top:12px}
+#rempage .rp-listlabel{font-size:14.5px;color:#dbe4ff;margin-top:18px;line-height:1.55}
+#rempage #rp-list{max-height:216px;overflow:auto;margin-top:4px}
+#rempage .rp-none{font-size:13px;opacity:.75}
 #daypop{position:absolute;inset:0;z-index:40;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
 #daypop .dp-card{width:520px;max-height:400px;overflow:auto;background:rgba(14,18,36,.94);border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:16px 20px;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,.5)}
 #daypop .dp-head{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:800;margin-bottom:10px}
@@ -391,9 +388,9 @@ button{font-family:inherit;cursor:pointer}
         <div id="rp-cal"></div>
       </div>
       <div class="rp-right">
-        <div class="rp-sel" id="rp-sel">カレンダーから日を選んでください</div>
+        <label class="rp-sel" id="rp-sel">カレンダーから日を選んでください</label>
         <input id="rp-text" placeholder="内容を入力（例：誕生日）">
-        <button id="rp-add" type="button">追加する</button>
+        <div class="rp-addrow"><button id="rp-add" type="button">リマインダーを追加</button></div>
         <div class="rp-listlabel">登録ずみ</div>
         <div id="rp-list"></div>
       </div>
@@ -897,17 +894,20 @@ function rpDateLabel(line){
 function renderRpList(){
   var box = document.getElementById("rp-list");
   var lines = rpLines();
-  box.innerHTML = lines.length ? "" : '<div class="rp-none">まだ登録がありません</div>';
+  box.innerHTML = lines.length ? "" : '<div class="rp-none">（リマインダーはまだありません）</div>';
   lines.forEach(function(line, idx){
     var info = rpDateLabel(line);
     var row = document.createElement("div");
-    row.className = "rp-item";
-    row.innerHTML = '<span class="rp-date"></span><span class="rp-text"></span><button type="button">削除</button>';
-    row.querySelector(".rp-date").textContent = info.label;
-    row.querySelector(".rp-text").textContent = info.text;
-    row.querySelector("button").addEventListener("click", function(){
+    row.className = "nset-row";
+    var nm = document.createElement("span");
+    nm.textContent = info.text ? info.label + "：" + info.text : info.label;
+    nm.style.flex = "1";
+    var del = document.createElement("button");
+    del.type = "button"; del.textContent = "削除";
+    del.addEventListener("click", function(){
       var ls = rpLines(); ls.splice(idx, 1); rpSetLines(ls);
     });
+    row.appendChild(nm); row.appendChild(del);
     box.appendChild(row);
   });
 }
