@@ -1969,8 +1969,11 @@ function libLoad(){
 
 /* --- プレイリストのポップアップ --- */
 var fppTarget = null;
+var fppInitial = {};
 function openListPop(t){
   fppTarget = t;
+  fppInitial = {};
+  (t.lists || []).forEach(function(id){ fppInitial[id] = true; });
   document.getElementById("fpp-title").textContent = "「" + t.name + "」のプレイリスト";
   renderListPop();
   document.getElementById("fplistpop").style.display = "flex";
@@ -1987,7 +1990,7 @@ function renderListPop(){
     var inList = !!(fppTarget && (fppTarget.lists || []).indexOf(p.id) >= 0);
     var b = document.createElement("button"); b.type = "button";
     b.className = "fpp-check" + (inList ? " in" : "");
-    b.textContent = inList ? "入っています" : "入れる";
+    b.textContent = !inList ? "入れる" : (fppInitial[p.id] ? "入ってます" : "追加しました");
     b.addEventListener("click", function(){
       if (!fppTarget) return;
       var ls = fppTarget.lists || (fppTarget.lists = []);
