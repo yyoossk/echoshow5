@@ -163,9 +163,9 @@ button{font-family:inherit;cursor:pointer}
 #fplistpop .fpp-new input{flex:1;background:#1a2a55;border:1px solid #4662a8;color:#fff;border-radius:10px;padding:10px 12px;font-size:14.5px}
 #fplistpop .fpp-new button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-size:14px;cursor:pointer}
 #daypop{position:absolute;inset:0;z-index:40;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
-#daypop .dp-card{width:520px;max-height:400px;overflow:auto;background:rgba(14,18,36,.94);border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:16px 20px;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,.5)}
-#daypop .dp-head{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:800;margin-bottom:10px}
-#daypop .dp-head button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:10px;width:34px;height:34px;font-size:15px;cursor:pointer}
+#daypop .dp-card, #fplistpop .dp-card{width:520px;max-height:400px;overflow:auto;background:rgba(14,18,36,.94);border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:16px 20px;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+#daypop .dp-head, #fplistpop .dp-head{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:800;margin-bottom:10px}
+#daypop .dp-head button, #fplistpop .dp-head button{background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:8px 18px;font-size:13.5px;cursor:pointer}
 #daypop .dp-row{display:flex;align-items:baseline;gap:10px;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,.1);font-size:15px}
 #daypop .dp-row:last-child{border-bottom:none}
 #daypop .dp-time{color:#ffcf87;font-weight:700;min-width:52px}
@@ -453,14 +453,14 @@ button{font-family:inherit;cursor:pointer}
   </div>
   <div id="fplistpop" style="display:none">
     <div class="dp-card">
-      <div class="dp-head"><span id="fpp-title">プレイリストに入れる</span><button id="fpp-close" type="button">✕</button></div>
+      <div class="dp-head"><span id="fpp-title">プレイリストに入れる</span><button id="fpp-close" type="button">とじる</button></div>
       <div id="fpp-list"></div>
       <div class="fpp-new"><input id="fpp-name" placeholder="新しいプレイリスト名"><button id="fpp-create" type="button">作る</button></div>
     </div>
   </div>
   <div id="daypop" style="display:none">
     <div class="dp-card">
-      <div class="dp-head"><span id="dp-title"></span><button id="dp-close" type="button">✕</button></div>
+      <div class="dp-head"><span id="dp-title"></span><button id="dp-close" type="button">とじる</button></div>
       <div id="dp-list"></div>
     </div>
   </div>
