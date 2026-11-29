@@ -1797,7 +1797,7 @@ function fpPlay(i){
   var p = fplayer.play();
   if (p && p.catch) p.catch(function(){ toast("再生できませんでした"); });
   document.getElementById("fp-name").textContent = it.name;
-  document.getElementById("fp-sub").textContent = it.src === "srv" ? "スマホから追加した曲" : "端末の音楽ファイル";
+  document.getElementById("fp-sub").textContent = it.src === "srv" ? "スマホ／フォルダから追加した曲" : "端末の音楽ファイル";
   document.getElementById("fp-initial").textContent = initials(it.name);
   document.getElementById("fp-cover").style.background = fpCoverFor(it.name);
   var img = document.getElementById("fp-coverimg");
@@ -1939,7 +1939,14 @@ function libMergePhone(){
       }).catch(function(){});
     });
   });
-  if (changed) { fpRebuildView(); fpRender(); }
+  if (changed) {
+    fpRebuildView(); fpRender();
+    var ap = document.getElementById("addpage");
+    if (ap && ap.style.display !== "none") {
+      var st = document.getElementById("ap-status");
+      if (st) st.textContent = "新しい曲を追加しました";
+    }
+  }
 }
 function libLoad(){
   try { playlists = JSON.parse(store.fplists || "[]"); } catch(e){ playlists = []; }
@@ -2051,7 +2058,11 @@ function closeAddPage(){
 document.getElementById("fp-addbtn").addEventListener("click", openAddPage);
 document.getElementById("ap-back").addEventListener("click", closeAddPage);
 document.getElementById("ap-file").addEventListener("click", function(){ document.getElementById("fp-files").click(); });
-document.getElementById("ap-folder").addEventListener("click", function(){ document.getElementById("fp-dir").click(); });
+document.getElementById("ap-folder").addEventListener("click", function(){
+  var b = window.EchoBridge;
+  if (b && b.pickFolder) { try { if (b.pickFolder()) return; } catch(e){} }
+  document.getElementById("fp-dir").click();
+});
 document.getElementById("fp-files").addEventListener("change", function(ev){
   libAddFiles(ev.target.files);
   ev.target.value = "";
