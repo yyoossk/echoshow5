@@ -275,7 +275,7 @@ button{font-family:inherit;cursor:pointer}
 #fp-coverimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
 #scr-music .fpctl #fp-shuffle, #scr-music .fpctl #fp-repeat{opacity:.45}
 #scr-music .fpctl #fp-shuffle.on, #scr-music .fpctl #fp-repeat.on{opacity:1}
-#scr-music .fpctl #fp-repeat .one1{font-size:10px;vertical-align:top;margin-left:1px}
+#scr-music .fpctl button svg{width:22px;height:22px;fill:#fff;display:block;margin:auto}
 #scr-music .frow .meq{display:none;align-items:flex-end;gap:2.5px;height:15px;flex:none}
 #scr-music .frow.on .meq{display:flex}
 #scr-music .frow .meq i{display:block;width:3.5px;background:#ffb454;border-radius:2px;height:6px;animation:eqb .8s ease-in-out infinite}
@@ -366,11 +366,11 @@ button{font-family:inherit;cursor:pointer}
       <div class="fpsub" id="fp-sub">端末の中の音楽ファイルを再生します</div>
       <div class="fpprog"><span id="fp-cur">0:00</span><input id="fp-seek" type="range" min="0" max="1000" value="0"><span id="fp-dur">0:00</span></div>
       <div class="fpctl">
-        <button id="fp-shuffle" aria-label="シャッフル" title="シャッフル">⇄</button>
+        <button id="fp-shuffle" aria-label="シャッフル" title="シャッフル"><svg viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg></button>
         <button id="fp-prev" aria-label="前へ">⏮</button>
         <button id="fp-play" aria-label="再生・一時停止">▶</button>
         <button id="fp-next" aria-label="次へ">⏭</button>
-        <button id="fp-repeat" aria-label="リピート" title="リピート">↻</button>
+        <button id="fp-repeat" aria-label="リピート" title="リピート"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg></button>
       </div>
       <div class="fpvol"><span>音量</span><input id="fp-vol" type="range" min="0" max="100" value="80"></div>
     </div>
@@ -1565,10 +1565,12 @@ var fplayer = document.getElementById("fplayer");
 var fpList = [], fpIdx = -1, fpCur = null;
 var fpShuffle = false, fpRepeat = "off";
 function fpModesMap(){ try { return JSON.parse(store.fpModes || "{}"); } catch(e){ return {}; } }
+var SVG_REPEAT = '<svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>';
+var SVG_REPEAT_ONE = '<svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4zm-4-2V9h-1l-2 1v1h1.5v4H13z"/></svg>';
 function fpTransportRender(){
   var s = document.getElementById("fp-shuffle"), r = document.getElementById("fp-repeat");
   if (s) s.classList.toggle("on", fpShuffle);
-  if (r) { r.innerHTML = fpRepeat === "one" ? "↻<span class=\"one1\">1</span>" : "↻"; r.classList.toggle("on", fpRepeat !== "off"); }
+  if (r) { r.innerHTML = fpRepeat === "one" ? SVG_REPEAT_ONE : SVG_REPEAT; r.dataset.mode = fpRepeat; r.classList.toggle("on", fpRepeat !== "off"); }
 }
 function fpApplyMode(){
   var m = fpModesMap()[fpView] || {};
