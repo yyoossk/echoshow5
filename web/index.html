@@ -274,6 +274,7 @@ button{font-family:inherit;cursor:pointer}
 #scr-music .flisthead .fadd{border:0}
 #fp-coverimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
 #fp-fav.on{color:#ffd76a;border-color:#ffd76a}
+#scr-music .fpctl #fp-mode.on{background:#2e7d68;border-color:#2e7d68}
 #scr-music .frow .meq{display:none;align-items:flex-end;gap:2.5px;height:15px;flex:none}
 #scr-music .frow.on .meq{display:flex}
 #scr-music .frow .meq i{display:block;width:3.5px;background:#ffb454;border-radius:2px;height:6px;animation:eqb .8s ease-in-out infinite}
@@ -367,8 +368,7 @@ button{font-family:inherit;cursor:pointer}
         <button id="fp-prev" aria-label="前へ">⏮</button>
         <button id="fp-play" aria-label="再生・一時停止">▶</button>
         <button id="fp-next" aria-label="次へ">⏭</button>
-        <button id="fp-shuffle" class="mini">シャッフル</button>
-        <button id="fp-repeat" class="mini">リピート</button>
+        <button id="fp-mode" class="mini">➡ オフ</button>
         <button id="fp-fav" class="mini">☆ お気に入り</button>
       </div>
       <div class="fpvol"><span>音量</span><input id="fp-vol" type="range" min="0" max="100" value="80"></div>
@@ -1561,7 +1561,25 @@ setInterval(function(){
 
 /* ===== 音楽ファイルプレイヤー ===== */
 var fplayer = document.getElementById("fplayer");
-var fpList = [], fpIdx = -1, fpCur = null, fpShuffle = false, fpRepeat = false;
+var fpList = [], fpIdx = -1, fpCur = null;
+var fpMode = "off";
+var FP_MODES = ["off", "one", "all", "shuffle"];
+var FP_MODE_LABEL = { off: "➡ オフ", one: "🔂 リピート", all: "🔁 リピートオール", shuffle: "🔀 シャッフル" };
+function fpModesMap(){ try { return JSON.parse(store.fpModes || "{}"); } catch(e){ return {}; } }
+function fpModeBtnRender(){
+  var b = document.getElementById("fp-mode");
+  if (b) { b.textContent = FP_MODE_LABEL[fpMode]; b.classList.toggle("on", fpMode !== "off"); }
+}
+function fpApplyMode(){
+  var m = fpModesMap();
+  fpMode = FP_MODES.indexOf(m[fpView]) >= 0 ? m[fpView] : "off";
+  fpModeBtnRender();
+}
+function fpSetView(v){
+  fpView = v;
+  fpApplyMode();
+  fpRebuildView(); fpRender();
+}
 var lib = [], playlists = [], fpView = "all";
 var libDbOk = false;
 function stopFilePlayer(){
@@ -1735,7 +1753,7 @@ function fpRenderViews(){
     var b = document.createElement("button");
     b.type = "button"; b.textContent = label;
     if (fpView === view) b.className = "sel";
-    b.addEventListener("click", function(){ fpView = view; fpRebuildView(); fpRender(); });
+    b.addEventListener("click", function(){ fpSetView(view); });
     box.appendChild(b);
   }
   chip("すべて (" + lib.length + ")", "all");
@@ -1827,9 +1845,12 @@ fplayer.addEventListener("timeupdate", function(){
   }
 });
 fplayer.addEventListener("ended", function(){
-  if (fpRepeat) { fpPlay(fpIdx); return; }
-  if (fpShuffle && fpList.length > 1) { var n = fpIdx; while (n === fpIdx) n = Math.floor(Math.random() * fpList.length); fpPlay(n); return; }
-  if (fpIdx < fpList.length - 1) fpPlay(fpIdx + 1);
+  if (!fpList.length) return;
+  if (fpMode === "one") { fpPlay(fpIdx); return; }
+  if (fpMode === "shuffle" && fpList.length > 1) { var n = fpIdx; while (n === fpIdx) n = Math.floor(Math.random() * fpList.length); fpPlay(n); return; }
+  if (fpIdx < fpList.length - 1) { fpPlay(fpIdx + 1); return; }
+  if (fpMode === "all") { fpPlay(0); return; }
+  fpUi();
 });
 function libRemove(t){
   if (fpCur === t) {
@@ -1991,7 +2012,7 @@ function deletePlaylist(p){
       trackSaveMeta(t);
     }
   });
-  if (fpView === "pl:" + p.id) fpView = "all";
+  if (fpView === "pl:" + p.id) { fpView = "all"; fpApplyMode(); }
   fppConfirmId = null;
   fpRebuildView(); fpRender(); renderListPop();
   toast("プレイリストを削除しました");
@@ -2121,15 +2142,19 @@ document.getElementById("fp-fav").addEventListener("click", function(){
   fpSyncFavBtn(); fpRender();
 });
 document.getElementById("fp-prev").addEventListener("click", function(){ if (fpList.length) fpPlay(fpIdx - 1); });
-document.getElementById("fp-next").addEventListener("click", function(){ if (fpList.length) fpPlay(fpIdx + 1); });
+document.getElementById("fp-next").addEventListener("click", function(){
+  if (!fpList.length) return;
+  if (fpMode === "shuffle" && fpList.length > 1) { var n = fpIdx; while (n === fpIdx) n = Math.floor(Math.random() * fpList.length); fpPlay(n); return; }
+  fpPlay(fpIdx + 1);
+});
 document.getElementById("fp-seek").addEventListener("input", function(ev){
   if (fplayer.duration > 0) fplayer.currentTime = fplayer.duration * Number(ev.target.value) / 1000;
 });
-document.getElementById("fp-shuffle").addEventListener("click", function(ev){
-  fpShuffle = !fpShuffle; ev.currentTarget.classList.toggle("on", fpShuffle);
-});
-document.getElementById("fp-repeat").addEventListener("click", function(ev){
-  fpRepeat = !fpRepeat; ev.currentTarget.classList.toggle("on", fpRepeat);
+document.getElementById("fp-mode").addEventListener("click", function(){
+  var ix = FP_MODES.indexOf(fpMode);
+  fpMode = FP_MODES[(ix + 1) % FP_MODES.length];
+  var m = fpModesMap(); m[fpView] = fpMode; store.fpModes = JSON.stringify(m); save();
+  fpModeBtnRender();
 });
 var fpVol = document.getElementById("fp-vol");
 if (store.fpVol) fpVol.value = store.fpVol;
@@ -2139,6 +2164,7 @@ fpVol.addEventListener("input", function(){
   store.fpVol = fpVol.value; save();
 });
 libLoad();
+fpApplyMode();
 fpRender();
 
 /* ===== 画像（同梱ファイル or 設定で保存した画像） ===== */
