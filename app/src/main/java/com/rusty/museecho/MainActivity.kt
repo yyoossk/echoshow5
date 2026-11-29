@@ -548,10 +548,36 @@ class MainActivity : ComponentActivity() {
         override fun wakeModelPresent(): Boolean =
             GadgetService.instance?.wakeModelPresent() ?: com.rusty.museecho.gadget.WakeModel.present(this@MainActivity)
 
-        override suspend fun downloadWakeModel(onProgress: (Int) -> Unit): String? {
-            val problem = com.rusty.museecho.gadget.WakeModel.download(applicationContext, onProgress)
+        override fun stopSpeaking() {
+            GadgetService.instance?.stopSpeaking()
+        }
+
+        override suspend fun downloadWakeModel(
+            control: com.rusty.museecho.gadget.DownloadControl,
+            onProgress: (Int) -> Unit,
+        ): String? {
+            val problem = com.rusty.museecho.gadget.WakeModel.download(applicationContext, control, onProgress)
             // (Re)start the listener with the model now in place.
             if (problem == null) GadgetService.instance?.applyWakeWord()
+            return problem
+        }
+
+        override fun builtinModelPresent(): Boolean =
+            com.rusty.museecho.gadget.TtsModel.present(
+                this@MainActivity,
+                com.rusty.museecho.gadget.Prefs(this@MainActivity).builtinVoice,
+            )
+
+        override fun systemJapaneseAvailable(): Boolean =
+            GadgetService.instance?.speakerJapanese() ?: false
+
+        override suspend fun downloadBuiltinModel(
+            control: com.rusty.museecho.gadget.DownloadControl,
+            onProgress: (Int) -> Unit,
+        ): String? {
+            val voice = com.rusty.museecho.gadget.Prefs(this@MainActivity).builtinVoice
+            val problem = com.rusty.museecho.gadget.TtsModel.download(applicationContext, voice, control, onProgress)
+            if (problem == null) GadgetService.instance?.onBuiltinModelDownloaded()
             return problem
         }
 
@@ -559,6 +585,13 @@ class MainActivity : ComponentActivity() {
 
         override fun applyTtsVoice() {
             GadgetService.instance?.applySpeakerVoice()
+        }
+
+        override fun testSpeak(): String? =
+            GadgetService.instance?.testSpeak() ?: "サービスが起動していません"
+
+        override fun resetSettings(onResult: (String) -> Unit) {
+            GadgetService.instance?.resetSettings(onResult) ?: onResult("サービスが動いていません")
         }
 
         override suspend fun exportBackup(): String? = GadgetService.instance?.exportBackup()

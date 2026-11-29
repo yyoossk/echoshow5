@@ -20,12 +20,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -51,9 +53,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rusty.museecho.gadget.BlePairing
+import com.rusty.museecho.gadget.BuiltinVoice
+import com.rusty.museecho.gadget.DownloadControl
+import com.rusty.museecho.gadget.ErrorLog
 import com.rusty.museecho.gadget.GadgetState
 import com.rusty.museecho.gadget.Link
 import com.rusty.museecho.gadget.Prefs
+import com.rusty.museecho.gadget.TtsEngineChoice
+import com.rusty.museecho.gadget.TtsRouting
+import com.rusty.museecho.integrations.AutoExport
+import com.rusty.museecho.integrations.AutoExportFreq
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -90,7 +99,7 @@ private val SECTION_INDEX: List<Pair<String, String>> = listOf(
     "still" to "静止", "energy" to "元気", "wakesens" to "感度", "wake" to "ウェイクワード",
     "behaviour" to "動作", "weatherloc" to "天気の場所", "update" to "アップデート", "backup" to "バックアップ",
     "theme" to "テーマ", "background" to "背景", "pages" to "ページ", "home" to "ホームと部屋",
-    "wellness" to "健康", "night" to "夜間画面", "quiet" to "おやすみ時間",
+    "wellness" to "健康", "night" to "夜間画面", "quiet" to "おやすみ時間", "errors" to "エラー記録",
 )
 
 /** Pairing, SDK token, preferences and the connection log, as a two-column overlay. */
@@ -439,23 +448,28 @@ fun SetupPanel(actions: UiActions, onClose: () -> Unit) {
                 Body("モデル：${if (wakeModel) "あり" else "なし"}", if (wakeModel) Palette.teal else Palette.coral)
                 var modelProgress by remember { mutableStateOf<Int?>(null) }
                 var modelMessage by remember { mutableStateOf<String?>(null) }
+                var modelControl by remember { mutableStateOf<DownloadControl?>(null) }
                 if (modelProgress != null) {
                     LinearProgressIndicator(
                         progress = { (modelProgress ?: 0) / 100f },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     )
                     Body("ダウンロード中… ${modelProgress}%", Palette.muted)
+                    OutlinedButton(onClick = { modelControl?.cancel() }) { Text("ダウンロードを中止") }
                 } else {
                     OutlinedButton(onClick = {
                         modelMessage = null
                         modelProgress = 0
+                        val control = DownloadControl()
+                        modelControl = control
                         val replacing = wakeModel
                         uiScope.launch {
                             // WakeModel.download always installs fresh, so the
                             // same path serves the first download and a forced
                             // re-download over a present (maybe broken) model.
-                            val problem = actions.downloadWakeModel { p -> modelProgress = p }
+                            val problem = actions.downloadWakeModel(control) { p -> modelProgress = p }
                             modelProgress = null
+                            modelControl = null
                             if (problem == null) {
                                 wakeModel = true
                                 modelMessage = if (replacing) "モデルを入れ直しました。ウェイクワードが使えます。"
@@ -510,6 +524,75 @@ fun SetupPanel(actions: UiActions, onClose: () -> Unit) {
                 ) {
                     ttsRate = it.toFloatOrNull() ?: 1.0f
                     prefs.ttsRate = ttsRate
+                }
+                var testMsg by remember { mutableStateOf<String?>(null) }
+                OutlinedButton(onClick = { testMsg = actions.testSpeak() }) { Text("試しに読み上げる") }
+                testMsg?.let { Body(it, Palette.coral) }
+                var ttsEngine by remember { mutableStateOf(prefs.ttsEngine) }
+                Body("読み上げエンジン", Palette.ink)
+                ChoiceRow(
+                    options = listOf("AUTO" to "自動", "SYSTEM" to "システム", "BUILTIN" to "内蔵"),
+                    selected = ttsEngine.name,
+                ) {
+                    ttsEngine = TtsEngineChoice.fromName(it)
+                    prefs.ttsEngine = ttsEngine
+                }
+                Body("自動は、日本語のシステム音声があるときはそれを使い、無いときは内蔵の声で読み上げます。内蔵の声は、端末に日本語の音声が無くても読み上げられます。", Palette.muted)
+                var builtinModel by remember { mutableStateOf(actions.builtinModelPresent()) }
+                // No Japanese voice anywhere (the system engine has none and
+                // no built-in model is downloaded): replies stay captions
+                // only. Warn here, and keep the model UI below visible even
+                // when the engine choice is システム, so the way out is on
+                // this same screen. The condition is TtsRouting's, the same
+                // facts the routing itself decides from.
+                val noJapaneseVoice = TtsRouting.captionsOnly(actions.systemJapaneseAvailable(), builtinModel)
+                if (noJapaneseVoice) {
+                    Body("この端末には日本語の読み上げ音声がありません。このままでは Muse の返事は字幕だけで、声は出ません。", Palette.coral)
+                    Body("読み上げるには、下の「内蔵モデルをダウンロード」で内蔵の声を入れるか、端末に日本語の音声合成（TTS）アプリをインストールしてください。", Palette.muted)
+                }
+                if (ttsEngine != TtsEngineChoice.SYSTEM || noJapaneseVoice) {
+                    var builtinVoice by remember { mutableStateOf(prefs.builtinVoice) }
+                    Body("内蔵の声", Palette.ink)
+                    ChoiceRow(
+                        options = BuiltinVoice.entries.map { it.name to it.label },
+                        selected = builtinVoice.name,
+                    ) {
+                        builtinVoice = BuiltinVoice.fromName(it)
+                        prefs.builtinVoice = builtinVoice
+                        builtinModel = actions.builtinModelPresent()
+                    }
+                    Body("内蔵モデル：${if (builtinModel) "あり" else "なし"}", if (builtinModel) Palette.teal else Palette.coral)
+                    var ttsProgress by remember { mutableStateOf<Int?>(null) }
+                    var ttsMessage by remember { mutableStateOf<String?>(null) }
+                    var ttsControl by remember { mutableStateOf<DownloadControl?>(null) }
+                    if (ttsProgress != null) {
+                        LinearProgressIndicator(
+                            progress = { (ttsProgress ?: 0) / 100f },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        )
+                        Body("ダウンロード中… ${ttsProgress}%", Palette.muted)
+                        OutlinedButton(onClick = { ttsControl?.cancel() }) { Text("ダウンロードを中止") }
+                    } else {
+                        OutlinedButton(onClick = {
+                            ttsMessage = null
+                            ttsProgress = 0
+                            val control = DownloadControl()
+                            ttsControl = control
+                            val replacing = builtinModel
+                            uiScope.launch {
+                                val problem = actions.downloadBuiltinModel(control) { p -> ttsProgress = p }
+                                ttsProgress = null
+                                ttsControl = null
+                                if (problem == null) {
+                                    builtinModel = true
+                                    ttsMessage = if (replacing) "内蔵モデルを入れ直しました。" else "内蔵モデルをダウンロードしました。"
+                                } else {
+                                    ttsMessage = problem
+                                }
+                            }
+                        }) { Text(if (builtinModel) "内蔵モデルを入れ直す（${builtinVoice.sizeHint}）" else "内蔵モデルをダウンロード（${builtinVoice.sizeHint}）") }
+                    }
+                    ttsMessage?.let { Body(it, if (it.contains("しました")) Palette.teal else Palette.coral) }
                 }
                 var captionSize by remember { mutableStateOf(prefs.captionSize) }
                 Body("字幕の大きさ", Palette.ink)
@@ -691,6 +774,80 @@ fun SetupPanel(actions: UiActions, onClose: () -> Unit) {
                 }
                 fileMsg?.let { Body(it, Palette.muted) }
 
+                Spacer(Modifier.height(8.dp))
+                Body("自動書き出し", Palette.ink)
+                Body("選んだフォルダへ、上のファイル書き出しと同じ内容を設定ファイルとして定期的に自動で書き出します。", Palette.muted)
+                var autoTreeUri by remember { mutableStateOf(prefs.autoExportTreeUri) }
+                var autoFreq by remember { mutableStateOf(prefs.autoExportFreq) }
+                val autoLastMs = remember { prefs.autoExportLastMs }
+                val autoTreeLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree(),
+                ) { uri ->
+                    if (uri != null) {
+                        runCatching {
+                            context.contentResolver.takePersistableUriPermission(
+                                uri,
+                                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                    android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                            )
+                        }
+                        prefs.autoExportTreeUri = uri.toString()
+                        autoTreeUri = uri.toString()
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { autoTreeLauncher.launch(null) }) {
+                        Text(if (autoTreeUri.isBlank()) "保存先フォルダを選ぶ" else "保存先フォルダを変える")
+                    }
+                    if (autoTreeUri.isNotBlank()) {
+                        TextButton(onClick = {
+                            prefs.autoExportTreeUri = ""
+                            autoTreeUri = ""
+                        }) { Text("解除") }
+                    }
+                }
+                if (autoTreeUri.isNotBlank()) {
+                    val folderName = remember(autoTreeUri) { AutoExport.folderName(context, autoTreeUri) }
+                    Body("保存先：${folderName ?: "選択済み"}", Palette.muted)
+                }
+                Body("書き出す間隔", Palette.ink)
+                ChoiceRow(
+                    options = AutoExportFreq.entries.map { it.name to it.label },
+                    selected = autoFreq.name,
+                ) {
+                    autoFreq = AutoExportFreq.fromName(it)
+                    prefs.autoExportFreq = autoFreq
+                }
+                if (autoLastMs > 0L) {
+                    Body("前回の自動書き出し：" +
+                        SimpleDateFormat("yyyy年M月d日 H:mm", Locale.JAPANESE).format(Date(autoLastMs)), Palette.muted)
+                }
+
+                Spacer(Modifier.height(8.dp))
+                Body("設定だけを最初の状態に戻します。ペアリングとトークンはそのまま残ります。", Palette.muted)
+                var resetMsg by remember { mutableStateOf<String?>(null) }
+                var confirmReset by remember { mutableStateOf(false) }
+                TextButton(onClick = { confirmReset = true }) { Text("設定を初期状態に戻す") }
+                resetMsg?.let { Body(it, Palette.muted) }
+                if (confirmReset) {
+                    AlertDialog(
+                        onDismissRequest = { confirmReset = false },
+                        title = { Text("設定を初期状態に戻しますか？") },
+                        text = {
+                            Text("音声・表示・おやすみ時間などの設定が最初の状態に戻ります。\n" +
+                                "ペアリングとトークンは消えません。アプリが再起動します。")
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                confirmReset = false
+                                resetMsg = "戻しています…"
+                                actions.resetSettings { resetMsg = it }
+                            }) { Text("戻す") }
+                        },
+                        dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("やめる") } },
+                    )
+                }
+
                 Sec("theme", "テーマ")
                 val themeName by GadgetState.theme.collectAsState()
                 ChoiceRow(options = AppTheme.entries.map { it.name to it.label }, selected = themeName) {
@@ -854,6 +1011,30 @@ fun SetupPanel(actions: UiActions, onClose: () -> Unit) {
                 ) {
                     nightOff = it.toInt()
                     prefs.nightOffMin = nightOff
+                }
+
+                Sec("errors", "エラー記録")
+                // The same file GadgetService's ErrorLog writes (errors.json);
+                // read directly so the record shows even while the service is down.
+                val errorLog = remember { ErrorLog(java.io.File(context.filesDir, "errors.json")) }
+                var errorEntries by remember { mutableStateOf(errorLog.read()) }
+                Body("アプリで起きたエラーの記録です（新しい順、最大${ErrorLog.MAX}件）。", Palette.muted)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { errorEntries = errorLog.read() }) { Text("再読み込み") }
+                    TextButton(onClick = {
+                        errorLog.clear()
+                        errorEntries = emptyList()
+                    }) { Text("エラー記録を消す") }
+                }
+                if (errorEntries.isEmpty()) {
+                    Body("記録はありません。", Palette.muted)
+                } else {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 180.dp).verticalScroll(rememberScrollState())
+                            .background(Palette.card, RoundedCornerShape(8.dp)).padding(8.dp),
+                    ) {
+                        errorEntries.asReversed().forEach { Mono(it) }
+                    }
                 }
             }
             Spacer(Modifier.width(16.dp))

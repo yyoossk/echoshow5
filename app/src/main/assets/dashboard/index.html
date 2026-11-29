@@ -2835,8 +2835,18 @@ function museBuildHtml(s){
     String(s.frameDelayMin));
   /* 音声 */
   h += mSec("音声");
-  h += mNote("読み上げはシステムTTSのみです（日本語を優先します）。内蔵音声（Piper）は日本語版では廃止しました。");
   h += '<p class="note" id="ms-voice-status">' + mEsc(s.voiceStatus) + '</p>';
+  h += '<label>読み上げエンジン</label>';
+  h += mChoices("ttsEngine", s.ttsEngineOptions, s.ttsEngine);
+  h += mNote("自動は、日本語のシステム音声があるときはそれを使い、無いときは内蔵の声（MeloTTS）で読み上げます。内蔵の声は、端末に日本語の音声が無くても読み上げられます。");
+  if (!s.systemJapanese && !s.builtinModel) {
+    h += mNote("この端末には日本語の読み上げ音声がありません。このままでは Muse の返事は字幕だけで、声は出ません。内蔵モデルはネイティブ設定（ミューズエコー画面の設定）からダウンロードできます。");
+  }
+  if (s.ttsEngine !== "SYSTEM" || (!s.systemJapanese && !s.builtinModel)) {
+    h += '<label>内蔵の声</label>';
+    h += mChoices("builtinVoice", s.builtinVoiceOptions, s.builtinVoice);
+    h += mNote(s.builtinModel ? "内蔵モデル：あり" : "内蔵モデル：なし（ネイティブ設定からダウンロードしてください）");
+  }
   h += '<label>読み上げの声</label>';
   if (s.ttsVoices && s.ttsVoices.length > 1) {
     h += mChoices("ttsVoice", s.ttsVoices, s.ttsVoice);
@@ -2847,6 +2857,8 @@ function museBuildHtml(s){
   h += mChoices("ttsRate",
     [{v:"0.75",label:"0.75倍"},{v:"1",label:"1.0倍（普通）"},{v:"1.25",label:"1.25倍"},{v:"1.5",label:"1.5倍"}],
     String(s.ttsRate));
+  h += '<div class="row">' + mAct("testSpeak", "試しに読み上げる", "ms-test-msg") + '</div>';
+  h += '<p class="note" id="ms-test-msg"></p>';
   /* 静止 */
   h += mSec("静止");
   h += '<p class="note" id="ms-still-line">' + mEsc(s.stillOn
@@ -2930,6 +2942,11 @@ function museBuildHtml(s){
     '<div class="row">' + mAct("restoreBackup", "復元", "ms-backup-msg") +
     '<button type="button" data-mact="restoreCancel">キャンセル</button></div></div>';
   h += '<p class="note" id="ms-backup-msg"></p>';
+  h += '<label>設定の自動書き出し</label>';
+  h += mChoices("autoExportFreq", s.autoExportFreqOptions, s.autoExportFreq);
+  h += mNote(s.autoExportFolderSet
+    ? (s.autoExportLastMs ? "前回の自動書き出し: " + new Date(s.autoExportLastMs).toLocaleString("ja-JP") : "保存先フォルダは設定済みです。")
+    : "保存先フォルダはネイティブ設定（ミューズエコー画面の設定）の「自動書き出し」で選んでください。");
   /* テーマ・背景 */
   h += mSec("テーマ");
   h += mChoices("theme", s.themes, s.theme);

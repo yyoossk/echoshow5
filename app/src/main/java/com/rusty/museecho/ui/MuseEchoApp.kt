@@ -48,6 +48,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Keyboard
@@ -98,6 +99,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rusty.museecho.gadget.DownloadControl
 import com.rusty.museecho.gadget.GadgetState
 import com.rusty.museecho.gadget.Link
 import com.rusty.museecho.gadget.Screen
@@ -110,6 +112,8 @@ import kotlinx.coroutines.delay
 
 interface UiActions {
     fun toggleTalk()
+    /** Stop the reply being spoken right now (either speech engine). */
+    fun stopSpeaking()
     fun sendText(text: String)
     fun micLevel(): Float
     fun dismissScreen()
@@ -166,12 +170,24 @@ interface UiActions {
     fun wakePhrase(): String
     fun wakeModelPresent(): Boolean
     fun setWakeWord(enabled: Boolean, phrase: String): String?
-    /** Download the wake-word model; null on success, else what went wrong. Progress is 0..100. */
-    suspend fun downloadWakeModel(onProgress: (Int) -> Unit): String?
+    /** Download the wake-word model; null on success, else what went wrong. Progress is 0..100.
+     * Cancelling [control] aborts the download and returns the cancelled message. */
+    suspend fun downloadWakeModel(control: DownloadControl, onProgress: (Int) -> Unit): String?
     /** The system TTS voices for the voice picker: (name, label) pairs; empty until the engine is ready. */
     fun ttsVoices(): List<Pair<String, String>>
     /** Apply the saved TTS voice choice to the running engine. */
     fun applyTtsVoice()
+    /** Speak the fixed sample with the saved voice and rate; null = speaking, else why not. */
+    fun testSpeak(): String?
+    /** True when the selected built-in voice's model pack is downloaded. */
+    fun builtinModelPresent(): Boolean
+    /** True when the system TTS engine can speak Japanese. */
+    fun systemJapaneseAvailable(): Boolean
+    /** Download the selected built-in voice's model; null on success, else what went wrong. Progress is 0..100.
+     * Cancelling [control] aborts the download and returns the cancelled message. */
+    suspend fun downloadBuiltinModel(control: DownloadControl, onProgress: (Int) -> Unit): String?
+    /** Reset all Setup preferences to defaults (pairing and token untouched), then restart the app. */
+    fun resetSettings(onResult: (String) -> Unit)
     /** The full backup bundle as JSON text, for the file export in Setup; null when the service is down. */
     suspend fun exportBackup(): String?
     /** Restore a backup bundle read from a file; on success the app restarts. */
@@ -399,6 +415,8 @@ fun MuseEchoApp(actions: UiActions, autoOpenSetup: Boolean = true) {
             // Integrated build: no talk button on this screen (user's
             // call, 2026-11-29) — the wake word covers talking here, and
             // the bottom-right corner belongs to the dashboard pager.
+            // The stop-speaking button sits just above that pager instead.
+            StopSpeechButton(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 66.dp), actions)
 
             Column(Modifier.align(Alignment.TopCenter).padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 InternetBanner()
@@ -1563,6 +1581,28 @@ private fun ReaderScreen(s: Screen.Reader, actions: UiActions) {
     }
 }
 
+
+/**
+ * Shown only while the Echo is speaking (either engine — the state is
+ * [GadgetState.speaking], the same one the orb pulses with): one tap stops
+ * the voice at once, and the button goes away when the speech ends.
+ */
+@Composable
+private fun StopSpeechButton(modifier: Modifier, actions: UiActions) {
+    val speaking by GadgetState.speaking.collectAsState()
+    val capScale by GadgetState.captionScale.collectAsState()
+    AnimatedVisibility(speaking, modifier, enter = fadeIn(), exit = fadeOut()) {
+        Row(
+            Modifier.glass(RoundedCornerShape(50)).pressable(onClick = actions::stopSpeaking)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.Stop, "読み上げを止める", tint = Palette.coral, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("読み上げを止める", color = Palette.ink, fontSize = (15f * capScale).sp)
+        }
+    }
+}
 
 @Composable
 private fun TypeSheet(onSend: (String) -> Unit, onClose: () -> Unit) {

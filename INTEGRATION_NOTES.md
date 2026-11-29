@@ -206,3 +206,37 @@
 なお、この作業の前に、このツリーに残っていた 20261129-1503 の状態（初回設定のダッシュボード内蔵化など）を ff8f179 として先にコミットした。
 
 ビルド: versionName 0.3.8 / versionCode 8、package com.yyoo.echoshow5muse、minSdk 26 / targetSdk 34、native-code arm64-v8a + armeabi-v7a、APK 内に onnx/sherpa 無し（確認済み）。単体テストは単体版と同じ理由（テスト専用依存がキャッシュに無く、Java のネットワークが遮断される環境）で未実施。
+
+## 第4弾＋内蔵TTS＋第5弾の移植（2026-11-30、タグ 20261130-0217）
+
+単体版（muse-echo-ja）のタグ 20261129-1819 移植後に積まれた3コミット分（6190aee 第4弾、4a93e48＋3afe6a2 内蔵TTS、9ea0d15 第5弾）を統合版へ移植した。
+
+### A. 第4弾
+1. エラー記録ビューア: SetupPanel に「エラー記録」セクション（目次チップにも追加）。ErrorLog.clear() を追加し、再読み込み／消去ボタン付き。errors.json を UI から直接読むのでサービス停止中でも表示できる。
+2. 試しに読み上げる: UiActions.testSpeak → GadgetService.testSpeak（有効なエンジンで読み上げる。内蔵モデル未DL時はダウンロードを促す日本語メッセージ）。
+3. 設定リセット: Prefs.resetToDefaults（RESET_KEYS の全キー削除。ペアリング／トークン／identity はファイルなので不変）、GadgetService.resetSettings（減光中なら明るさを戻してから初期化→再起動）、バックアップ欄に確認ダイアログ付きボタン。
+4. タイマー表示・取り消しは両ツリーとも既存（MuseEchoApp の TimerChips、統合版にも実装済みを確認）。変更なし。
+
+### B. 内蔵日本語TTS（MeloTTS / sherpa-onnx）
+- sherpa-onnx 1.13.8 の AAR 取得タスク（SHA-256 照合付き）を app/build.gradle.kts に復元。libs/sherpa-onnx-1.13.8.aar は git 外。
+- gadget/NeuralVoice.kt、gadget/TtsModel.kt、gadget/TtsRouting.kt を単体版からそのまま移植。モデルは単体版と同じ配布物を使う（https://github.com/yyoossk/muse-echo-ja/releases/download/tts-melo-ja-v1/ の4分割 zip、連結後に SHA-256 照合）。echoshow5 側には再ホストしない。
+- Speaker にルーティング組み込み（systemJapanese 判定、内蔵経路でも字幕・発話状態は従来どおり）。Prefs に tts_engine / tts_builtin_voice を追加（RESET_KEYS にも追加）。
+- SetupPanel の動作欄に読み上げエンジン選択（自動／システム／内蔵）、内蔵の声・モデル状態・DL／入れ直しボタン。
+- 統合版固有の適応: MuseSettingsBridge に ttsEngine / builtinVoice / autoExportFreq の読み書きと testSpeak アクションを追加し、ダッシュボード設定のミューズタブ（tools-integration/muse_settings_tab.js と同梱 assets/dashboard/index.html、md5 一致・両方 node --check 合格）にもエンジン選択・内蔵の声・試し読み・自動書き出し間隔を出した。モデルのダウンロード自体はネイティブ設定のみ。
+- 単体版の手動「更新を確認」（GithubUpdater 直叩き）は移植していない（1819 と同じ判断。統合版の自動更新には触れていない）。
+
+### C. 第5弾
+1. 日本語音声なし警告: 動作欄で TtsRouting.captionsOnly（システム日本語音声なし＋内蔵モデルなし）のとき警告と案内を表示。エンジンが「システム」のときもモデルUIを出す。ダッシュボードタブにも同条件の注意書きを出した。
+2. 読み上げ停止ボタン: StopSpeechButton をミューズエコー画面に追加。統合版は右下がページャー専有なので、ページャーの真上（右端 20dp・下 66dp）に配置。GadgetService.stopSpeaking は既存で、Speaker.stop が両エンジンを止めるようになった。
+3. ダウンロード中止: gadget/DownloadControl を移植し、WakeModel / TtsModel の両DLに「ダウンロードを中止」ボタンを付けた（OkHttp の Call を実際に中断、部分ファイルは削除）。統合版には WakeModelGate の初回ダイアログが無い（1819 で未移植）ため、対象は設定画面のDLのみ。初回フローに新しいダイアログは追加していない。
+4. 設定の自動書き出し: integrations/AutoExport を移植。バックアップ欄にフォルダ選択（SAF・永続許可）＋間隔（なし／毎日／毎週）＋前回書き出し日時の表示。GadgetService の毎分ウォッチドッグから runIfDue を呼ぶ。新しい Prefs キー4件は RESET_KEYS に追加済み。
+
+### ビルド・検証
+- 単体テスト: runUnitTestsDirect で **121件全て合格**（従来94件＋新規27件: ErrorLog / TtsRouting / TtsModel / DownloadControl / AutoExport）。ログ: test-port12.log。
+- ビルドタグ 20261130-0217、versionName 0.3.15 / versionCode 15（コミット数由来）、package com.yyoo.echoshow5muse、minSdk 26 / targetSdk 34、native-code arm64-v8a + armeabi-v7a、タグ文字列は classes8.dex / classes9.dex に存在。
+- APK: MuseHome.apk 99,607,434 バイト、SHA-256 ca2fc19dce357bfc7e2891d1141b11ca3e7814319fe9c65003005656484bff07。sherpa-onnx のネイティブライブラリ復活で 45MB 級 → 99.6MB に増加（単体版と同様）。同梱ダッシュボード index.html に新しい音声UIが入っていることを確認。
+
+### 実機で要確認（未検証）
+- 内蔵モデルの実ダウンロード（4分割の連結・照合）と、Echo（MT8163）での MeloTTS の可聴性・速度。
+- 読み上げ停止ボタンの実動（両エンジン）とページャーとの重なり。
+- 自動書き出しの実フォルダへの書き込み、設定リセットでペアリングが維持されること。

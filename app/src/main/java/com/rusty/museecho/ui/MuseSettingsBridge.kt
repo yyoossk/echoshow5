@@ -7,12 +7,16 @@ import android.net.Uri
 import com.rusty.museecho.BuildConfig
 import com.rusty.museecho.MainActivity
 import com.rusty.museecho.gadget.BlePairing
+import com.rusty.museecho.gadget.BuiltinVoice
 import com.rusty.museecho.gadget.GadgetService
 import com.rusty.museecho.gadget.GadgetState
 import com.rusty.museecho.gadget.Link
 import com.rusty.museecho.gadget.Prefs
 import com.rusty.museecho.gadget.QuietHours
+import com.rusty.museecho.gadget.TtsEngineChoice
+import com.rusty.museecho.gadget.TtsModel
 import com.rusty.museecho.gadget.WakeWord
+import com.rusty.museecho.integrations.AutoExportFreq
 import com.rusty.museecho.integrations.QuickAction
 import com.rusty.museecho.integrations.QuickActions
 import com.rusty.museecho.protocol.Store
@@ -137,13 +141,26 @@ class MuseSettingsBridge(private val context: Context) {
         out.put("frameDelayMin", p.frameDelayMin)
         out.put("photoCount", runCatching { svc()?.frame?.photos()?.size }.getOrNull() ?: 0)
 
-        // Voice: system text-to-speech only (the bundled neural voice was
-        // removed from the Japanese edition — see docs/JA_TTS.md).
+        // Voice: the system TTS engine, plus the built-in neural voice
+        // (MeloTTS via sherpa-onnx) for devices whose system engine has no
+        // Japanese voice. Same Prefs the native SetupPanel's 動作 section
+        // writes; the model download itself stays in the native panel.
         out.put("voiceLevel", "SYSTEM")
         val voiceOpts = JSONArray()
         voiceOpts.put(JSONObject().put("v", "SYSTEM").put("label", "システム"))
         out.put("voiceOptions", voiceOpts)
-        out.put("voiceStatus", "システムの声を使用中")
+        out.put("ttsEngine", p.ttsEngine.name)
+        out.put("ttsEngineOptions", options(listOf("AUTO" to "自動", "SYSTEM" to "システム", "BUILTIN" to "内蔵")))
+        out.put("builtinVoice", p.builtinVoice.name)
+        out.put("builtinVoiceOptions", options(BuiltinVoice.entries.map { it.name to it.label }))
+        out.put("builtinModel", TtsModel.present(appContext, p.builtinVoice))
+        out.put("systemJapanese", svc()?.speakerJapanese() == true)
+        out.put("voiceStatus", when (p.ttsEngine) {
+            TtsEngineChoice.BUILTIN -> "内蔵の声を使用中"
+            TtsEngineChoice.SYSTEM -> "システムの声を使用中"
+            TtsEngineChoice.AUTO ->
+                if (svc()?.speakerJapanese() == true) "システムの声を使用中" else "内蔵の声を使用中"
+        })
         out.put("voiceReady", true)
 
         // Speech voice / rate and caption size (same Prefs the native
@@ -209,6 +226,11 @@ class MuseSettingsBridge(private val context: Context) {
         out.put("versionName", BuildConfig.VERSION_NAME)
         out.put("pendingUpdate", GadgetState.update.value?.versionName ?: "")
         out.put("lastBackupMs", runCatching { svc()?.chores?.lastBackupMs() }.getOrNull() ?: 0L)
+        // Scheduled auto-export (the folder itself is picked natively).
+        out.put("autoExportFreq", p.autoExportFreq.name)
+        out.put("autoExportFreqOptions", options(AutoExportFreq.entries.map { it.name to it.label }))
+        out.put("autoExportLastMs", p.autoExportLastMs)
+        out.put("autoExportFolderSet", p.autoExportTreeUri.isNotBlank())
 
         // Theme / background.
         out.put("theme", p.theme)
@@ -340,6 +362,9 @@ class MuseSettingsBridge(private val context: Context) {
             "wellnessStart" -> p.wellnessStart = value.toIntOrNull() ?: p.wellnessStart
             "wellnessEnd" -> p.wellnessEnd = value.toIntOrNull() ?: p.wellnessEnd
             "voiceLevel" -> p.voiceLevel = "SYSTEM"
+            "ttsEngine" -> p.ttsEngine = TtsEngineChoice.fromName(value)
+            "builtinVoice" -> p.builtinVoice = BuiltinVoice.fromName(value)
+            "autoExportFreq" -> p.autoExportFreq = AutoExportFreq.fromName(value)
             "ttsVoice" -> { p.ttsVoice = value; svc()?.applySpeakerVoice() }
             "ttsRate" -> p.ttsRate = value.toFloatOrNull() ?: p.ttsRate
             "captionSize" -> {
@@ -490,6 +515,10 @@ class MuseSettingsBridge(private val context: Context) {
             "reconnect" -> { GadgetService.start(appContext, GadgetService.ACTION_RECONNECT); return "" }
             "unpair" -> { svc()?.unpair(); return "" }
             "pinToHome" -> return pinToHomeScreen()
+            "testSpeak" -> {
+                val s = svc() ?: return "サービスが動いていません"
+                return s.testSpeak() ?: ""
+            }
             "checkUpdate" -> return runBlocking { svc()?.checkForUpdate() ?: "動いていません" }
             "backupNow" -> {
                 val s = svc() ?: return "サービスが動いていません"
