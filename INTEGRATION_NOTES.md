@@ -1,0 +1,208 @@
+# 統合版「エコーショー5＋ミューズ」組み立てメモ
+
+ビルドタグ: **20261129-1819**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
+成果物: `~/workspace/muse-echo-show/MuseHome.apk`（20261129-1647 のリリース途中から資産名は MuseHome.apk。旧名 EchoShow5Muse.apk のファイルが残っていても、それは旧版）
+- サイズ: 45,178,598 バイト
+- SHA-256: `27cd3d7994ca842bcd25db627c7359b7cb396a1cd6b666a272312661be21924b`
+- versionCode 14 / versionName 0.3.14
+- 前版 (20261129-1722): サイズ 45,128,902 バイト / SHA-256 `86c7ee71688ca6d6b68ebdc461609c0f23b5375da63d0d7e9b51bcdc0fb60b0e`（versionCode 13 / versionName 0.3.13）
+- 前版 (20261129-1647): サイズ 45,128,526 バイト / SHA-256 `1bf08c7eb68c1f9f84ced77bfd35dff252064dd76833d0230bb6910ed9df08a4`（versionCode 11 / versionName 0.3.11）
+- 前版 (20261129-1636): サイズ 44,641,390 バイト / SHA-256 `e6128c420f1bccdb076875da5632e6c88b9653e36f70745bc2a6334fc985c5fb`（versionCode 10 / versionName 0.3.10）
+- 前々版 (20261129-1611): サイズ 44,658,426 バイト / SHA-256 `37086904856c3e56758273180d4e00372f175e998d6cf4158545eb4c47521f83`（versionCode 9 / versionName 0.3.9）
+- 前々版 (20261129-1601): サイズ 44,658,426 バイト（改善6件の統合版。単体テストは当時未実施で、版 1611 で 90 件全合格を確認）
+- 前々版 (20261129-1503): サイズ 100,374,141 バイト / SHA-256 `e729ea8104ed433fd7e43a5625ae0c035a679ced3c51549d345314448028e166`
+- 前々版 (20261129-1438): サイズ 100,372,697 バイト / SHA-256 `ebdf62db708be0127d5301d8e36c2743cf888a862a8fcdfeea45f07f1091fd99`
+- 前々版 (20261129-1402): サイズ 100,372,697 バイト / SHA-256 `93e978ce53c7c6a4d4dc1f7f051763307cd23281b099de5faa1425a1607cbe44`
+- 前々版 (20261129-1317): サイズ 101,629,640 バイト / SHA-256 `55f0603daedfc484eb4b6db7e4068a0b745b1a7206dfe9f64b358232c9933e81`
+- 前々版 (20261129-1304): サイズ 100,312,518 バイト / SHA-256 `6b97845a591f96a3f19fa1fc424d5a3fef3e0b517f2dd182879399ea69cf1cf7`
+- package: `com.yyoo.echoshow5muse`（muse-echo-ja 本体・単体ダッシュボード版と共存可能）
+- label: 「ミューズホーム」（20261129-1647 で「エコーショー5＋ミューズ」から改名。パッケージは不変）
+- minSdk 26 / targetSdk 34 / native-code: arm64-v8a + armeabi-v7a（両対応）
+- 署名: デバッグ署名（muse-echo-ja と同じ扱い）
+- 元プロジェクト `~/workspace/muse-echo-ja/` と単体版 `~/workspace/echoshow5-app/` は無変更。本ツリーは work/ のコピー。
+
+## 変更内容
+
+### 単体版の改善11件を移植（20261129-1819 で追加）
+単体版 muse-echo-ja のタグ 20261129-1706（第2弾6件）と 20261129-1739（第3弾6件）から、計11件を統合版にも適用した（第2弾の6件目「更新を確認」ボタンだけは対象外。下記参照）。
+- **第2弾-1 ウェイクワード用モデルの自動ダウンロード**: `gadget/WakeModel.kt` をそのまま移植し、ネイティブ SetupPanel のウェイクワード欄に「モデル：あり／なし」表示とダウンロードボタンを持たせた。単体版の初回起動ダイアログ（WakeModelGate）は**入れていない**（統合版には独自の初回フローがあり、競合するダイアログを増やさないため）。`Prefs.wakeModelOffered`（ゲート専用）も入れていない。MainActivity の UiActions に downloadWakeModel / ttsVoices / applyTtsVoice / exportBackup / importBackupFile を追加し、wakeModelPresent はサービス未起動時に WakeModel.present へフォールバックする。
+- **第2弾-2 読み上げの声の選択**: `Prefs.ttsVoice` + `Speaker.setVoice`（失敗時は従来の自動選択）。ネイティブ SetupPanel の動作欄に声の選択肢を追加。
+- **第2弾-3 オフライン日本語の端末命令**: `OfflineAssistant.Device`（ページ移動・音量・明るさ）を GadgetService が実装し、`GadgetState.pageRequest` をミューズ画面の IdlePages ページャーが消費する（単体版と同一配線）。ページ ID はミューズ画面内ページャーの HomePage ID（0 時計 / 1 予定 / 3 天気予報 / 8 ブロブ / 9 ご近所）で、ダッシュボード側のページ（音楽・ラジオ）は単体版の命令語彙にも無いため対象外。ミューズ画面が前面でない間はリクエストが GadgetState に保持され、会話でミューズ画面が前面に出たときに消費される。
+- **第2弾-4 設定・ペアリングのファイル書き出し／読み込み**: SetupPanel のバックアップ欄に SAF（CreateDocument / OpenDocument）の2ボタンを追加。ペイロードはハブバックアップと同一（EchoBackup.collect / apply）、読み込み後はハブ復元と同じ再起動シーケンス。
+- **第2弾-5 設定の目次**: SetupPanel の全23セクションを Sec 化し、カラム先頭にチップの目次（タップで animateScrollTo）を追加。
+- **第3弾-1 読み上げの速さ**: `Prefs.ttsRate` + `Speaker.setSpeechRate`（発話のたびに適用）。SetupPanel の動作欄に 0.75 / 1.0 / 1.25 / 1.5 倍の選択肢。
+- **第3弾-2 字幕の大きさ**: `Prefs.captionSize`（小 0.85 / 中 1.0 / 大 1.3）+ `GadgetState.captionScale`。Captions と CaptionButton の文字サイズに反映。サービス起動時に Prefs から読み込む。
+- **第3弾-3 おやすみ時間の週末別ウィンドウ**: `Prefs.quietStartWeekend / quietEndWeekend`（空欄は平日にフォールバック、フィールド単位）+ `QuietHours.isQuietAt`（純関数、テスト2件追加）。SetupPanel のおやすみ時間欄に週末の開始／終了欄を追加し、保存時に平日分と一緒に検証・保存する。
+- **第3弾-4 おやすみ時間中の画面減光**: `Prefs.quietDim`（既定オン）/ `quietDimSaved` + `GadgetService.reconcileQuietDim`（watchdog のたびに調整。入るとき現在の明るさを保存して約15%へ、出るとき復帰。WRITE_SETTINGS が無い場合は静かにスキップし、1回だけログ）。SetupPanel にトグル追加。
+- **第3弾-5 モデルの入れ直しボタン**: ウェイクワード欄のボタンはモデルが「あり」でも表示され、「モデルを入れ直す」として強制再ダウンロードできる（WakeModel.download は常に新規インストールするため同一経路）。
+- **第3弾-6 ログを消すボタン**: `GadgetState.clearLog` + SetupPanel のログ欄見出しに「ログを消す」ボタン。
+- **対象外（第2弾-6）**: 単体版の「更新を確認」ボタンと `GithubUpdate.checkDetailed` は**移植していない**。ミューズホームには独自の自動更新があるため、update パッケージには一切触れていない（GithubUpdate.kt は無変更）。
+- **ダッシュボード設定タブ（MuseSettingsBridge）への追随**: 新しい設定は既存パターンどおりブリッジでも読み書きできるようにした — get: `ttsVoice` / `ttsVoices`（先頭に「自動」）/ `ttsRate` / `captionSize` / `quietStartWeekend` / `quietEndWeekend` / `quietDim`。set: `ttsVoice`（保存＋その場で声を適用）/ `ttsRate` / `captionSize`（保存＋ GadgetState へ即反映）/ `quietDim`、`quietTimes` の JSON に任意フィールド `startWeekend` / `endWeekend` を追加（キーが無い場合は週末分を書き換えない）。ページ側（tools-integration/muse_settings_tab.js と同梱 index.html の両方へ同じ編集を適用）にも、音声セクションに声と速さの選択肢、動作セクションに字幕の大きさ、おやすみ時間に週末欄と減光トグルを追加した。モデルのダウンロード／入れ直し、ファイル書き出し／読み込み、目次、ログ消去はネイティブ SetupPanel 側の UI で、ブリッジには載せていない（ブリッジの wakeModel は従来どおり有無の表示のみ）。
+- 検証: `runUnitTestsDirect` **94 件全て合格**（従来90件＋オフライン端末命令2件＋週末ウィンドウ2件）、`assembleDebug -PbuildTag=20261129-1819` 成功、aapt2 badging（label「ミューズホーム」/ package `com.yyoo.echoshow5muse` / application-icon → mipmap-anydpi-v26/ic_launcher.xml / minSdk 26 / targetSdk 34 / native-code arm64-v8a + armeabi-v7a / versionCode 14 / versionName 0.3.14）を確認。dex 内に BUILD_TAG `20261129-1819` と WakeModel・新 UI 文言（「モデルを入れ直す」「ログを消す」等）あり。APK 内 lib は各 ABI とも libvosk.so・libjnidispatch.so・libandroidx.graphics.path.so のみで sherpa/onnx は 0 件。同梱ページはソースと md5 一致し、`<script>` 2ブロックとも node --check 合格。天気の都道府県セレクト（1722）は無変更。実機での見え方・動作は未検証。
+- ビルド環境メモ: 本ビルドも確立手順どおり `JAVA_HOME=~/workspace/toolchain/android/jdk21`、`ANDROID_HOME=~/workspace/toolchain/android/sdk`、`GRADLE_USER_HOME=/root/.gradle`、GRADLE_OPTS をプロジェクトの jvmargs に一致させ、展開済み Gradle を直接実行した。ログは test-port11.log / build-port11.log。
+
+### 天気の場所は都道府県から選択＋設定の聞き取りタブ削除＋天気ブロックを少し下げた（20261129-1722 で追加）
+ユーザー指示（2026-11-29）による3件の変更。いずれも同梱ページ（`assets/dashboard/index.html`）側の変更で、変更本体はコミット 38e0755 に入っている（本ビルドはその上にタグを打っただけ）。
+- **天気の場所は都道府県セレクトに**: ダッシュボード設定（ホームタブ）と埋め込みミューズ設定タブの両方で、緯度・経度のテキスト入力を廃止し、都道府県を選ぶセレクトにした。選んだ都道府県の県庁所在地の座標が自動で保存される（初回ウィザードと同じ PREFS 表を再利用。ホームタブは `#in-pref`＋`fillPrefSelect`/`prefIndexOf`、ミューズタブは `mPrefSelect` が `weatherPref` セレクトを描き、保存時に座標へ変換）。単体版の元ページ（echo-show5-frontend）にもホームタブ分は同じ変更を適用済み。ミューズタブ分は `tools-integration/muse_settings_tab.js` が源。
+- **設定の「聞き取り」タブを全削除**: 統合版ではウェイクワードと聞き取りはミューズエコー側が担当し、ダッシュボード側の聞き取り設定は効かない死んだ項目だったため、タブボタンと `#tab-listen` ページごと削除し、参照していたコード（showSetTab・設定の開く/保存処理・聞き取り画面を開くボタンの配線）は存在ガード付きにした。ページ再生成用に `tools-integration/patch_dashboard_first_run.py` のステップ 6 として記録。聞き取り画面そのもの（マイクボタンから開く画面）は残置。
+- **ホーム画面の天気ブロックを少し下げた**: `.wxnow` の top を 38px → 60px に。再生中の曲名が長いと、その横の停止/再開ボタンに天気の見出し（📍天気）が被っていたため。
+- 検証: `runUnitTestsDirect` **90 件全て合格**（OK (90 tests)）、`assembleDebug -PbuildTag=20261129-1722` 成功、aapt2 badging（label「ミューズホーム」/ package `com.yyoo.echoshow5muse` 不変 / application-icon → mipmap-anydpi-v26/ic_launcher.xml / minSdk 26 / targetSdk 34 / native-code arm64-v8a + armeabi-v7a / versionCode 13 / versionName 0.3.13）を確認。dex 内に BUILD_TAG `20261129-1722` あり。APK 同梱ページはソースと md5 一致し、`in-lat` / `in-lon` / `tab-listen` / `data-tab="listen"` は 0 件、`id="in-pref"` あり、`weatherPref` あり、`.wxnow` ルールに `top:60px`、wp-player.jpg を1回・wp-music.jpg を1回参照。`<script>` 2ブロックとも node --check 合格。ページ側の動作（都道府県を選んで保存→座標が入る、タブ切替、初回フロー）は親エージェントが jsdom t20（16項目）と Firefox 実描画で確認済み。実機での見え方は未検証。
+- ビルド環境メモ: 前任ワーカーが JAVA_HOME 未設定で即死した跡があったため、本ビルドでは INTEGRATION_NOTES 記載の確立手順どおり `JAVA_HOME=~/workspace/toolchain/android/jdk21`、`ANDROID_HOME=~/workspace/toolchain/android/sdk`、`GRADLE_USER_HOME=/root/.gradle`、GRADLE_OPTS をプロジェクトの jvmargs に一致させ、展開済み Gradle（`~/workspace/toolchain/gradle/gradle-9.5.0/bin/gradle`）を直接実行して成功した。
+
+### アプリ名「ミューズホーム」に改名＋アイコン刷新＋音楽プレイヤー専用壁紙（20261129-1647 で追加）
+ユーザー決定（2026-11-29）による3件の変更。
+- **アプリ名を「ミューズホーム」に改名**: `res/values/strings.xml` の app_name を変更しただけ。パッケージ `com.yyoo.echoshow5muse` は不変なので、上書きインストールで設定・データはそのまま引き継がれる。アプリ内 UI に旧名「エコーショー5＋ミューズ」を表示する箇所は他に無い（java / res / 同梱ページ / build.gradle.kts を grep して確認。マニフェストの label は @string/app_name 参照）。
+- **アイコン刷新**: 前景を `icon-src/ic_launcher_foreground_v2.png`（薄い画面＋濃いベゼル、白い星＋音符のスマートディスプレイ、432×432）で `res/drawable/ic_launcher_foreground.png` を置き換え。生成スクリプトは `icon-src/make_foreground_v2.py`、合成プレビューは `icon-src/adaptive_preview_v2.png`。背景 drawable と adaptive-icon XML は不変。レガシー mipmap PNG は元々存在しない（mipmap は anydpi-v26 のみ、minSdk 26 なので全対応端末でアダプティブアイコンが使われる）。
+- **音楽プレイヤー専用の壁紙**: 同梱ページの音楽画面（#scr-music）がラジオ画面と同じ wp-music.jpg だったのを、新規 `assets/dashboard/wp-player.jpg`（echo-show5-frontend の wp-player.jpg と同一ファイル）に変更。ラジオ画面は wp-music.jpg のまま。ページ再生成用に `tools-integration/patch_dashboard_first_run.py` のステップ 5 として記録（セクション行込みで一意に置換）。
+- 検証: `runUnitTestsDirect` **90 件全て合格**（OK (90 tests)）、`assembleDebug -PbuildTag=20261129-1647` 成功、aapt2 badging（label「ミューズホーム」/ package 不変 / application-icon → mipmap-anydpi-v26/ic_launcher.xml / minSdk 26 / targetSdk 34 / native-code arm64-v8a + armeabi-v7a / versionCode 11 / versionName 0.3.11）を確認。APK 内に assets/dashboard/wp-player.jpg があり、同梱ページ（ソースと md5 一致）は wp-player.jpg を1回・wp-music.jpg を1回参照。APK から取り出した ic_launcher_foreground.png が icon-src の v2 とバイト一致（md5 c79a8329…）。dex 内に BUILD_TAG `20261129-1647` あり。同梱ページの `<script>` 2ブロックとも node --check 合格。実機での見え方は未検証。
+
+### 設定は一番上から＋キャラ画像機能の全削除＋トークボタン削除＋背景をダッシュボード壁紙に（20261129-1636 で追加）
+実機報告・ユーザー指示を受けた4件の変更。
+- **設定パネルは開くたび一番上から**（同梱ページ `assets/dashboard/index.html`）: 初回設定のあとダッシュボード設定が開いたとき、一番下までスクロールした状態で開いてしまった。`#panel` は1つの常駐要素でスクロール位置が保持されるため、歯車（#gear）のクリックハンドラで `panel.classList.add("on")` の直後に `panel.scrollTop = 0` を追加した（設定を開くたびに先頭に戻る）。ページ再生成用に `tools-integration/patch_dashboard_first_run.py` のステップ 3b としても記録。
+- **キャラクター画像機能を全て削除**（同梱ページ）: 設定の「キャラクター画像」ファイル欄（#in-chara）、保存フローのファイル読み込み、`charaListAll()`、`fileToDataURL()` を削除。`applyImages()` は同梱の既定画像（CONFIG.charaFile）のみを使い、保存済みの利用者画像（store.charaImg / store.charaImgs）は削除する。聞き取り画面の顔は既定画像のまま残る。パッチ側はステップ 3a として記録。
+- **トークボタンを削除**（`ui/MuseEchoApp.kt`）: ミューズエコー画面下部のマイク（トーク）ボタンは不要というユーザー判断により、呼び出し箇所と `TalkButton` コンポーザブル本体（71行）を削除した（1611 でページャーの上へ移した扱いはこれで置き換え）。上部バーのマイク ON/OFF トグルとブロブの長押しトークは別機能として残置。
+- **背景をダッシュボードと同じ壁紙に**（`ui/MuseEchoApp.kt`）: ルート Box の `Palette.night` 塗りをやめ、最初の子として新規 `DashboardWallpaper()` を配置。ダッシュボードページが表示するのと同一ファイル `assets/dashboard/wp-dash-1.jpg` を全面 Crop で描き、文字が読めるよう濃紺スクリム（#060A16、62%）を重ねる（読み込み失敗時は #060A16 単色）。アニメーション背景（AppBackgroundView の Crossfade）は外したので、統合版のミューズエコー画面では 背景 スタイル（オーロラ/雲/写真/ラバランプ）は描かれない。
+- **ビルド時の修復メモ**: DashboardWallpaper の挿入位置の都合で、`MuseEchoApp` 本来の `@Composable` アノテーションが KDoc の上にずれて重複し、コンパイルエラー（@Composable invocations can only happen…）になった。アノテーションの位置だけを元に戻した（重複を1つ除き、`fun MuseEchoApp` の直前へ）。DashboardWallpaper 本体のコードは無変更で、挙動への影響はない。
+- 検証: `runUnitTestsDirect` **90 件全て合格**（OK (90 tests)）、`assembleDebug -PbuildTag=20261129-1636` 成功、aapt2 badging（label「エコーショー5＋ミューズ」/ application-icon → mipmap-anydpi-v26/ic_launcher.xml / minSdk 26 / targetSdk 34 / native-code arm64-v8a + armeabi-v7a / versionCode 10 / versionName 0.3.10）を確認。APK 同梱ページはソースと md5 一致し、`panel.scrollTop = 0` は1回のみ、`in-chara` / `charaListAll` は無し、`<script>` 2ブロックとも node --check 合格。dex 内に BUILD_TAG `20261129-1636` と `DashboardWallpaper` があり、`TalkButton` は無いことを確認。実機での見え方（壁紙＋スクリムの文字の読みやすさ含む）は未検証。
+
+### 初回フローのフェーズ遷移修正＋トークボタンの被り解消（20261129-1611 で追加）
+1601（改善6件）の上に、実機で見つかった2件の不具合を直した版。
+- **初回フローが止まる不具合の修正**（`ui/IntegratedRoot.kt`）: 最初のミューズエコー設定を閉じても、次に開くはずのダッシュボード自身の設定が開かなかった。原因は、phase=0→1 のコレクタが自分自身の LaunchedEffect のキーである `phase` を代入していたことで、代入の瞬間にエフェクトがキャンセルされ、後続の `openDashboardSettings()` が実行されなかったこと。コレクタはフェーズを進めるだけにし、ダッシュボード設定を開く処理は phase=1 の入口エフェクトへ分離した（途中で再起動した場合も phase=1 から再開できる）。
+- **トークボタンの被り解消**（`ui/MuseEchoApp.kt`）: ミューズエコーのホーム画面右下のトークボタンが統合版ページャー（MusePager）に重なっていた。ボタンをページャーの上へ移動（end 18dp / bottom 66dp）。
+- 検証: `runUnitTestsDirect` **90 件全て合格**（OK (90 tests)。1601 で未実施だったテストを本版で実施）、`assembleDebug -PbuildTag=20261129-1611` 成功、aapt2 badging（label「エコーショー5＋ミューズ」/ application-icon → mipmap-anydpi-v26/ic_launcher.xml / minSdk 26 / targetSdk 34 / native-code arm64-v8a + armeabi-v7a / versionCode 9 / versionName 0.3.9）を確認。APK 内の lib は各 ABI とも libvosk.so・libjnidispatch.so・libandroidx.graphics.path.so のみで、sherpa/onnx 系は 0 件。同梱ページ（APK 内 assets/dashboard/index.html がソースと md5 一致）の `<script>` 2ブロックとも node --check 合格。実機での初回フロー・トークボタン位置は未検証。
+
+### 最初のミューズエコー設定をページ描画化＋旧テーマ一掃＋2項目削除（20261129-1503 で追加）
+ユーザーの指摘「最初のミューズエコーの設定の見た目が古いまま」への対応。
+- **初回設定＝ページ描画の設定（初回モード）**: phase=0 でネイティブ SetupPanel を出すのをやめ、ダッシュボードページの設定パネルを初回モードで直接開く（埋め込みタブと同じ renderer・同じ MuseSettingsBridge 読み書き）。
+  - ネイティブ側（`ui/IntegratedRoot.kt`）: 初期 root は常に DASHBOARD。phase=0 の Effect がページの `window.__openMuseFirstRun()` を `evaluateJavascript` で ack（"done"）が返るまで 400ms 間隔でポーリングして開く。ページが `MuseBridge.onFirstRunMuseClosed()` を呼ぶと `DashboardNav.firstRunClosedEvents` 経由で受け取り、従来のペアリング完了経路と同じく phase=DASHBOARD_SETTINGS へ進み、ダッシュボード＋ダッシュボード自身の設定（通常タブ）を開く。以後の起動はダッシュボード直行（従来どおり）。
+  - ページ側（`tools-integration/muse_settings_tab.js` が源、assets の index.html へは `tools-integration/patch_dashboard_first_run.py` で適用）: 初回モードの違いは3点だけ — (a) 見出しは「設定」ではなく「ミューズエコーの設定」、(b) タブ列（#set-tabs）と初回設定ウィザードボタンは出さない、(c) 下部ボタンは「保存して閉じる」「閉じる」（通常モードでは「保存」「閉じる」として働く #btn-save/#btn-close を、#panel への capture-phase クリック横取りで初回モード中だけ差し替える）。「保存して閉じる」は `museCommitPending()` で未保存の入力値（トークン＝非空時のみ、ミューズ名、ブロブ名、ノートPC、天気、静かな時間、ウェイクフレーズ、ハブホスト、クイックアクション）を差分コミットしてから閉じる。閉じると見出し・タブ・ウィザードボタンを復元し、タブをホームに戻してからネイティブへ通知する。ペアリング（トークン入力・トークンページを開くボタン・状態表示）は埋め込みタブと同じ部品なのでこのパネル内で完結する。
+- **旧テーマ一掃（本当の原因の修正）**: ミューズエコーのホーム画面側のネイティブ設定（SetupPanel）が実機でモーブ系の旧テーマのままだった原因は、SetupPanel の自作部品（SectionTitle/Body/ChoiceRow/ToggleRow/時計ピッカー/ログ欄の `.glass()`）が Material テーマではなく `ui/Themes.kt` の `Palette.*`（アプリ全体テーマ、MIDNIGHT はモーブ系で card #231C30）を直接読んでおり、`DashboardSettingsTheme`（Material3 の colorScheme 差し替え）が一切効いていなかったこと。
+  - 修正: `Palette` に `dashboardMode` フラグとダッシュボード色（night #060A16、dusk #0B1530、ink 白、muted #A9BBDD、violet #2E7D68＝選択緑、card #22336B 等）を追加し、全ゲッターが dashboardMode 時はダッシュボード色を返すようにした。`SetupPanel` は DisposableEffect で表示中だけ `Palette.dashboardMode = true` にする（統合版で SetupPanel が出るのはミューズエコー画面の設定だけなので常時ダッシュボード色で正しい）。1438 の FlowRow 修正は保持。
+- **2項目を両方の設定面から削除**（UI のみ。機能・データは残置）:
+  - 「Muse Echo をホーム画面に追加」: ページ側は `museBuildHtml` の pinToHome 行と ms-pin-msg を削除。ネイティブ側は SetupPanel の TextButton と pinMessage 表示を削除（bridge の pinToHome ハンドラ自体は機能として残置）。
+  - 「画像を消す」: ダッシュボード設定パネル最下行の `btn-clearimg` のこと（設定 UI 全体で該当はここだけ）。ボタンとイベントリスナーの両方を削除（リスナーを残すと getElementById が null で例外になり後続スクリプトが死ぬため）。
+- 検証: `runUnitTestsDirect` 88 件全て合格、`assembleDebug -PbuildTag=20261129-1503` 成功、aapt2 badging（label「エコーショー5＋ミューズ」/ application-icon → mipmap-anydpi-v26/ic_launcher.xml / minSdk 26 / targetSdk 34 / native-code arm64-v8a + armeabi-v7a / versionCode 7 / versionName 0.3.7）を確認。ページの `<script>` 2ブロックとも node --check 合格。Firefox ESR 実描画で (a) 初回パネル（見出し「ミューズエコーの設定」、タブ列なし、「保存して閉じる」「閉じる」、削除2項目なし）と (b) 埋め込みタブ（従来どおり、削除分のみ差）を確認（`~/workspace/.render-check/firstrun_top.png` / `firstrun_bottom.png` / `embedded.png`）。APK 内の assets/dashboard/index.html にも初回関数があり削除項目が無いことを確認。実機での初回フロー・テーマ表示は未検証。
+- ビルド環境メモ: この VM では `./gradlew` の単発デーモンが死ぬ＋プロキシ資格情報のローテーションでプラグイン解決が失敗する。確立済みの手順は「展開済み Gradle を直接実行（`~/workspace/toolchain/gradle/gradle-9.5.0/bin/gradle`）＋ `GRADLE_USER_HOME=/root/.gradle`（依存キャッシュと foojay プラグインはここ）＋ GRADLE_OPTS をプロジェクトの jvmargs に一致」。
+
+### 設定パネルのチップ行はみ出し修正（20261129-1438 で追加）
+ユーザー実機（Galaxy S25 Ultra、横 2048×945）で、ミューズエコー設定パネルの左カラムのチップ行が右のログパネル境界で潰れる問題を修正（単体版 muse-echo-ja にも同じ修正を適用）。
+- 原因: 設定チップの行 `ChoiceRow` が折り返ししない通常の `Row` だった。カラム幅に収まらないチップは「残り幅」で測られ、日本語ラベルが1文字幅の縦帯に潰れて表示された（テーマの「モノ」「ノートPCの色」、夜間画面のチップ等）。ログパネル自体は Row の兄弟（weight 1f）で、カラムが下に潜っていたわけではない。
+- 修正（`ui/SetupPanel.kt`）: `ChoiceRow` を `FlowRow` 化し、チップ全体が次の行へ折り返すようにした。ペアリング系のボタン行2か所も `FlowRow` 化。おやすみ時間の開始/終了欄とブロブ名の欄は固定幅をやめ、`weight(1f, fill = false)` + `widthIn(max = …)` で狭い画面では縮むようにした。チップ・設定項目の削除や見た目の変更はなし。
+- 検証: `runUnitTestsDirect` 88 件全て合格、`assembleDebug -PbuildTag=20261129-1438` 成功、aapt2 badging（package `com.yyoo.echoshow5muse` / versionCode 6 / versionName 0.3.6 / minSdk 26 / targetSdk 34 / native-code arm64-v8a + armeabi-v7a）を確認。実機での見え方は未検証。
+
+### 土台・識別子
+- `app/build.gradle.kts`: applicationId を `com.yyoo.echoshow5muse` に変更（Kotlin パッケージ名は据え置き）。
+- `res/values/strings.xml`: app_name は当初「エコーショー5＋ミューズ」、20261129-1647 で「ミューズホーム」に改名。
+- アイコン: 旧ベクター前景を差し替え、`echoshow5-app` のアダプティブアイコン一式を流用。前景は 20261129-1647 で v2 に刷新（`icon-src/ic_launcher_foreground_v2.png`）。
+  - 背景 = 紺グラデーションの全面 drawable（`res/drawable/ic_launcher_background.xml`）
+  - 前景 = スマートディスプレイの絵 PNG 432×432（`res/drawable/ic_launcher_foreground.png`、セーフゾーン内。現行は星＋音符の v2）
+  - `res/mipmap-anydpi-v26/ic_launcher.xml` が両者を参照。aapt2 badging で全密度 application-icon → anydpi-v26 を確認済み。
+  - 合成プレビュー（スクワークルマスク）: `icon-src/adaptive_preview.png`（全面に紺グラデ、白枠なし、モチーフはマスク内）。
+
+### ダッシュボード画面（WebView）
+- ページ一式を `app/src/main/assets/dashboard/` に同梱（index.html + chara.jpg + wp-*.jpg 7枚。wp-player.jpg は 20261129-1647 で追加）。
+  ページへの編集はこの同梱コピーのみ（単体版の元ページは無変更）。再生成手順は `tools-integration/patch_dashboard.py`（各編集は出現回数1回を検証してから適用）。
+- 新規 `ui/DashboardScreen.kt`:
+  - WebView はプロセス内で1つだけ保持（`DashboardWebViewHolder`）。画面を切り替えてもページの状態（localStorage / IndexedDB の音楽ライブラリ / JS 状態）が残る。
+  - 設定: JavaScript / DOM Storage / Database 有効、メディア再生はユーザー操作なしで可、ファイルアクセス可。
+  - ファイル選択（音楽追加の「ファイルを選ぶ」）は `WebChromeClient.onShowFileChooser` → システムの複数選択ピッカーに接続。
+  - http(s) への画面遷移（ニュース記事リンク等）はアプリ内記事ビューア（下記）へ出し、ダッシュボード自体は遷移させない（20261129-1317 で変更。前版は外部ブラウザへ出していた）。
+  - JS ブリッジ `window.MuseBridge`（`MuseBridge` クラス）: `openMuse()` / `getMuseSettings()` / `setMuseSetting(k, v)` / `museAction(a, arg)` / `onScreen(mode)` / `onAudioPlaying(bool)` / `onDashboardConfigured()`。
+- ページ側の編集（同梱コピー）:
+  - ページャー右下、ラジオボタンの隣にミューズエコーのボタンを追加（白単色の線アイコン＝アスタリスク、既存ページャーボタンと同じ形）。タップで `MuseBridge.openMuse()`（ミューズエコーのホーム画面が開く）。汎用ページャー binding は data-go の無いボタンを無視するよう修正。
+  - 設定タブ列の「聞き取り」の隣に「ミューズエコー」タブを追加（20261129-1402 で埋め込み方式に変更。詳細は下記「ミューズエコー設定の埋め込み」）。
+  - 音声の自己実装を無効化: `startWake()` は `window.MuseBridge` があると即 return。聞き取り画面の `startListen()` も音声認識・getUserMedia を開始せず「音声の応答はミューズエコーが担当します」と表示。
+  - `show(mode)` が `MuseBridge.onScreen(mode)` を、`refreshWakeGate()` が `MuseBridge.onAudioPlaying(...)` をネイティブへ通知。
+  - 設定パネルの「閉じる」/ 初期ウィザード完了・スキップで `MuseBridge.onDashboardConfigured()` を通知。
+
+### 起動フロー（初回）
+新規 `ui/IntegratedRoot.kt` がルート画面（ダッシュボード / ミューズエコー）を管理。段階は SharedPreferences `integrated` の `setup_phase` に保存。
+1. 権限: MainActivity が従来どおり起動直後にまとめて要求（Bluetooth scan/advertise/connect、マイク、通知。マニフェストの実行時権限はこの4種で全部）。
+2. ペアリング: phase=0 ではミューズエコー画面から開始し、既存の未ペアリング→SetupPanel 自動表示を再利用。2秒ごとにトークン保存＋ペアリング完了を監視。
+3. 完了を検知したら phase=1 にし、ダッシュボードへ切替えて約1.5秒後にページの ⚙（gear）をプログラムからクリックして設定パネルを開く（ページ自身の初回ウィザードが出る場合はそちらが前面）。
+4. パネルを閉じる/保存、またはウィザード完了のブリッジ通知で phase=2（完了）。以後は起動直後にダッシュボード。
+- ミューズエコー画面の右下にダッシュボードと同じページャーを常時表示（戻り道。20261129-1402 で浮動ピルから置き換え）。
+- 会話開始・カード表示・タイマー鳴動時は、ダッシュボード表示中でもミューズエコー画面が自動で前面に出る（GadgetState の talk / screen / speaking / ringing を監視）。
+- MainActivity の `watchForRetreat()` は統合版では無効化（ダッシュボードがホーム画面なので、自動で前面に出た後に退場すると困るため）。
+
+### ミューズエコー設定の埋め込み（20261129-1402 で変更。1317 の「タブ＝起動ボタン」方式は廃止）
+ユーザー実機指摘（別画面が出て色も違う・ボタンが被る）を受けて作り直し。
+- ページ側: 設定パネルのタブ列（ホーム/音楽/ラジオ/聞き取り/ミューズエコー）の「ミューズエコー」が通常タブとして働く。`showSetTab('muse')` がパネル内の `#tab-muse` を表示し、`museRender()` が内容を描く。描画は他のタブと全く同じ部品（`.psec` 見出し・`.row` の丸ボタン・標準の input・選択中は `.sel`）で、画面切り替えは一切しない。
+- ブリッジ: `MuseBridge` に `getMuseSettings()` / `setMuseSetting(key, value)` / `museAction(action, arg)` を追加し、新規 `ui/MuseSettingsBridge.kt` が実体を持つ。読み書き先はネイティブ SetupPanel と同じ保存先（Prefs / GadgetState / GadgetService / Store）なので、ページで変えた設定はそのまま本体に効く。対象は接続（トークン・ペアリング・再接続・解除）、ウェイクワード、時計フェイス、フォトフレーム、読み上げ、ノートPC連携、クイックアクション、おやすみ時間帯など SetupPanel の全項目。
+- 旧 `openMuseSettings()` ブリッジは削除。SetupPanel（ネイティブ）は初回ペアリングフロー（phase=0）専用に戻した。
+
+### ページャーの行き先とミューズ画面のページャー（20261129-1402 で変更）
+- ダッシュボードのページャーのミューズボタン（`MuseBridge.openMuse()`）は、ミューズエコーの**ホーム画面**を開く。`MuseEchoApp` に `autoOpenSetup` 引数を追加し、IntegratedRoot は phase=0（初回ペアリング）の時だけ true を渡す。ページャーや会話の自動前面化で開いた場合は設定パネルを自動表示しない。
+- ミューズエコー画面の右下に、ダッシュボードと全く同じページャー（`MusePager`、IntegratedRoot.kt）を表示。寸法・色はページの `#pager` CSS と一致（ボタン 80×42、角丸 12、間隔 8、右 20・下 12、選択中は緑 #57E6A3 の枠とグロー＋深緑ティール地、白単色の線アイコンを同じ SVG パスから描画）。ホーム/音楽/ラジオは `DashboardNav.goDashboardPage(mode)` でダッシュボードへ切り替え、ページの `show(mode)` まで移動する（ページ読み込み中は pending として保持し DashboardScreen が適用）。ミューズボタンは選択状態で、押しても何もしない。
+- 旧・左上の浮動「← ダッシュボード」ピルは**廃止**（ページャーが戻り道を兼ねる。内容への被りも解消）。
+
+### 設定画面の見た目（ダッシュボード風）
+- SetupPanel を `DashboardSettingsTheme`（MuseEchoApp の表示箇所で被せる）で包み、Material3 の色をダッシュボード系に: 背景 #060A16、面 #16224A / #1A2A55、枠 #4662A8、白文字、プライマリ＝緑 #2E7D68。
+- SetupPanel 本体: 背景を #060A16 に、「完了」テキストボタンを「とじる」丸ボタン（#22336b 背景 + #4662A8 枠）に変更。
+- 選択チップ（ChoiceRow）と時計フェイス選択の選択状態を violet → 緑 #2E7D68 に変更。
+
+### 音声応答のゲート（VoiceGate）
+新規 `gadget/VoiceGate.kt` + `GadgetService.applyWakeWord()` に条件追加。
+- ウェイクワード（Vosk）が聞き取りを始めるのは、ゲートが開いている時だけ:
+  - ミューズエコー画面が前面、または
+  - ダッシュボードのホーム（dash）表示中で、音楽・ラジオの再生が無い時。
+- ダッシュボードの音楽/ラジオ/聞き取り画面、再生中、別アプリが前面の間は `wakeWord.stop()` で停止。
+- 入力経路: ページ → ブリッジ（onScreen / onAudioPlaying）が主経路。保険として DashboardScreen が 2.5 秒ごとに `audioPlayingNow()` と `store.mode` を evaluateJavascript で読み直して補正。
+- ゲート変化のたびに `GadgetService.instance.applyWakeWord()` を呼び直す（watchdog の再起動経路も同じ applyWakeWord を通るので一貫）。
+
+### アプリ内記事ビューア（20261129-1317 で追加）
+新規 `ui/ArticleViewer.kt`。単体版 MainActivity の記事オーバーレイと等価な実装。
+- `ArticleState` が記事用 WebView を1つ保持（プロセス内）。ダッシュボード WebView の http(s) 遷移（`shouldOverrideUrlLoading`）と target=_blank（`onCreateWindow` の一時 WebView）を、外部ブラウザではなく `ArticleState.open(url)` へ振り替えた。
+- 表示は IntegratedRoot の最前面に重ねる `ArticleOverlay()`: 上部バー #0B1530（タイトル #C8D6F5 14sp・1行省略）＋大きな「とじる」丸ボタン（#22336B 背景 + #4662A8 枠、白文字 16sp）。記事 WebView の設定は単体版と同じ（JS / DOM Storage 有効、概観モード + ワイドビューポート、ピンチズーム有効・ズームボタン非表示）。タイトルは `onReceivedTitle` で更新。
+- 戻るキーは `BackHandler` で処理: 記事の履歴を戻れる間は履歴を戻り、戻れなくなったらビューアを閉じる（閉じるときは読み込み停止 + about:blank）。記事が開いていないときの戻るキーは従来どおり（何もしない＝既定動作）。
+
+### スマホから追加（EchoBridge / UploadServer、20261129-1317 で追加）
+新規パッケージ `com.rusty.museecho.dashboard`。単体版の UploadServer.java / EchoBridge / フォルダ取り込みを Kotlin へ移植し、ページは無変更で動作する。
+- `dashboard/UploadServer.kt`: ポート 8932、トークン認証必須（`?k=`）、保存先は filesDir/phonetracks。エンドポイントは単体版と同一（GET / = スマホ用アップロードページ、POST /up、GET /tracks、GET /f/<id> は Range 対応）。ファイル名サニタイズ・JSON 形式・ID 形式（ミリ秒_名前）も同一。
+- `dashboard/PhoneUpload.kt`: サーバーのライフサイクル管理（トークンは起動ごとに SecureRandom で生成）、LAN IP 取得、フォルダ取り込み（DocumentsContract でツリー走査、深さ 8 まで・1000 ファイルまで、音声のみ、単体版と同じ判定）。取り込み完了後は単体版と同じく Toast 表示 + ページへ `libMergePhone()` のポーク。
+- `EchoBridge`（名前付き public クラス、`window.EchoBridge` として登録）: `getUploadInfo()`（{ip, port, token, url} の JSON）/ `getPhoneTracks()` / `deletePhoneTrack(id)` / `pickFolder()`（UI スレッドへホップして起動可否を返す、単体版と同じラッチ方式）。
+- ピッカーの実体は DashboardScreen の ActivityResultLauncher（ACTION_OPEN_DOCUMENT_TREE、読み取り + 永続化フラグ付き）。ページの webkitdirectory 入力（onShowFileChooser の mode=2）も同じツリーピッカーへ振り替えた（単体版と同じ）。
+- サーバーは MainActivity.onCreate とダッシュボード WebView 生成時の両方で `ensureStarted`（冪等）。ページ側の3秒ポーリング（追加ページ表示中）・`show('music')` 時の libMergePhone もそのまま働く。
+- 権限: サーバーは INTERNET / ACCESS_NETWORK_STATE / ACCESS_WIFI_STATE（すべてインストール時権限でマニフェスト宣言済み）だけを使う。フォルダ取り込みは Storage Access Framework 経由で実行時権限は不要。そのため起動時の実行時権限リクエスト（Bluetooth / マイク / 通知）への追加はなし。
+- ダッシュボード WebView に MIXED_CONTENT_ALWAYS_ALLOW を設定（ページが http://127.0.0.1:8932/f/... の曲を再生するため、単体版と同条件にした）。
+
+### 自動更新
+- muse-echo-ja の GitHub 自動更新は無効化（MuseEchoApp から `GithubUpdateGate()` を外した）。統合版が非統合版への更新を提示することはない。
+- SetupPanel 内の echo-hub（LAN 内ハブ）経由の更新確認は従来どおり残置（GitHub とは別経路）。
+
+## 検証済み（このビルドで確認）
+- 単体テスト: `runUnitTestsDirect` で **88 件全て合格**（従来の muse-echo-ja と同数。同梱ページや統合 UI はテスト対象外）。
+- `assembleDebug -PbuildTag=20261129-1402`: BUILD SUCCESSFUL。生成 BuildConfig の BUILD_TAG = "20261129-1402" を確認し、APK の dex 内にも同タグ文字列があることを確認。
+- 設定埋め込みの実描画確認: 同梱ページを Firefox ESR（ヘッドレス、960×480）で描き、スタブ MuseBridge（`~/workspace/.render-check/stub.js`）で設定パネルを開いて「ミューズエコー」タブを表示したスクリーンショットを目視確認（`~/workspace/.render-check/muse_tab_top.png` / `muse_tab_mid.png` / `muse_tab_lower.png`）。タブ列・選択状態（緑）・接続/時計フェイス/フォトフレーム/各種トグルが、他のタブと同じパネル・同じ部品で描かれている。
+- APK 内の同梱ページがソースと一致（md5 一致）。dex 内に MuseSettingsBridge / MusePager のシンボルがあることを確認。ソース grep で浮動「← ダッシュボード」ピルが残っていないことを確認。
+- EchoBridge 監査: ソース（dashboard/PhoneUpload.kt の getUploadInfo / getPhoneTracks / deletePhoneTrack / pickFolder）と、APK の dex 内文字列（EchoBridge と4メソッド名の存在）を確認。ページ側の呼び出し（EchoBridge.getUploadInfo / getPhoneTracks / deletePhoneTrack、変数経由の pickFolder）と一致。
+- aapt2 dump badging: label「エコーショー5＋ミューズ」、application-icon → `res/mipmap-anydpi-v26/ic_launcher.xml`（全密度）、minSdk 26 / targetSdk 34、native-code 'arm64-v8a' 'armeabi-v7a'。
+- APK 内に `assets/dashboard/`（index.html + 画像6枚）とアダプティブアイコンのリソースが入っていることを unzip で確認。
+- 同梱 index.html の `<script>` 2ブロックとも `node --check` 合格。ブリッジ呼び出し・ページャーボタン・設定タブの存在を grep で確認。
+- アイコンの合成プレビューを目視確認（全面グラデ・白枠なし）。
+
+## 実機で要確認（未検証）
+- 設定の埋め込み（20261129-1402 で追加）: ダッシュボード設定の「ミューズエコー」タブで値が正しく読み書きできること（特にトークン保存・ペアリング解除・再接続・ウェイクワード変更が本体に反映されること）。
+- ページャー（20261129-1402 で追加）: ダッシュボードのミューズボタンでミューズエコーのホームが開くこと（設定が出ないこと）。ミューズ画面右下のページャーでホーム/音楽/ラジオへ移れること、見た目がダッシュボード側と揃っていること。
+- Echo Show 5（LineageOS）でのペアリング完了までの一連の流れ（BLE アドバタイズが LineageOS で動くか）。
+- 初回フローの実動: 権限ダイアログ → ペアリング → ダッシュボード設定が開くところまで。
+- 音声ゲートの実動: ホームで呼びかけに応答し、音楽/ラジオ画面・再生中に応答しないこと。WebView と Vosk のマイク競合の有無。
+- WebView の挙動: ページの IndexedDB（音楽ライブラリの永続化）、ファイル選択ピッカー、天気・ニュース取得。
+- ニュース記事のアプリ内表示（20261129-1317 で追加）: 記事リンクと target=_blank リンクが記事ビューアで開くこと、タイトル表示、「とじる」でダッシュボードへ戻ること、戻るキーで記事履歴→閉じるの順に動くこと。
+- スマホから追加（20261129-1317 で追加）: 追加ページで QR コードと URL が表示されること、スマホからアップロードした曲がダッシュボードに現れて再生できること（ループバック配信）、フォルダ追加（ツリーピッカー→取り込み→自動マージ）、曲の削除が端末側ファイルにも反映されること。同一 LAN 前提・ポート 8932。
+- 既定では Vosk 日本語モデルは APK 外配置（muse-echo-ja と同じ手順）。
+
+## 改善6件（2026-11-29、タグ 20261129-1601）
+
+単体版（muse-echo-ja タグ 20261129-1606）と同内容の改善6件を統合版にも適用した。
+
+1. ログ欄の英語を全て日本語化（GadgetState.log の呼び出し約110箇所）。
+2. ハブ未設定時はバックアップを試みない（Hub.configured を追加。未設定なら「ハブが設定されていません」を返し、失敗ログも出ない）。
+3. オフライン命令が日本語でも効くようにした（OfflineAssistant.answerJa()、タイマー/アラーム/時刻/日付/天気、漢数字・全角数字対応、テスト3件追加）。
+4. Blob の吹き出しなど残りの動的英語を日本語化。
+5. 内蔵音声（sherpa-onnx / Piper）を廃止しシステムTTS専用に。統合版固有の MuseSettingsBridge も追随させた（音声セクションは「システム」のみ、voiceSpeedTest / testWakePhrase アクションは削除）。ダッシュボード設定タブ（tools-integration/muse_settings_tab.js と assets/dashboard/index.html）からも「音声の種類」の選択肢・「速度をテスト」・「フレーズをテスト」ボタンを外し、「音声」セクションはシステムTTSの説明のみにした。APK は 100,372,697 バイト → 44,658,426 バイト。
+6. 更新ダイアログの「この版は表示しない」は、統合版では GithubUpdateGate 自体が組み込まれていない（自動更新は無効化済み）ため対象なし。コードは単体版と同一に保ってある。
+
+なお、この作業の前に、このツリーに残っていた 20261129-1503 の状態（初回設定のダッシュボード内蔵化など）を ff8f179 として先にコミットした。
+
+ビルド: versionName 0.3.8 / versionCode 8、package com.yyoo.echoshow5muse、minSdk 26 / targetSdk 34、native-code arm64-v8a + armeabi-v7a、APK 内に onnx/sherpa 無し（確認済み）。単体テストは単体版と同じ理由（テスト専用依存がキャッシュに無く、Java のネットワークが遮断される環境）で未実施。
