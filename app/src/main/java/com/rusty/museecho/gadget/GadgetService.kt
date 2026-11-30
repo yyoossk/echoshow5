@@ -1595,6 +1595,10 @@ class GadgetService : Service() {
         bool("return_to_front")?.let { v -> p.returnToFront = v; done += "return_to_front" }
         bool("show_server_pill")?.let { v -> p.showServerPill = v; GadgetState.setServerPill(v); done += "show_server_pill" }
         bool("auto_brightness")?.let { v -> p.autoBrightness = v; done += "auto_brightness" }
+        num("manual_brightness")?.let { v -> p.manualBrightness = v.toFloat().coerceIn(-1f, 1f); done += "manual_brightness" }
+        // Last on purpose: an explicit mode in the backup wins over the
+        // mode the two legacy setters above inferred from their values.
+        str("brightness_mode")?.let { v -> p.brightnessMode = v; done += "brightness_mode" }
         bool("laptop_notifications")?.let { v -> p.laptopNotifications = v; done += "laptop_notifications" }
         str("wake_sensitivity")?.let { v ->
             WakeWord.Sensitivity.entries.firstOrNull { it.name == v }?.let { setWakeSensitivity(it); done += "wake_sensitivity" }
@@ -2599,6 +2603,9 @@ class GadgetService : Service() {
             firmwareVersion = BuildConfig.VERSION_NAME,
             sdkToken = sdkToken,
         )
+        // Close out any earlier attempt first: a GATT server left open by a
+        // previous session can make the new one's openGattServer fail.
+        stopPairing(null)
         lateinit var controller: SetupController
         val server = BleSetupServer(
             context = this,
@@ -2911,14 +2918,68 @@ class Prefs(context: Context) {
         set(v) = prefs.edit().putStringSet("announced_alerts", v.toSet()).apply()
 
     /** Come back to the front after a minute behind another app. */
-    /** Brightness picked on the swipe-down panel while auto brightness is off (-1: the system's). */
+    /**
+     * Which brightness behaviour is in charge (see [BrightnessPolicy]):
+     * "system" (the default — the app never overrides the window, so
+     * the device's own brightness and its adaptive brightness govern),
+     * "auto" (the app's room-sensor curve) or "manual" (the slider).
+     * The setter keeps the legacy backing prefs consistent for the
+     * readers that predate the mode (the swipe-down panel, the
+     * settings switch): auto means auto_brightness on; manual means
+     * auto off with a level seeded if none was ever picked. "system"
+     * leaves the legacy values untouched — the mode wins in
+     * BrightnessPolicy regardless of what they say.
+     */
+    var brightnessMode: String
+        get() = BrightnessPolicy.normalize(prefs.getString("brightness_mode", null))
+        set(v) {
+            val mode = BrightnessPolicy.normalize(v)
+            val e = prefs.edit().putString("brightness_mode", mode)
+            when (mode) {
+                BrightnessPolicy.AUTO -> e.putBoolean("auto_brightness", true)
+                BrightnessPolicy.MANUAL -> {
+                    e.putBoolean("auto_brightness", false)
+                    if (prefs.getFloat("manual_brightness", -1f) < 0f) {
+                        e.putFloat("manual_brightness", 0.5f)
+                    }
+                }
+            }
+            e.apply()
+        }
+
+    /**
+     * Brightness picked on the swipe-down panel while auto brightness is off (-1: the system's).
+     * Setting a level by hand switches the mode to manual — the panel
+     * relies on that (it never writes the mode itself).
+     */
     var manualBrightness: Float
         get() = prefs.getFloat("manual_brightness", -1f)
-        set(v) = prefs.edit().putFloat("manual_brightness", v).apply()
+        set(v) {
+            val e = prefs.edit().putFloat("manual_brightness", v)
+            if (v >= 0f) {
+                e.putString("brightness_mode", BrightnessPolicy.MANUAL)
+                e.putBoolean("auto_brightness", false)
+            }
+            e.apply()
+        }
 
     var autoBrightness: Boolean
         get() = prefs.getBoolean("auto_brightness", true)
-        set(v) = prefs.edit().putBoolean("auto_brightness", v).apply()
+        set(v) {
+            val e = prefs.edit().putBoolean("auto_brightness", v)
+            // Keep the mode in step: on is the app's room-sensor mode;
+            // off falls back to the manual level if one exists, else
+            // to the system brightness.
+            e.putString(
+                "brightness_mode",
+                when {
+                    v -> BrightnessPolicy.AUTO
+                    prefs.getFloat("manual_brightness", -1f) >= 0f -> BrightnessPolicy.MANUAL
+                    else -> BrightnessPolicy.SYSTEM
+                },
+            )
+            e.apply()
+        }
 
     var guestUntil: Long
         get() = prefs.getLong("guest_until", 0L)
@@ -3444,6 +3505,7 @@ class Prefs(context: Context) {
             "auto_restart_last_ms", "auto_restart_weekly",
             "background", "bedtime_hint",
             "blob_birthday", "blob_energy", "blob_friend", "blob_name", "blob_room", "blob_sounds",
+            "brightness_mode",
             "caption_size", "clock_face", "come_to_front", "custom_commands", "daily_thing", "daily_thing_json",
             "day_night_look", "desktop_colors", "desktop_updated_ms", "diary", "dismissed_alerts",
             "display_name", "error_cue", "follow_up", "frame_clock", "frame_delay_min", "frame_favs",

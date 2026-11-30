@@ -1,10 +1,12 @@
 # 統合版「エコーショー5＋ミューズ」組み立てメモ
 
-ビルドタグ: **20261130-2312**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
+ビルドタグ: **20261201-0034**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
 成果物: `~/workspace/muse-echo-show/MuseHome.apk`（20261129-1647 のリリース途中から資産名は MuseHome.apk。旧名 EchoShow5Muse.apk のファイルが残っていても、それは旧版）
-- サイズ: 99,774,494 バイト
-- SHA-256: `64c044fd99265626a6da3d6b4d932be1cf2ab50bb577651f5051f30623ce3d4a`
-- versionCode 20 / versionName 0.3.20
+- サイズ: 99,791,418 バイト
+- SHA-256: `d34ac105baad869be9b4855035fa1c50ad6dcfdf034d9ff6aecc5639d0dc52c3`
+- versionCode 22 / versionName 0.3.22
+- 前版 (20261201-0018): 画面の明るさを作り直した版（既定はシステムに従う＋明るさ設定。BrightnessPolicy）。サイズ 99,775,034 バイト / SHA-256 `2fe8b0ae5c0a5c40125e36c0a77a5bfb2089cc1c12af0397f5546688e2023eb7`（versionCode 21 / versionName 0.3.21）
+- 前版 (20261130-2312): 単体版 2249 の2件（BLE ペアリング判定・MicInput）を移植した版。サイズ 99,774,494 バイト / SHA-256 `64c044fd99265626a6da3d6b4d932be1cf2ab50bb577651f5051f30623ce3d4a`（versionCode 20 / versionName 0.3.20）
 - 前版 (20261130-2222): Echo Show 5 実機向けホットフィックス4件（WebView ズーム・都道府県ピッカー・おやすみ減光の既定オフ・カバー縮小とタップ遅延対策）。サイズ 100,547,393 バイト / SHA-256 `ccf70775c5f6eaceecc3153198bc29cd26628973f8cea415f4213306f44769e8`（versionCode 18 / versionName 0.3.18）
 - 前版 (20261130-1631): 単体版 20261130-1239 の3件（マイク波形・合図音修正・天気の県ダイアログ選択）を移植した版
 - 前々版 (20261129-1819): サイズ 45,178,598 バイト / SHA-256 `27cd3d7994ca842bcd25db627c7359b7cb396a1cd6b666a272312661be21924b`（versionCode 14 / versionName 0.3.14）
@@ -25,6 +27,24 @@
 - 元プロジェクト `~/workspace/muse-echo-ja/` と単体版 `~/workspace/echoshow5-app/` は無変更。本ツリーは work/ のコピー。
 
 ## 変更内容
+
+### ペアリング堅牢化: GATT 再試行＋Bluetooth 入れ直し（20261201-0034 で追加）
+単体版 20261201-0022（コミット 20ff649、BUILD_REPORT §31.1）のペアリング分だけを移植した版。Echo Show 5 実機で `BleSetupServer.start()` の `openGattServer` が null を返し「GATT サーバーを開けませんでした」で止まる件への対策。
+- `ble/BleSetupServer.kt` — `openGattServer` を約600ms 間隔で最大3回再試行（各試行を日本語ログ）。それでも開けなければ Bluetooth を1回入れ直し（disable → STATE_OFF をポーリング上限約10秒 → enable → STATE_ON 同約10秒）て最終試行し、入れ直し後は advertiser を取り直す。入れ直しは start() の中（利用者が始めたペアリング試行）だけ、アダプターが開始時点でオンだった場合だけ実行。全ての失敗は Unsupported に落ち、文言に Bluetooth のオフ/オンのヒントと tools/pair-via-linux.sh の代替案内を追加。本物の能力チェックは従来どおり。移植後のファイルは単体版 20ff649 の同ファイルとバイト一致。
+- `gadget/GadgetService.kt` — `startPairing()` が新しい BleSetupServer を作る前に `stopPairing(null)` を呼ぶ1ハンクのみ（同ファイル内の明るさ再設計には一切触れていない）。
+- `ui/SetupPanel.kt` — `bleOk` を `remember { }` で保持せず再コンポーズごとに `actions.blePairingSupported()` を呼び直す変更のみ。
+- **明るさの設計は単体版と意図的に異なる**: 単体版 0022 の明るさ変更（BrightnessMode.kt 等、BUILD_REPORT §31.2）は移植していない。統合版は 20261201-0018 の BrightnessPolicy 版（`Prefs.brightnessMode` / `gadget/BrightnessPolicy.kt`）のまま据え置きで、本ビルドでも一切変更していない。
+- 検証: `runUnitTestsDirect` **314 件全て合格**（従来 314 件と同数。ペアリング分に新規テストなし。ログ: test-port17.log）。`assembleDebug -PbuildTag=20261201-0034` 成功（ログ: build-port17.log）。APK 検証は上記ヘッダ参照。dex（classes5/8/9）に BUILD_TAG `20261201-0034` と新しい Unsupported 文言（pair-via-linux）・入れ直しログ文言あり。同梱ダッシュボードページはソースと md5 一致（無変更）。**実機で要確認（未検証）**: Echo 実機で再試行／Bluetooth 入れ直しによりペアリングが開始できるか、入れ直し待機（最悪約20秒）の体感。
+- ビルド環境メモ: 確立手順どおり（JAVA_HOME=jdk21 / ANDROID_HOME / GRADLE_USER_HOME=/root/.gradle / 展開済み Gradle 直接実行）。初回のテスト実行が SIGTERM で死んだため、テスト・assemble とも setsid+nohup で切り離して個別に実行し完走した。
+
+### 画面の明るさは既定でシステムに従う＋明るさ設定を追加（20261201-0018 で追加）
+Echo 実機で「画面が暗い」が 2222（おやすみ減光の既定オフ）の後も残った件。原因は、アプリ側のウィンドウ明るさ上書きが2つ残っていたこと。(1) `MainActivity.dimDuringQuietHours` の `quiet && calm -> 0.05f` — おやすみ時間帯（既定 22:00–7:00）は calm な間ずっとウィンドウを5%に固定していた（quiet_dim 設定とは無関係）。(2) 既定オンのアプリ独自の自動調整（`Prefs.autoBrightness`）が光センサーの lux からウィンドウを駆動し、Echo の LineageOS ではセンサーがほぼ0を読むため下限6%近辺に張り付いていた。どちらもシステムの明るさの上に被るウィンドウ上書きなので、システム側を上げても暗かった。
+- **既定はシステムの明るさ**: 新規 `gadget/BrightnessPolicy.kt`（純関数）がモード解決を担い、`MainActivity.applyBrightness` はその `windowTarget` に委譲する。`Prefs.brightnessMode`（"system" 既定 / "auto" / "manual"）を新設し、system ではウィンドウ目標は常に BRIGHTNESS_OVERRIDE_NONE（上書きなし）で、端末の明るさ（自動調整があればそれ）に従う。
+- **場面の上書きは全モードで維持**: asleep（消灯 / 0.02）・常夜灯・`GadgetState.dim`（おやすみの減光など意図した暗さ）は scene override として従来どおり最優先。`quiet && calm` の5%減光だけは system モードで無効化した（auto / manual では従来どおり）。なお dimDuringQuietHours の起床待ち combine に GadgetState.asleep を追加（6フローは配列形 combine を使用）。
+- **モード適用時のシステム設定**: `MainActivity.applyBrightnessModeSideEffects` がモード（manual はレベルも）ごとに1回だけ適用する。system かつ WRITE_SETTINGS 可かつ光センサーありなら Settings.System の SCREEN_BRIGHTNESS_MODE を AUTO に戻す（旧おやすみ減光が MANUAL＋低輝度で残した端末の修復を兼ねる）。manual かつ書き込み可なら SCREEN_BRIGHTNESS_MODE_MANUAL＋スライダー値をシステムへ書き、ウィンドウは上書きしない。書き込み不可ならウィンドウ上書きにフォールバックする。auto は従来のウィンドウ側センサー駆動のまま。
+- **設定 UI は3か所とも同じ3モード＋スライダー**: ネイティブ SetupPanel の「明るさ自動調整」トグルを「画面の明るさ」（ChoiceRow の3択＋手動時のみ Slider 0.05–1.0 と％表示）に置換。スワイプダウンの QuickPanel も自動スイッチをやめ、3モードのチップ＋スライダー（ドラッグ＝手動）に変更。ダッシュボードのミューズタブ（muse_settings_tab.js が源、同梱ページへ同一内容を継ぎ足し）もトグルを廃し、画面の明るさグループ（mChoices のピル3択、選択中は .sel の緑 #2e7d68＋手動時のみ range スライダー 5–100% と％表示）を追加。ブリッジ（MuseSettingsBridge）は brightnessMode / brightnessModes / brightnessLevel（％）を get/set。ページ内の `<select>` は引き続き0件。
+- **Prefs の整合**: brightnessMode の setter と従来の autoBrightness / manualBrightness の setter が相互に同期する（レベルを書く＝manual、自動オン＝auto、自動オフ＝レベルがあれば manual・無ければ system）。MainActivity の brightnessLevel() は manual モードのときだけ値を返し、cycleBrightness はレベル書き込みだけで mode が manual になる。バックアップ書き出し（Chores）／読み込み（GadgetService.applyChanges、brightness_mode は最後に適用して明示値を優先）と RESET_KEYS にも brightness_mode を追加。音声命令の明るさ（EchoCommands / GadgetService.setBrightnessPercent）は利用者が明示する操作なので無変更。
+- 検証: `runUnitTestsDirect` **314 件全て合格**（従来308件＋新規 BrightnessPolicyTest 6件）。jsdom: t21（県ピッカー20項目）・t22（カバー等15項目）・新規 t23（明るさグループ15項目: 3択の描画と既定選択、手動でスライダー表示、input で％追随、change で brightnessLevel 書き込み）全合格。同梱ページの `<script>` 2ブロックとも node --check 合格、`<select>` 0件、同梱ページ内のタブ JS は muse_settings_tab.js とバイト一致。APK 検証は下記ヘッダ参照。**実機で要確認（未検証）**: system モードで Echo の画面がシステムの明るさ（自動調整含む）どおりになること、光センサー判定と SCREEN_BRIGHTNESS_MODE=AUTO の書き込みが LineageOS 18.1 で通ること、手動スライダーのシステム書き込み／ウィンドウフォールバックの効き。
 
 ### Echo Show 5 実機向けホットフィックス4件（20261130-2222 で追加）
 Echo Show 5 第1世代（LineageOS 18.1、古い WebView）での実機報告を受けた4件。Galaxy 実機では問題が出ていなかったもの。
