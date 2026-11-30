@@ -1,10 +1,11 @@
 # 統合版「エコーショー5＋ミューズ」組み立てメモ
 
-ビルドタグ: **20261201-0521**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
+ビルドタグ: **20261201-0613**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
 成果物: `~/workspace/muse-echo-show/MuseHome.apk`（20261129-1647 のリリース途中から資産名は MuseHome.apk。旧名 EchoShow5Muse.apk のファイルが残っていても、それは旧版）
-- サイズ: 99,791,418 バイト
-- SHA-256: `054294c8a45408b288a3641b6de047ddaabf9453447e550e5f914b52673e4f94`
-- versionCode 26 / versionName 0.3.26
+- サイズ: 99,791,422 バイト
+- SHA-256: `5ecdf9932fdad4b072d525c26da8da26983d914e17cf56d03bc4a0ad4e84a1cc`
+- versionCode 27 / versionName 0.3.27
+- 前版 (20261201-0521): 単体版 0455 の2件（設定の折りたたみ式の節・サービス再起動）を移植した版。サイズ 99,791,418 バイト / SHA-256 `054294c8a45408b288a3641b6de047ddaabf9453447e550e5f914b52673e4f94`（versionCode 26 / versionName 0.3.26）
 - 前版 (20261201-0414): 単体版 0352 のペアリング情報書き出し (PairingExport) を移植しただけの版。サイズ 99,791,418 バイト / SHA-256 `8d27b8bc2e49a78ef0630b8fd0a021a8ca272190b0f1793a4c2962250ee749a5`（versionCode 25 / versionName 0.3.25）
 - 前版 (20261201-0316): 単体版 0239 の GATT サーバー開始手順の多段化を移植しただけの版。サイズ 99,791,418 バイト / SHA-256 `6eaae95d78d8cacbd2c81b0330e8cad7b8119bdb9c6d68f9e8922e81ace7bee3`（versionCode 24 / versionName 0.3.24）
 - 前版 (20261201-0126): 単体版 0112 の起動順序の直し（startInForeground を onCreate 先頭へ）を移植しただけの版。サイズ 99,791,418 バイト / SHA-256 `33f28c0a1ab551f96ff2fc958bee45f626ce454931088fcb4e63250f321a45bf`（versionCode 23 / versionName 0.3.23）
@@ -31,6 +32,14 @@
 - 元プロジェクト `~/workspace/muse-echo-ja/` と単体版 `~/workspace/echoshow5-app/` は無変更。本ツリーは work/ のコピー。
 
 ## 変更内容
+
+### 内蔵音声パック v2 差し替えとボタン開始ターンの自動終了（20261201-0613 で追加）
+単体版 20261201-0534（コミット 4b039a8、BUILD_REPORT §36）と 20261201-0604（コミット 21143d5、BUILD_REPORT §37）の2件を移植した版。
+- **`gadget/TtsModel.kt`**: 内蔵音声（MeloTTS）のモデルパックを v2 に差し替えた。v1 パックの lexicon はトーン番号が全て 0 でモデルの tone_start=6 と合わず、sherpa-onnx の MeloTTS フロントエンドが日本語を誤読していた（実機で読み上げが化けた）。v2 は qqder/vits-melo-tts-ja 変換版（lexicon 13,700 語・トーン番号 6）。`BuiltinVoice.MELO` の dirName を `melo-ja-v2` に変え（既存端末が旧パックを「あり」と誤認せず新パックを取り直す）、partUrls は単体版リポジトリのプレリリース `tts-melo-ja-v2` の `tts-model-melo-ja-v2.zip.part1..4`（統合版は従来どおり単体版リポジトリから取得し、echoshow5 側には再ホストしない）。zip の SHA-256 は `d72579682214b880d8fe5602ba2ca42c423fc7371a047342ca29db76b7857f13`、サイズは 158,427,654 バイトでピン留め。導入成功後に旧パックのディレクトリ（`melo-ja`）を削除する後片付けを追加（`TtsModel.supersededDirs`、純関数として切り出しテスト付き）。Echo の空き容量で 170MB 級パックが2つ残らないようにするため。更新後は設定から音声モデルの再ダウンロードが必要。なお §「内蔵日本語 TTS」で触れた v1 配布物の記述は当時の記録として残す。
+- **`gadget/GadgetService.kt`**: `startTalking` で `recorder.start` に渡す `endOnSilence` を常に true にした。トークボタンで始めた音声入力も、話し終わると自動で止まってそのまま送信される（従来はボタン開始だけ再タップか上限時間まで止まらなかった）。`handsFree` フラグ自体は字幕表示と誤ウェイク集計（stopTalking）に使うため温存し、録音の終了条件だけを切り離した。再タップで即停止・送信する従来動作と、ウェイクワード開始の動作は不変。統合版の GadgetService は明るさ（BrightnessPolicy）等で単体版と差分があるが、startTalking のアンカーは単体版と同一だったため、その1行と KDoc のみを移植した。
+- テスト側も単体版に合わせて更新（TtsModelTest: v2 の URL・ハッシュ・サイズのピン留め＋supersededDirs の新規テスト1件、DownloadResumeTest / StorageSpaceTest: パックサイズ前提の更新）。
+- 統合版の自動更新、MuseSettingsBridge／ダッシュボード設定、同梱ダッシュボードページ、PhoneUpload、BrightnessPolicy には一切触れていない。
+- 検証: `runUnitTestsDirect` **318 件全て合格**（従来 317 件＋新規1件。ログ: test-port22.log）。`assembleDebug -PbuildTag=20261201-0613` 成功（ログ: build-port22.log）。aapt2 badging（package `com.yyoo.echoshow5muse` / label「ミューズホーム」/ versionCode 27 / versionName 0.3.27 / minSdk 26 / targetSdk 34 / native-code arm64-v8a + armeabi-v7a）を確認。dex（classes5/8/9）に BUILD_TAG `20261201-0613`、`tts-melo-ja-v2` の文字列が classes5 にあることを確認。**実機で要確認（未検証）**: Echo での v2 パックのダウンロード・導入と旧パック削除、実際の読み上げ、ボタン開始ターンの自動終了。
 
 ### 設定画面の折りたたみ化とサービス再起動（20261201-0521 で追加）
 単体版 20261201-0455（コミット 1765d11、BUILD_REPORT §35）の2件を移植した版。実機報告2件への対応: (1) Echo で設定画面を開くのが遅い、(2) 「試しに読み上げる」を押しても「サービスが起動していません」と出るだけで読み上げない。
