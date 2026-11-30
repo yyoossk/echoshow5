@@ -240,3 +240,26 @@
 - 内蔵モデルの実ダウンロード（4分割の連結・照合）と、Echo（MT8163）での MeloTTS の可聴性・速度。
 - 読み上げ停止ボタンの実動（両エンジン）とページャーとの重なり。
 - 自動書き出しの実フォルダへの書き込み、設定リセットでペアリングが維持されること。
+
+## 予約72件（第6〜42弾）の移植（2026-11-30、タグ 20261130-1145）
+
+単体版（muse-echo-ja タグ 20261130-0529、コミット 9ea0d15..HEAD の64コミット・108ファイル）を統合版へ移植した。手法はファイル単位の3方向マージ（基準＝単体版 9ea0d15）。81ファイルは新規追加、22ファイルはそのまま差し替え、相違のあった4ファイル（MainActivity / GadgetService / MuseEchoApp / SetupPanel）は競合4か所を統合版の設計優先で解消した。
+
+### 統合版向けの読み替え・対象外
+- **読み上げボタン類の配置**: 単体版はホーム画面右下に縦積みだが、統合版の右下はページャー専有のため、停止（下66dp）の上に「次の文へ」「今日の予定」「明るさ」を 52dp 間隔・右端 20dp で積んだ。トークボタンは従来どおり無し。
+- **更新前の自動バックアップ（PreUpdateBackup）**: 本体とテストは移植し、配線は統合版の実更新経路であるハブ経由（GadgetService の installUpdate 内）にのみ入れた。単体版の GitHub 経路（UpdateGate / SetupPanel の手動「更新を確認」ダイアログ）への配線は入れていない（統合版にその経路は無い。ui/UpdateGate.kt は無変更で、GithubUpdateGate は従来どおり未使用）。
+- **更新確認の時間帯（UpdateWindow）**: 本体・Prefs・テストは移植したが、統合版には自動の更新確認自体が無い（GitHub 自動更新は無効化済み、ハブ確認は手動で単体版でも時間帯の対象外）ため、UI と配線は入れていない。設定項目は将来用に保持されるのみ。
+- **初回ダイアログ（WakeModelGate）**: 単体版での変更（残り時間表示など）は、統合版に初回ダイアログ自体が無いため対象外。ダウンロードは従来どおりネイティブ設定のみで、残り時間・速度はそちらと通知に出る。
+- **内蔵音声の軽量モデル**: 単体版で実装不可だった1件は引き続き無し（代わりの高速モードは移植済み）。
+- **ダッシュボード設定タブ（MuseSettingsBridge）への追随**: 新しい設定もブリッジで読み書きできるようにした — get/set: ttsRateSystem / ttsRateBuiltin / ttsPitch / voiceMood（プリセット適用で3値を一括設定）/ ttsSentencePauseMs / ttsBuiltinBoost / ttsNormalize / ttsClarity / ttsFastMode / ttsPreload / bargeIn / ttsAutoVolume / timerVolume / timerCountdownVoice / wakePhrase2（保存時に applyWakeWord）/ wakeLowMemory / wakeAutoSensitivity / autoExportKeep / autoRestartWeekly。ページ側（tools-integration/muse_settings_tab.js と同梱 index.html の両方へ同じ編集、埋め込みが原文と一致・両スクリプトとも node --check 合格）にも、音声セクションへエンジン別の速さ・高さ・雰囲気プリセット・文の間・ブースト・正規化・明瞭化・高速モード・先読み、ウェイクワードへフレーズ2・感度の自動調整・省メモリ、動作へ割り込み・周囲の騒がしさ連動・タイマー音量・カウントダウン、バックアップへ保持件数・週1回自動再起動を追加した。モデルのバックアップ／復元、モデルのダウンロード、エラー記録、設定リセット等は従来どおりネイティブ SetupPanel のみ。
+
+### ビルド・検証
+- 単体テスト: runUnitTestsDirect で **285件全て合格**（従来121件＋新規164件。単体版 0529 と同数）。ログ: test-port14.log。
+- ビルドタグ 20261130-1145、versionName 0.3.17 / versionCode 17（コミット数由来）、package com.yyoo.echoshow5muse、label「ミューズホーム」、application-icon → mipmap-anydpi-v26/ic_launcher.xml、minSdk 26 / targetSdk 34、native-code arm64-v8a + armeabi-v7a、タグ文字列は classes5.dex / classes8.dex / classes9.dex に存在。
+- APK: MuseHome.apk 99,756,342 バイト、SHA-256 7b574919d399b5f599b108a0ef7b73318f8501e22f0ffa74d2feff273069497a。同梱ダッシュボード index.html はソースと md5 一致。
+
+### 実機で要確認（未検証）
+- ミューズ画面右下のボタン縦積み（停止・次の文へ・予定・明るさ）とページャーの重なり。
+- ダッシュボード設定タブに追加した設定の読み書き（特にフレーズ2・雰囲気プリセット）。
+- ハブ経由の更新で、更新前に設定バックアップが保存されること。
+- 単体版 0529 と同じ各機能の実動（ウェイク一時停止・省メモリ・カスタム命令・スヌーズ等）。

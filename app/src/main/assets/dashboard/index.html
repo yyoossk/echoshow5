@@ -2846,6 +2846,14 @@ function museBuildHtml(s){
     h += '<label>内蔵の声</label>';
     h += mChoices("builtinVoice", s.builtinVoiceOptions, s.builtinVoice);
     h += mNote(s.builtinModel ? "内蔵モデル：あり" : "内蔵モデル：なし（ネイティブ設定からダウンロードしてください）");
+    h += '<label>内蔵音声の音量ブースト</label>';
+    h += mChoices("ttsBuiltinBoost",
+      [{v:"1",label:"なし"},{v:"1.5",label:"1.5倍"},{v:"2",label:"2倍"},{v:"3",label:"3倍"}],
+      String(s.ttsBuiltinBoost));
+    h += mToggle("ttsNormalize", "内蔵音声の音量をそろえる", "文ごとに音量が上下しないよう、文の音量を平均に寄せます", s.ttsNormalize);
+    h += mToggle("ttsClarity", "内蔵音声をはっきりさせる", "高い音を少し強めて、声を聞き取りやすくします", s.ttsClarity);
+    h += mToggle("ttsFastMode", "内蔵音声の高速モード", "速さ優先で合成します（声が少し速くなります）。遅い端末で返事が遅いときに", s.ttsFastMode);
+    h += mToggle("ttsPreload", "内蔵の声を先読みする", "起動時に内蔵の声を読み込んで、最初の返事を速くします（メモリを使います）", s.ttsPreload);
   }
   h += '<label>読み上げの声</label>';
   if (s.ttsVoices && s.ttsVoices.length > 1) {
@@ -2857,6 +2865,25 @@ function museBuildHtml(s){
   h += mChoices("ttsRate",
     [{v:"0.75",label:"0.75倍"},{v:"1",label:"1.0倍（普通）"},{v:"1.25",label:"1.25倍"},{v:"1.5",label:"1.5倍"}],
     String(s.ttsRate));
+  h += '<label>システムの声の速さ</label>';
+  h += mChoices("ttsRateSystem",
+    [{v:"0.75",label:"0.75倍"},{v:"1",label:"1.0倍（普通）"},{v:"1.25",label:"1.25倍"},{v:"1.5",label:"1.5倍"}],
+    String(s.ttsRateSystem));
+  h += '<label>内蔵音声の速さ</label>';
+  h += mChoices("ttsRateBuiltin",
+    [{v:"0.75",label:"0.75倍"},{v:"1",label:"1.0倍（普通）"},{v:"1.25",label:"1.25倍"},{v:"1.5",label:"1.5倍"}],
+    String(s.ttsRateBuiltin));
+  h += '<label>読み上げの声の高さ（システムの声のみ）</label>';
+  h += mChoices("ttsPitch",
+    [{v:"0.5",label:"0.5倍（低い）"},{v:"0.75",label:"0.75倍"},{v:"1",label:"1.0倍（普通）"},{v:"1.25",label:"1.25倍"},{v:"1.5",label:"1.5倍（高い）"}],
+    String(s.ttsPitch));
+  h += '<label>声の雰囲気プリセット</label>';
+  h += mChoices("voiceMood", s.voiceMoodOptions, s.voiceMood);
+  h += mNote("速さと高さをまとめて変えます。あとから上の速さ・高さで細かく調整もできます。");
+  h += '<label>文の間の間</label>';
+  h += mChoices("ttsSentencePauseMs",
+    [{v:"0",label:"なし"},{v:"300",label:"短い（0.3秒）"},{v:"600",label:"普通（0.6秒）"},{v:"1000",label:"長い（1秒）"}],
+    String(s.ttsSentencePauseMs));
   h += '<div class="row">' + mAct("testSpeak", "試しに読み上げる", "ms-test-msg") + '</div>';
   h += '<p class="note" id="ms-test-msg"></p>';
   /* 静止 */
@@ -2888,6 +2915,11 @@ function museBuildHtml(s){
   h += mToggle("wakeEnabled", "ウェイクワードを有効にする", "", s.wakeEnabled);
   h += '<div class="row"><button type="button" data-msave="wakePhrase">このフレーズを使う</button></div>';
   h += '<p class="note" id="ms-wake-msg"></p>';
+  h += mText("wakePhrase2Text", "フレーズ2（任意）", s.wakePhrase2);
+  h += mNote("2つ目のフレーズも登録できます。どちらを言っても反応します。空欄にすると1つだけになります。");
+  h += '<div class="row"><button type="button" data-msave="wakePhrase2">フレーズ2を使う</button></div>';
+  h += mToggle("wakeAutoSensitivity", "感度を自動で合わせる", "起動してしばらく経つと、部屋の静かさに合わせて感度を自動で選びます（静かな部屋では敏感に、騒がしい部屋では厳しめに）", s.wakeAutoSensitivity);
+  h += mToggle("wakeLowMemory", "省メモリモード", "メモリの少ない端末向けに、聞き取りのメモリ使用を抑えます。再開した直後の反応が少し遅くなります", s.wakeLowMemory);
   /* 動作 */
   h += mSec("動作");
   h += mToggle("speakReplies", "Muse の返事を読み上げる", "読み上げエンジンが必要です（例: F-Droid の RHVoice）", s.speakReplies);
@@ -2914,6 +2946,13 @@ function museBuildHtml(s){
   h += mToggle("showServerPill", "サーバー状態の表示", "接続表示の隣に Latitude の状態を表示します", s.showServerPill);
   h += mToggle("showGadgetAlerts", "ガジェット通知", "他のガジェット（サーバー）からのメッセージと " + s.museName + " の答えを知らせます", s.showGadgetAlerts);
   h += mToggle("morningBrief", "朝のブリーフィング", "おやすみ時間が終わって最初の \"" + s.wakePhrase + "\" で、天気・今日の予定・サーバー状態を伝えます（太陽アイコンのタップでも）", s.morningBrief);
+  h += mToggle("bargeIn", "読み上げ中の割り込み", "読み上げ中に「ストップ」や呼びかけで止めて、そのまま聞き取りを始めます", s.bargeIn);
+  h += mToggle("ttsAutoVolume", "周囲の騒がしさで音量を自動調整", "静かな部屋では読み上げを少し小さくし、騒がしい部屋では通常の音量にします", s.ttsAutoVolume);
+  h += '<label>タイマーとアラームの音量</label>';
+  h += mChoices("timerVolume",
+    [{v:"0.25",label:"25%"},{v:"0.5",label:"50%"},{v:"0.75",label:"75%"},{v:"1",label:"100%"}],
+    String(s.timerVolume));
+  h += mToggle("timerCountdownVoice", "タイマーの最後を声でカウントダウン", "タイマーが終わる3秒前から「三、二、一」と声で数えます（おやすみ時間中は数えません）", s.timerCountdownVoice);
   /* 天気の場所 */
   h += mSec("天気の場所");
   h += mPrefSelect(s.weatherLat, s.weatherLon);
@@ -2944,6 +2983,11 @@ function museBuildHtml(s){
   h += '<p class="note" id="ms-backup-msg"></p>';
   h += '<label>設定の自動書き出し</label>';
   h += mChoices("autoExportFreq", s.autoExportFreqOptions, s.autoExportFreq);
+  h += '<label>自動書き出しの保持件数</label>';
+  h += mChoices("autoExportKeep",
+    [{v:"3",label:"3件"},{v:"5",label:"5件"},{v:"10",label:"10件"},{v:"20",label:"20件"}],
+    String(s.autoExportKeep));
+  h += mToggle("autoRestartWeekly", "週に1回の自動再起動", "おやすみ時間中に、1週間以上動いていたら自動で再起動します", s.autoRestartWeekly);
   h += mNote(s.autoExportFolderSet
     ? (s.autoExportLastMs ? "前回の自動書き出し: " + new Date(s.autoExportLastMs).toLocaleString("ja-JP") : "保存先フォルダは設定済みです。")
     : "保存先フォルダはネイティブ設定（ミューズエコー画面の設定）の「自動書き出し」で選んでください。");
@@ -3133,6 +3177,9 @@ museBoxEl.addEventListener("click", function(ev){
     } else if (saveKey === "wakePhrase") {
       var wm = MuseBridge.setMuseSetting("wakePhrase", mInput("wakePhraseText").value);
       mSetText("ms-wake-msg", wm || "保存しました");
+    } else if (saveKey === "wakePhrase2") {
+      var wm2 = MuseBridge.setMuseSetting("wakePhrase2", mInput("wakePhrase2Text").value);
+      mSetText("ms-wake-msg", wm2 || "保存しました");
     }
     return;
   }
@@ -3276,6 +3323,8 @@ function museCommitPending(){
   }
   v = mInput("wakePhraseText");
   if (v && v.value !== museState.wakePhrase) MuseBridge.setMuseSetting("wakePhrase", v.value);
+  v = mInput("wakePhrase2Text");
+  if (v && v.value !== (museState.wakePhrase2 || "")) MuseBridge.setMuseSetting("wakePhrase2", v.value);
   v = mInput("hubHost");
   if (v && v.value !== museState.hubHost) MuseBridge.setMuseSetting("hubHost", v.value);
   var qaList = [], qaDirty = false, qaOk = true;

@@ -14,6 +14,7 @@ import com.rusty.museecho.gadget.Link
 import com.rusty.museecho.gadget.Prefs
 import com.rusty.museecho.gadget.QuietHours
 import com.rusty.museecho.gadget.TtsEngineChoice
+import com.rusty.museecho.gadget.VoiceMood
 import com.rusty.museecho.gadget.TtsModel
 import com.rusty.museecho.gadget.WakeWord
 import com.rusty.museecho.integrations.AutoExportFreq
@@ -175,6 +176,26 @@ class MuseSettingsBridge(private val context: Context) {
         out.put("ttsRate", p.ttsRate.toDouble())
         out.put("captionSize", p.captionSize.toDouble())
 
+        // Rounds 6-42 additions, same Prefs the native SetupPanel writes:
+        // per-engine rates, pitch, mood presets, sentence pause, the
+        // built-in voice's boost / normalisation / clarity / fast mode /
+        // preload, barge-in, ambient volume, and the timer volume.
+        out.put("ttsRateSystem", p.ttsRateSystem.toDouble())
+        out.put("ttsRateBuiltin", p.ttsRateBuiltin.toDouble())
+        out.put("ttsPitch", p.ttsPitch.toDouble())
+        out.put("voiceMood", VoiceMood.match(p.ttsRateSystem, p.ttsRateBuiltin, p.ttsPitch)?.name ?: "CUSTOM")
+        out.put("voiceMoodOptions", options(listOf("CUSTOM" to "カスタム") + VoiceMood.entries.map { it.name to it.label }))
+        out.put("ttsSentencePauseMs", p.ttsSentencePauseMs)
+        out.put("ttsBuiltinBoost", p.ttsBuiltinBoost.toDouble())
+        out.put("ttsNormalize", p.ttsNormalize)
+        out.put("ttsClarity", p.ttsClarity)
+        out.put("ttsFastMode", p.ttsFastMode)
+        out.put("ttsPreload", p.ttsPreload)
+        out.put("bargeIn", p.bargeIn)
+        out.put("ttsAutoVolume", p.ttsAutoVolume)
+        out.put("timerVolume", p.timerVolume.toDouble())
+        out.put("timerCountdownVoice", p.timerCountdownVoice)
+
         // Still.
         val stillUntil = GadgetState.stillUntil.value
         val stillOn = stillUntil > System.currentTimeMillis()
@@ -194,6 +215,9 @@ class MuseSettingsBridge(private val context: Context) {
         out.put("wakeSensitivities", options(WakeWord.Sensitivity.entries.map { it.name to it.label }))
         out.put("wakeEnabled", p.wakeWordEnabled)
         out.put("wakePhrase", p.wakePhrase)
+        out.put("wakePhrase2", p.wakePhrase2)
+        out.put("wakeLowMemory", p.wakeLowMemory)
+        out.put("wakeAutoSensitivity", p.wakeAutoSensitivity)
         out.put("wakeModel", svc()?.wakeModelPresent() == true)
         val presets = listOf("ねえ ミューズ", "ミューズ", "ねえ ${GadgetState.museName.value.lowercase()}").distinct()
         out.put("wakePresets", JSONArray(presets))
@@ -231,6 +255,8 @@ class MuseSettingsBridge(private val context: Context) {
         out.put("autoExportFreqOptions", options(AutoExportFreq.entries.map { it.name to it.label }))
         out.put("autoExportLastMs", p.autoExportLastMs)
         out.put("autoExportFolderSet", p.autoExportTreeUri.isNotBlank())
+        out.put("autoExportKeep", p.autoExportKeep)
+        out.put("autoRestartWeekly", p.autoRestartWeekly)
 
         // Theme / background.
         out.put("theme", p.theme)
@@ -367,6 +393,32 @@ class MuseSettingsBridge(private val context: Context) {
             "autoExportFreq" -> p.autoExportFreq = AutoExportFreq.fromName(value)
             "ttsVoice" -> { p.ttsVoice = value; svc()?.applySpeakerVoice() }
             "ttsRate" -> p.ttsRate = value.toFloatOrNull() ?: p.ttsRate
+            "ttsRateSystem" -> p.ttsRateSystem = value.toFloatOrNull() ?: p.ttsRateSystem
+            "ttsRateBuiltin" -> p.ttsRateBuiltin = value.toFloatOrNull() ?: p.ttsRateBuiltin
+            "ttsPitch" -> { p.ttsPitch = value.toFloatOrNull() ?: p.ttsPitch; svc()?.applySpeakerVoice() }
+            "voiceMood" -> {
+                VoiceMood.entries.firstOrNull { it.name == value }?.let { mood ->
+                    p.ttsRateSystem = mood.rate
+                    p.ttsRateBuiltin = mood.rate
+                    p.ttsPitch = mood.pitch
+                    svc()?.applySpeakerVoice()
+                }
+            }
+            "ttsSentencePauseMs" -> p.ttsSentencePauseMs = value.toIntOrNull() ?: p.ttsSentencePauseMs
+            "ttsBuiltinBoost" -> p.ttsBuiltinBoost = value.toFloatOrNull() ?: p.ttsBuiltinBoost
+            "ttsNormalize" -> p.ttsNormalize = b()
+            "ttsClarity" -> p.ttsClarity = b()
+            "ttsFastMode" -> p.ttsFastMode = b()
+            "ttsPreload" -> p.ttsPreload = b()
+            "bargeIn" -> p.bargeIn = b()
+            "ttsAutoVolume" -> p.ttsAutoVolume = b()
+            "timerVolume" -> p.timerVolume = value.toFloatOrNull() ?: p.timerVolume
+            "timerCountdownVoice" -> p.timerCountdownVoice = b()
+            "wakePhrase2" -> { p.wakePhrase2 = value; svc()?.applyWakeWord() }
+            "wakeLowMemory" -> { p.wakeLowMemory = b(); svc()?.applyWakeWord() }
+            "wakeAutoSensitivity" -> p.wakeAutoSensitivity = b()
+            "autoExportKeep" -> p.autoExportKeep = value.toIntOrNull() ?: p.autoExportKeep
+            "autoRestartWeekly" -> p.autoRestartWeekly = b()
             "captionSize" -> {
                 val f = value.toFloatOrNull() ?: return ""
                 p.captionSize = f
