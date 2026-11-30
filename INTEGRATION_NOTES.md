@@ -1,10 +1,11 @@
 # 統合版「エコーショー5＋ミューズ」組み立てメモ
 
-ビルドタグ: **20261201-0126**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
+ビルドタグ: **20261201-0316**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
 成果物: `~/workspace/muse-echo-show/MuseHome.apk`（20261129-1647 のリリース途中から資産名は MuseHome.apk。旧名 EchoShow5Muse.apk のファイルが残っていても、それは旧版）
 - サイズ: 99,791,418 バイト
-- SHA-256: `33f28c0a1ab551f96ff2fc958bee45f626ce454931088fcb4e63250f321a45bf`
-- versionCode 23 / versionName 0.3.23
+- SHA-256: `6eaae95d78d8cacbd2c81b0330e8cad7b8119bdb9c6d68f9e8922e81ace7bee3`
+- versionCode 24 / versionName 0.3.24
+- 前版 (20261201-0126): 単体版 0112 の起動順序の直し（startInForeground を onCreate 先頭へ）を移植しただけの版。サイズ 99,791,418 バイト / SHA-256 `33f28c0a1ab551f96ff2fc958bee45f626ce454931088fcb4e63250f321a45bf`（versionCode 23 / versionName 0.3.23）
 - 前版 (20261201-0034): 単体版 0022 のペアリング修正（GATT 再試行＋Bluetooth 入れ直し、bleOk 再判定）を移植した版。サイズ 99,791,418 バイト / SHA-256 `d34ac105baad869be9b4855035fa1c50ad6dcfdf034d9ff6aecc5639d0dc52c3`（versionCode 22 / versionName 0.3.22）
 - 前版 (20261201-0018): 画面の明るさを作り直した版（既定はシステムに従う＋明るさ設定。BrightnessPolicy）。サイズ 99,775,034 バイト / SHA-256 `2fe8b0ae5c0a5c40125e36c0a77a5bfb2089cc1c12af0397f5546688e2023eb7`（versionCode 21 / versionName 0.3.21）
 - 前版 (20261130-2312): 単体版 2249 の2件（BLE ペアリング判定・MicInput）を移植した版。サイズ 99,774,494 バイト / SHA-256 `64c044fd99265626a6da3d6b4d932be1cf2ab50bb577651f5051f30623ce3d4a`（versionCode 20 / versionName 0.3.20）
@@ -28,6 +29,12 @@
 - 元プロジェクト `~/workspace/muse-echo-ja/` と単体版 `~/workspace/echoshow5-app/` は無変更。本ツリーは work/ のコピー。
 
 ## 変更内容
+
+### ペアリング: GATT サーバーを開く手順の多段化（20261201-0316 で追加）
+単体版 20261201-0239（コミット 0238f01、BUILD_REPORT §33）の GATT サーバー開始手順の多段化を移植した版。Echo Show 5 実機で `openGattServer` が再試行3回＋Bluetooth 入れ直し後の最終試行まで全て null を返し、ペアリングが始まらない件への対策。ユーザー指示で GitHub / AOSP の GATT サーバー実装を調査した結果を反映している（公開サンプルは全て同じ公開 API で、違いは Google 車載実装のリトライ回数と、隠し API の TRANSPORT_LE オーバーロードだけだった）。
+- `ble/BleSetupServer.kt` — 開始手順を3段のカスケードに変更（+112/−41、移植後のファイルは単体版 0238f01 の同ファイルとバイト一致。差分確認で両ツリーの相違がこのカスケード部分だけだったためファイルごとコピー）。第1段階: 公開 `BluetoothManager.openGattServer` を約750ms 間隔で最大20回（Google の Car CompanionDeviceSupport の `GATT_SERVER_RETRY_LIMIT = 20` が手本）。第2段階: 従来の Bluetooth 入れ直し1回（disable → STATE_OFF 上限約10秒 → enable → STATE_ON 同約10秒）の後、公開 API を最大5回。入れ直し自体が失敗したら従来どおり Unsupported で終了。入れ直し後に開けた場合は advertiser を取り直す。第3段階: 隠し API の3引数 `openGattServer(Context, BluetoothGattServerCallback, int)` に `BluetoothDevice.TRANSPORT_LE` を渡す形をリフレクションで最大3回、最後に applicationContext でもう1回。リフレクションの失敗は記録して穏当に終了。全滅時は Unsupported の文言は従来どおり（Bluetooth オフ/オンのヒント＋tools/pair-via-linux.sh の代替案内）。全試行を段階・回数つきで日本語ログに残す。
+- 変更はこのファイルのみ。統合版の明るさ再設計（20261201-0018 の BrightnessPolicy）には一切触れていない。
+- 検証: `runUnitTestsDirect` **314 件全て合格**（従来 314 件と同数。本変更に新規テストなし。ログ: test-port19.log）。`assembleDebug -PbuildTag=20261201-0316` 成功（ログ: build-port19.log）。APK 検証は上記ヘッダ参照。dex（classes5/8/9）に BUILD_TAG `20261201-0316` あり。**実機で要確認（未検証）**: Echo 実機でどの段階で開けるか（全滅なら ROM 側で確定し、Linux 経由ペアリングが本筋）。
 
 ### 起動順序の修正: 前面化を重い初期化より先に（20261201-0126 で追加）
 単体版 20261201-0112（コミット 7da2ee3、BUILD_REPORT §32）の起動順序の修正を移植した版。単体版が Echo Show 5 実機で起動直後に繰り返し落ちた件への対策で、統合版の onCreate も同じ構造だったため同内容を適用した。変更はこの1点のみ。
