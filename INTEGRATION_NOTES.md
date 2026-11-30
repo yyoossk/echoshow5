@@ -1,10 +1,13 @@
 # 統合版「エコーショー5＋ミューズ」組み立てメモ
 
-ビルドタグ: **20261129-1819**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
+ビルドタグ: **20261130-2312**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
 成果物: `~/workspace/muse-echo-show/MuseHome.apk`（20261129-1647 のリリース途中から資産名は MuseHome.apk。旧名 EchoShow5Muse.apk のファイルが残っていても、それは旧版）
-- サイズ: 45,178,598 バイト
-- SHA-256: `27cd3d7994ca842bcd25db627c7359b7cb396a1cd6b666a272312661be21924b`
-- versionCode 14 / versionName 0.3.14
+- サイズ: 99,774,494 バイト
+- SHA-256: `64c044fd99265626a6da3d6b4d932be1cf2ab50bb577651f5051f30623ce3d4a`
+- versionCode 20 / versionName 0.3.20
+- 前版 (20261130-2222): Echo Show 5 実機向けホットフィックス4件（WebView ズーム・都道府県ピッカー・おやすみ減光の既定オフ・カバー縮小とタップ遅延対策）。サイズ 100,547,393 バイト / SHA-256 `ccf70775c5f6eaceecc3153198bc29cd26628973f8cea415f4213306f44769e8`（versionCode 18 / versionName 0.3.18）
+- 前版 (20261130-1631): 単体版 20261130-1239 の3件（マイク波形・合図音修正・天気の県ダイアログ選択）を移植した版
+- 前々版 (20261129-1819): サイズ 45,178,598 バイト / SHA-256 `27cd3d7994ca842bcd25db627c7359b7cb396a1cd6b666a272312661be21924b`（versionCode 14 / versionName 0.3.14）
 - 前版 (20261129-1722): サイズ 45,128,902 バイト / SHA-256 `86c7ee71688ca6d6b68ebdc461609c0f23b5375da63d0d7e9b51bcdc0fb60b0e`（versionCode 13 / versionName 0.3.13）
 - 前版 (20261129-1647): サイズ 45,128,526 バイト / SHA-256 `1bf08c7eb68c1f9f84ced77bfd35dff252064dd76833d0230bb6910ed9df08a4`（versionCode 11 / versionName 0.3.11）
 - 前版 (20261129-1636): サイズ 44,641,390 バイト / SHA-256 `e6128c420f1bccdb076875da5632e6c88b9653e36f70745bc2a6334fc985c5fb`（versionCode 10 / versionName 0.3.10）
@@ -22,6 +25,24 @@
 - 元プロジェクト `~/workspace/muse-echo-ja/` と単体版 `~/workspace/echoshow5-app/` は無変更。本ツリーは work/ のコピー。
 
 ## 変更内容
+
+### Echo Show 5 実機向けホットフィックス4件（20261130-2222 で追加）
+Echo Show 5 第1世代（LineageOS 18.1、古い WebView）での実機報告を受けた4件。Galaxy 実機では問題が出ていなかったもの。
+- **画面が拡大されて左右が見切れる**: `ui/DashboardScreen.kt` の WebView 設定で `loadWithOverviewMode` / `useWideViewPort` を false にした。ページは 960×480 ステージを自前 fit() で拡縮するので、WebView 側の概観ズームが重なると二重に拡大されて見切れた（記事ビューア側の設定は従来どおり）。あわせて同梱ページの meta viewport に `maximum-scale=1,user-scalable=no` を追加し、fit() を load / orientationchange / visualViewport resize でも呼び直すよう堅牢化した（単体版の元ページと同一の2点）。
+- **天気の都道府県セレクトが使えない**: 古い WebView ではネイティブ `<select>` のドロップダウンが開けないため、3か所すべて（設定ホームタブ #in-pref、ミューズ設定タブの weatherPref、初回ウィザード #wz-pref）をページ内リストピッカーに置き換えた。コントロールは入力欄と同じ見た目のボタン（class=prefpick、選択中は data-pref-idx に保持）で、タップすると #daypop 系カードのオーバーレイ（#prefpop、「とじる」テキストピル付き）に47都道府県のリストが出る。保存フロー（ダッシュボード保存→座標＋store.pref、ミューズ保存／コミット→ MuseBridge.setMuseSetting("weather", …)、ウィザード保存→座標＋store.pref）は従来どおり。ミューズタブ側は `tools-integration/muse_settings_tab.js`（mPrefPick）にも同じ変更を適用。ページ内の `<select>` は 0 件になった。
+- **おやすみ時間に画面が暗い（既定で減光が効いていた）**: `Prefs.quietDim` の既定を true → false に変更（GadgetService.kt の `quiet_dim` 既定値のみ。トグル・減光率15%・保存値の仕組みは不変）。既定が載るのはこの1か所だけで、MuseSettingsBridge と SetupPanel とページのミューズタブは全て同じ Prefs を読む。**すでに減光されている端末への効果**: reconcileQuietDim は「quiet かつ quietDim 有効」でなければ else 枝で `quietDimSaved` をシステムの明るさへ戻してクリアするので、本版を入れた後の最初の watchdog ティックで元の明るさに復帰する（減光が起きた端末は WRITE_SETTINGS 許可済みなので復帰も通る）。
+- **タップの反応とカバーの読み込みが重い**: ページ CSS に `touch-action:manipulation`（body とボタン・入力系）を追加し、古い WebView のタップ遅延を回避。カバー画像は抽出直後に最大辺384pxへ縮小（JPEG 品質0.85、downscaleCover/coverTargetSize）してから保存・表示するよう統一し（extractCover の出口で一括適用。端末内ライブラリ・スマホ曲の covers 保存・復元時の再抽出の全経路）、旧版がフルサイズで保存したカバーは復元時に一度だけ縮小して保存し直す（tracks / covers 両ストア）。一覧のサムネイル img には loading="lazy" / decoding="async" を付けた。
+- パイプライン整合: ピッカーと上記ページ側変更はベースページ（単体版の元ページ）側の住人として `tools-integration/patch_dashboard_first_run.py` の冒頭ノートに記録（ミューズタブ分のみ muse_settings_tab.js が源）。**注意: 単体版の元ページ（echo-show5-frontend）は本作業では未編集** — 再生成すると元ページ側のネイティブ select 等が戻るため、元ページへ同じピッカー＋カバー＋touch-action の反映が別途必要（親エージェント担当）。
+- 検証: `runUnitTestsDirect` **298 件全て合格**（OK (298 tests)）、`assembleDebug -PbuildTag=20261130-2222` 成功、aapt2 badging（label「ミューズホーム」/ package `com.yyoo.echoshow5muse` / application-icon → mipmap-anydpi-v26/ic_launcher.xml / minSdk 26 / targetSdk 34 / native-code arm64-v8a + armeabi-v7a / versionCode 18 / versionName 0.3.18）を確認。dex 内に BUILD_TAG `20261130-2222` あり。APK 同梱ページはソースと md5 一致し、`<select>` 0 件・`maximum-scale=1`・visualViewport の fit 行・prefpick・downscaleCover・touch-action を含む。`<script>` 2ブロックとも node --check 合格。jsdom 検証: t21（ピッカー20項目: 3か所とも 開く→選ぶ→保存で正しい座標が入る、ミューズは commit 経路も）全合格、t22（coverTargetSize の計算・touch-action・lazy/async 等15項目）全合格。jsdom では Image/canvas が使えないため、実際の縮小デコードそのものは未検証（サイズ決定の純関数とフォールバック経路のみ検証）。実機での見え方・明るさ復帰は未検証。
+- ビルド環境メモ: 確立手順どおり（JAVA_HOME=jdk21 / ANDROID_HOME / GRADLE_USER_HOME=/root/.gradle / 展開済み Gradle 直接実行）。途中で Gradle 実行が SIGTERM で1回死んだため、テストと assemble を個別にバックグラウンド実行し直して完走した。ログは test-20261130-final2.log / build-20261130-final3.log。
+
+### 単体版の修正2件の移植（20261130-2312 で追加）
+単体版（muse-echo-ja タグ 20261130-2249、コミット 668acc5 / 9933337、BUILD_REPORT §30）の2件を統合版へ移植した。手法は従来どおりファイル単位の移植で、VoiceRecorder.kt / WakeWord.kt は単体版 78bd15c 時点で統合版と完全一致していたため、修正後ファイルをそのまま差し替えた。GadgetService.kt は単体版パッチをそのまま適用（オフセットのみ）し、統合版の VoiceGate 条件（applyWakeWord の `!VoiceGate.isOpen()`）と 2222 の quiet_dim 既定 false は保持した。DashboardScreen・同梱ダッシュボードページ・パッチ用ツール類は無変更。
+- **ペアリングで Bluetooth LE が使えないと誤表示される**: `MainActivity.blePairingSupported()` が `FEATURE_BLUETOOTH_LE` フラグだけで判定していた。Echo の LineageOS はこのフラグを宣言していないが、アダプター自体は LE 対応のため誤判定になっていた。フラグ **または** BluetoothManager のアダプター存在で可否を返すよう変更（統合版固有の PhoneUpload 起動などの周辺コードは保持）。実際に動くかは BleSetupServer の開始結果が本当の理由（オフ・発信不可など）で判断する従来仕様のまま（BleSetupServer は無変更）。
+- **マイクが音を拾わない**: `gadget/MicInput.kt` を新規移植。音源の試行順は音声認識（VOICE_RECOGNITION）→ マイク（MIC）→ 既定（DEFAULT）で、初期化できない音源は飛ばす。開けても完全なデジタルゼロしか来ない音源は DeadInputDetector（開いた直後は約3秒、それ以降は約5秒の無音継続で判定。静かなだけの入力では切り替わらない）が検出して次の音源へ自動で切り替える。実際に音が来た音源は `Prefs.micSource`（キー `mic_source`、RESET_KEYS に追加、端末固有のため書き出し／読み込みからは除外）に覚え、次回は最初に試す。WakeWord.listen と VoiceRecorder.start の両方に配線し、GadgetService から preferredSource / onWorkingSource を渡す。使用中の音源と切り替えはアプリの記録（ログ）に日本語で残る。
+- 検証: `runUnitTestsDirect` **308 件全て合格**（従来298件＋新規 MicInputTest 10件。単体版 2249 と同じ追加分）。ログ: test-port16.log。`assembleDebug -PbuildTag=20261130-2312` 成功（ログ: build-port16.log）。APK: MuseHome.apk 99,774,494 バイト、SHA-256 `64c044fd99265626a6da3d6b4d932be1cf2ab50bb577651f5051f30623ce3d4a`、versionCode 20 / versionName 0.3.20、package `com.yyoo.echoshow5muse`、label「ミューズホーム」、application-icon → mipmap-anydpi-v26/ic_launcher.xml、minSdk 26 / targetSdk 34、native-code arm64-v8a + armeabi-v7a。BUILD_TAG `20261130-2312` と MicInput / `mic_source` が dex（classes5/8/9）に存在。同梱ダッシュボードページはソースと md5 一致（無変更）。
+- ビルド環境メモ: 単発デーモンのフォークが「The first result from the daemon was empty」で3回続けて失敗したため、単体版 BUILD_REPORT §9.3 の確立手順（GRADLE_OPTS に gradle.properties と同じ JVM 引数を指定し、クライアント JVM 内で実行）に切り替えて完走した。
+- 実機で要確認（未検証）: Echo 実機でペアリングが開始できること、どの音源（MIC か DEFAULT か）が実際に生きていてウェイクワードが反応すること。
 
 ### 単体版の改善11件を移植（20261129-1819 で追加）
 単体版 muse-echo-ja のタグ 20261129-1706（第2弾6件）と 20261129-1739（第3弾6件）から、計11件を統合版にも適用した（第2弾の6件目「更新を確認」ボタンだけは対象外。下記参照）。
