@@ -294,6 +294,9 @@ class MuseSettingsBridge(private val context: Context) {
         out.put("ambience", p.ambience)
         out.put("weatherAccents", p.weatherAccents)
         out.put("uiSounds", p.uiSounds)
+        out.put("thinkingCue", p.thinkingCue)
+        out.put("errorCue", p.errorCue)
+        out.put("pairingCue", p.pairingCue)
         out.put("bedtimeHint", p.bedtimeHint)
 
         // Wellness.
@@ -364,6 +367,9 @@ class MuseSettingsBridge(private val context: Context) {
             "blobFriend" -> p.blobFriend = b()
             "laptopBreak" -> p.laptopBreak = b()
             "uiSounds" -> p.uiSounds = b()
+            "thinkingCue" -> p.thinkingCue = b()
+            "errorCue" -> p.errorCue = b()
+            "pairingCue" -> p.pairingCue = b()
             "bedtimeHint" -> p.bedtimeHint = b()
             "wellnessWater" -> p.wellnessWater = b()
             "wellnessStretch" -> p.wellnessStretch = b()

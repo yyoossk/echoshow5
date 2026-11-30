@@ -263,3 +263,22 @@
 - ダッシュボード設定タブに追加した設定の読み書き（特にフレーズ2・雰囲気プリセット）。
 - ハブ経由の更新で、更新前に設定バックアップが保存されること。
 - 単体版 0529 と同じ各機能の実動（ウェイク一時停止・省メモリ・カスタム命令・スヌーズ等）。
+
+## 単体版の変更3点の移植（2026-11-30、タグ 20261130-1631）
+
+単体版（muse-echo-ja タグ 20261130-1239、コミット 6081ee4 / 5d364e8 / 78bd15c、計15ファイル）を統合版へ移植した。手法は前回と同じファイル単位の3方向マージ（基準＝単体版 b534bd4）。12ファイルはそのまま差し替え、相違のあった3ファイル（GadgetService / MuseEchoApp / SetupPanel）は競合なしでマージし、統合版の VoiceGate 条件は保持した。
+
+- **マイク波形（MicWaveform）**: ウェイクワード聞き取りと録音ループが既に読んでいるバッファからレベルを取り、`GadgetState.micWave` 経由で表示する。表示場所はミューズ画面左上のステータス行（StatusTray の隣）で、単体版のホーム画面と同じ位置づけ。ダッシュボード側には出さない（音声応答はミューズ画面とダッシュボードホームだが、波形はミューズ画面のステータス行に統一）。
+- **合図音の修正**: 考え中・エラーの合図音が「UI の音」（初期オフ）に連動して鳴らなかった問題の修正。専用設定 `thinking_cue` / `error_cue` / `pairing_cue`（いずれも初期オン、ThinkingCue/ErrorCue/PairingCue.DEFAULT_ON が Prefs 既定値）を新設し、Setup のトグルに加えてダッシュボード設定タブ（MuseSettingsBridge の get/set: thinkingCue / errorCue / pairingCue、ページ側は muse_settings_tab.js と同梱 index.html の両方に UI の音トグルの直後へ3トグル追加、埋め込みが原文と一致・node --check 合格）でも読み書きできるようにした。考え中の合図音は WAITING への 진입箇所（enterWaiting）から直接発火し、ThinkingCueGate で二重発火を防ぐ。トーンは音量50・200ms に引き上げ。
+- **天気の場所のダイアログ選択**: Setup の47都道府県チップ一覧を廃止し、選択中の都道府県を表示するタップ可能な1行＋スクロール可能な一覧ダイアログにした（ダッシュボード側の都道府県セレクトは従来どおり無変更）。
+- 統合版の自動更新には一切触れていない（update パッケージ無変更、手動の更新確認ボタンなし）。
+
+### ビルド・検証
+- 単体テスト: runUnitTestsDirect で **298件全て合格**（従来285件＋新規13件。単体版 1239 と同数）。ログ: test-port15.log。
+- ビルドタグ 20261130-1631、versionName 0.3.18 / versionCode 18（コミット数由来）、package com.yyoo.echoshow5muse、label「ミューズホーム」、application-icon → mipmap-anydpi-v26/ic_launcher.xml、minSdk 26 / targetSdk 34、native-code arm64-v8a + armeabi-v7a。
+- APK: MuseHome.apk 99,772,866 バイト、SHA-256 e3510a0aef759052a8b26ddeb907e9c3c38555ca0715100b134df8c18df6da24。タグ文字列は classes5.dex / classes8.dex / classes9.dex に存在。
+
+### 実機で要確認（未検証）
+- ミューズ画面のステータス行で波形が声に追従すること（VoiceGate が閉じている間はレベルが来ず自動で消えること）。
+- 合図音3種が初期状態で鳴ること、ダッシュボード設定タブからの切り替えが効くこと。
+- 天気の場所ダイアログの見え方と保存。

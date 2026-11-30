@@ -346,6 +346,9 @@ function museBuildHtml(s){
   h += mToggle("ambience", "雰囲気", "昼は薄い塵、夕方はホタル、冬は雪", s.ambience);
   h += mToggle("weatherAccents", "天気の色", "雨では青く、晴れでは金色に、雪では冷たい白にアクセントが寄ります", s.weatherAccents);
   h += mToggle("uiSounds", "UI の音", "柔らかいクリック、ページ間の風の音、カードのチャイム（おやすみ時間は鳴りません）", s.uiSounds);
+  h += mToggle("thinkingCue", "考え中の合図音", "返事を待っている間に短い音で知らせます（おやすみ時間は鳴りません）", s.thinkingCue);
+  h += mToggle("errorCue", "エラーの合図音", "エラーが記録されたときに短い音で知らせます（おやすみ時間は鳴りません）", s.errorCue);
+  h += mToggle("pairingCue", "ペアリング完了の合図音", "ペアリングが終わったときに音で知らせます（おやすみ時間は鳴りません）", s.pairingCue);
   h += mToggle("bedtimeHint", "就寝リマインダー", "普段電気が消える時間を覚え、それよりずっと遅くまで起きていると声をかけます", s.bedtimeHint);
   h += mNote("おかえり機能: ノートPCの設定ページ（http://" + s.hubHost + "/settings）でスマホを選んでください。");
   /* 健康リマインダー */
