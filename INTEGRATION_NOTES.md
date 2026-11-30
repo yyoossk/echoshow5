@@ -1,10 +1,11 @@
 # 統合版「エコーショー5＋ミューズ」組み立てメモ
 
-ビルドタグ: **20261201-0414**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
+ビルドタグ: **20261201-0521**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
 成果物: `~/workspace/muse-echo-show/MuseHome.apk`（20261129-1647 のリリース途中から資産名は MuseHome.apk。旧名 EchoShow5Muse.apk のファイルが残っていても、それは旧版）
 - サイズ: 99,791,418 バイト
-- SHA-256: `8d27b8bc2e49a78ef0630b8fd0a021a8ca272190b0f1793a4c2962250ee749a5`
-- versionCode 25 / versionName 0.3.25
+- SHA-256: `054294c8a45408b288a3641b6de047ddaabf9453447e550e5f914b52673e4f94`
+- versionCode 26 / versionName 0.3.26
+- 前版 (20261201-0414): 単体版 0352 のペアリング情報書き出し (PairingExport) を移植しただけの版。サイズ 99,791,418 バイト / SHA-256 `8d27b8bc2e49a78ef0630b8fd0a021a8ca272190b0f1793a4c2962250ee749a5`（versionCode 25 / versionName 0.3.25）
 - 前版 (20261201-0316): 単体版 0239 の GATT サーバー開始手順の多段化を移植しただけの版。サイズ 99,791,418 バイト / SHA-256 `6eaae95d78d8cacbd2c81b0330e8cad7b8119bdb9c6d68f9e8922e81ace7bee3`（versionCode 24 / versionName 0.3.24）
 - 前版 (20261201-0126): 単体版 0112 の起動順序の直し（startInForeground を onCreate 先頭へ）を移植しただけの版。サイズ 99,791,418 バイト / SHA-256 `33f28c0a1ab551f96ff2fc958bee45f626ce454931088fcb4e63250f321a45bf`（versionCode 23 / versionName 0.3.23）
 - 前版 (20261201-0034): 単体版 0022 のペアリング修正（GATT 再試行＋Bluetooth 入れ直し、bleOk 再判定）を移植した版。サイズ 99,791,418 バイト / SHA-256 `d34ac105baad869be9b4855035fa1c50ad6dcfdf034d9ff6aecc5639d0dc52c3`（versionCode 22 / versionName 0.3.22）
@@ -30,6 +31,13 @@
 - 元プロジェクト `~/workspace/muse-echo-ja/` と単体版 `~/workspace/echoshow5-app/` は無変更。本ツリーは work/ のコピー。
 
 ## 変更内容
+
+### 設定画面の折りたたみ化とサービス再起動（20261201-0521 で追加）
+単体版 20261201-0455（コミット 1765d11、BUILD_REPORT §35）の2件を移植した版。実機報告2件への対応: (1) Echo で設定画面を開くのが遅い、(2) 「試しに読み上げる」を押しても「サービスが起動していません」と出るだけで読み上げない。
+- **`ui/SetupPanel.kt`**: 設定の節を折りたたみ式に再構成した。節は `Section(id, title, content)` で、見出し行（タイトル＋▸/▾、タップで開閉）は常時構成し、中身は開いた節だけを構成する。最初の節だけが開いた状態で始まる。開閉状態は rememberSaveable（カンマ区切りの節 id リスト）に保持する。目次チップは対象の節を先に開いてからスクロールする（見出し自身のオフセットは onGloballyPositioned で記録され、節を開いても見出しの位置は動かないためジャンプがずれない）。統合版の節・設定は単体版と一部異なるため、移植後のファイルと統合版の従来ファイルで日本語文字列のマルチセットを比較し、項目の欠落・追加が無いことを確認した（増えたのは ▸/▾ のみ）。明るさは統合版の BrightnessPolicy の UI のまま、ペアリング情報の書き出しボタン（0414）もペアリング節の中に残っている。既知の注意点も単体版と同じ: 閉じた節の中の `remember` 状態は畳むと破棄されるが、設定値や入力欄の内容はパネル側に保持されているため消えない。
+- **`MainActivity.kt`**: サービス起動を `ensureGadgetService()` の1本に統一し（従来の startGadgetService を改名）、onCreate・権限コールバック・トークン保存に加えて onResume からも呼ぶようにした。システムにサービスを止められても、画面に戻れば起動し直す。`testSpeak` はサービスが居なければ起動し直して「サービスを起動しました。少し待ってもう一度押してください。」を返す（従来は「サービスが起動していません」の行き止まりだった）。GadgetService.onCreate の前面化の順序（0126）には触れていない。
+- 統合版の自動更新には一切触れていない（update パッケージ無変更）。ダッシュボード設定ブリッジ、同梱ダッシュボードページ、PhoneUpload も無変更。
+- 検証: `runUnitTestsDirect` **317 件全て合格**（従来317件と同数。本変更に新規テストなし。ログ: test-port21.log）。`assembleDebug -PbuildTag=20261201-0521` 成功（ログ: build-port21.log）。APK 検証は上記ヘッダ参照。**実機で要確認（未検証）**: Echo で設定画面が速く開くこと、サービスが止まった状態から試し読みが復活すること。
 
 ### ペアリング情報の書き出し（移植用）（20261201-0414 で追加）
 単体版 20261201-0352（コミット 89d9323、BUILD_REPORT §34）のペアリング情報書き出しを移植した版。背景は単体版 §34.1 と同じ: Echo Show 5 実機では §33 の多段化も全滅し ROM/スタック側が GATT サーバーの登録を恒常的に拒否することが確定、ユーザーには Linux 機も Raspberry Pi も無いため「Bluetooth が正常な Galaxy でペアリングし、ペアリング情報を Echo へ移植する」方式にした。受け取り側は既存の `GadgetService.importDroppedFiles()`（外部ファイル置き場の同名ファイルを起動時に filesDir へ取り込む）が担う。統合版の外部フォルダは `/sdcard/Android/data/com.yyoo.echoshow5muse/files/`。
