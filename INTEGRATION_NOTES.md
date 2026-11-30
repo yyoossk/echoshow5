@@ -1,10 +1,11 @@
 # 統合版「エコーショー5＋ミューズ」組み立てメモ
 
-ビルドタグ: **20261201-0034**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
+ビルドタグ: **20261201-0126**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
 成果物: `~/workspace/muse-echo-show/MuseHome.apk`（20261129-1647 のリリース途中から資産名は MuseHome.apk。旧名 EchoShow5Muse.apk のファイルが残っていても、それは旧版）
 - サイズ: 99,791,418 バイト
-- SHA-256: `d34ac105baad869be9b4855035fa1c50ad6dcfdf034d9ff6aecc5639d0dc52c3`
-- versionCode 22 / versionName 0.3.22
+- SHA-256: `33f28c0a1ab551f96ff2fc958bee45f626ce454931088fcb4e63250f321a45bf`
+- versionCode 23 / versionName 0.3.23
+- 前版 (20261201-0034): 単体版 0022 のペアリング修正（GATT 再試行＋Bluetooth 入れ直し、bleOk 再判定）を移植した版。サイズ 99,791,418 バイト / SHA-256 `d34ac105baad869be9b4855035fa1c50ad6dcfdf034d9ff6aecc5639d0dc52c3`（versionCode 22 / versionName 0.3.22）
 - 前版 (20261201-0018): 画面の明るさを作り直した版（既定はシステムに従う＋明るさ設定。BrightnessPolicy）。サイズ 99,775,034 バイト / SHA-256 `2fe8b0ae5c0a5c40125e36c0a77a5bfb2089cc1c12af0397f5546688e2023eb7`（versionCode 21 / versionName 0.3.21）
 - 前版 (20261130-2312): 単体版 2249 の2件（BLE ペアリング判定・MicInput）を移植した版。サイズ 99,774,494 バイト / SHA-256 `64c044fd99265626a6da3d6b4d932be1cf2ab50bb577651f5051f30623ce3d4a`（versionCode 20 / versionName 0.3.20）
 - 前版 (20261130-2222): Echo Show 5 実機向けホットフィックス4件（WebView ズーム・都道府県ピッカー・おやすみ減光の既定オフ・カバー縮小とタップ遅延対策）。サイズ 100,547,393 バイト / SHA-256 `ccf70775c5f6eaceecc3153198bc29cd26628973f8cea415f4213306f44769e8`（versionCode 18 / versionName 0.3.18）
@@ -27,6 +28,12 @@
 - 元プロジェクト `~/workspace/muse-echo-ja/` と単体版 `~/workspace/echoshow5-app/` は無変更。本ツリーは work/ のコピー。
 
 ## 変更内容
+
+### 起動順序の修正: 前面化を重い初期化より先に（20261201-0126 で追加）
+単体版 20261201-0112（コミット 7da2ee3、BUILD_REPORT §32）の起動順序の修正を移植した版。単体版が Echo Show 5 実機で起動直後に繰り返し落ちた件への対策で、統合版の onCreate も同じ構造だったため同内容を適用した。変更はこの1点のみ。
+- `gadget/GadgetService.kt` — `onCreate` で `startInForeground()` を `super.onCreate()` と `instance = this` の直後、ErrorLog / Store / identity 等の重い初期化（約120行）より前に呼ぶよう移動（+11行、単体版 7da2ee3 の差分と一致）。末尾の呼び出し箇所は初期化後の通知の再投稿として残し、`onStartCommand` の `!foregroundStarted` 時の再試行も従来どおり。`startForegroundService()` の開始から `startForeground()` までの制限時間（数秒）を、遅い端末（Echo Show 5: MT8163、1 GB RAM）の初回初期化が超えてシステムにプロセスを止められるのを防ぐ。`startInForeground()` は GadgetState の既定値と NotificationManager だけで安全に呼べる。
+- 検証: `runUnitTestsDirect` **314 件全て合格**（従来 314 件と同数。本変更に新規テストなし。ログ: test-port18.log）。`assembleDebug -PbuildTag=20261201-0126` 成功（ログ: build-port18.log）。APK 検証は上記ヘッダ参照。dex に BUILD_TAG `20261201-0126` あり。同梱ダッシュボードページは無変更。**実機で要確認（未検証）**: Echo 実機で起動が最後まで通るか（単体版 0112 と同じ確認待ち）。
+- ビルド環境メモ: 確立手順どおり（JAVA_HOME=jdk21 / ANDROID_HOME / GRADLE_USER_HOME=/root/.gradle / 展開済み Gradle 直接実行。テスト・assemble とも setsid+nohup で切り離して実行）。versionCode は git コミット数由来のため、コミット後に再ビルドして 23 / 0.3.23 とした。
 
 ### ペアリング堅牢化: GATT 再試行＋Bluetooth 入れ直し（20261201-0034 で追加）
 単体版 20261201-0022（コミット 20ff649、BUILD_REPORT §31.1）のペアリング分だけを移植した版。Echo Show 5 実機で `BleSetupServer.start()` の `openGattServer` が null を返し「GATT サーバーを開けませんでした」で止まる件への対策。
