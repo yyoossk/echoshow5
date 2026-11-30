@@ -205,19 +205,23 @@ class MainActivity : ComponentActivity() {
                     (quiet && sleepAfterNightLight) ||
                     (GadgetState.tuckedIn.value && dim != null && dim <= com.rusty.museecho.gadget.GadgetService.GOODNIGHT_DIM)
                 if (asleep != GadgetState.asleep.value) GadgetState.setAsleep(asleep)
-                // Overrides win; otherwise the auto-brightness ticker below follows the room.
-                brightnessOverride = when {
+                // Deliberate scenes (asleep, the night light, a goodnight
+                // dim) override in every brightness mode. The quiet-hours
+                // idle dim is separate: BrightnessPolicy applies it only
+                // outside the system mode, where the device's own
+                // brightness — adaptive included — is in charge.
+                sceneBrightnessOverride = when {
                     // Asleep: backlight off, or the faintest glow for the night screensaver.
                     asleep -> if (GadgetState.nightScene.value == "BLACK") WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_OFF else 0.02f
                     GadgetState.nightLight.value -> NIGHT_LIGHT_LEVEL
                     dim != null -> dim
-                    quiet && calm -> 0.05f
                     else -> null
                 }
+                quietCalmDim = quiet && calm
                 applyBrightness()
                 // Wake promptly when something happens; otherwise check every few seconds.
                 kotlinx.coroutines.withTimeoutOrNull(5_000) {
-                    combine(GadgetState.talk, GadgetState.ringing, GadgetState.screen, GadgetState.quiet, GadgetState.dim) { a, b, c, d, e -> listOf(a, b, c, d, e) }
+                    combine(*brightnessWatchFlows) { values -> values.toList() }
                         .drop(1).first()
                 }
             }
@@ -226,25 +230,103 @@ class MainActivity : ComponentActivity() {
 
     private val NIGHT_LIGHT_LEVEL = 0.08f
 
+    /** The state flows whose changes should re-run the brightness pass at once (array form: six heterogeneous flows). */
+    private val brightnessWatchFlows: Array<kotlinx.coroutines.flow.Flow<Any?>> = arrayOf(
+        GadgetState.talk, GadgetState.ringing, GadgetState.screen,
+        GadgetState.quiet, GadgetState.dim, GadgetState.asleep,
+    )
+
     /** The night light ran out with no touch since: asleep again until the next tap. */
     @Volatile
     private var sleepAfterNightLight = false
 
-    /** Set by the quiet-hours / goodnight logic; null means "normal", where auto brightness applies. */
+    /** Deliberate scene override (asleep / night light / goodnight dim); wins in every brightness mode. */
     @Volatile
-    private var brightnessOverride: Float? = null
+    private var sceneBrightnessOverride: Float? = null
+
+    /** Quiet hours with nothing happening; BrightnessPolicy dims for it only outside the system mode. */
+    @Volatile
+    private var quietCalmDim = false
     private var autoLevel = -1f
 
     private fun applyBrightness() {
         val p = com.rusty.museecho.gadget.Prefs(this)
-        val target = brightnessOverride
-            ?: if (p.autoBrightness && autoLevel >= 0f) autoLevel
-            else if (!p.autoBrightness && p.manualBrightness >= 0f) p.manualBrightness
-            else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        val mode = p.brightnessMode
+        applyBrightnessModeSideEffects(mode, p)
+        val target = com.rusty.museecho.gadget.BrightnessPolicy.windowTarget(
+            mode = mode,
+            sceneOverride = sceneBrightnessOverride,
+            quietCalm = quietCalmDim,
+            autoLevel = autoLevel,
+            manualLevel = p.manualBrightness,
+            manualViaSystem = mode == com.rusty.museecho.gadget.BrightnessPolicy.MANUAL &&
+                android.provider.Settings.System.canWrite(this),
+        )
         if (abs(window.attributes.screenBrightness - target) > 0.008f) {
             window.attributes = window.attributes.apply { screenBrightness = target }
         }
     }
+
+    /** The mode (plus the manual level) whose system-settings side effects were last applied. */
+    @Volatile
+    private var appliedBrightnessKey: String? = null
+
+    /**
+     * The system-settings half of a brightness mode, applied once per
+     * mode application (and again when the manual level changes):
+     *  - system: if the device has a light sensor and we may write
+     *    system settings, hand the system its automatic brightness —
+     *    the old quiet-dim left devices in manual mode at a low value,
+     *    and this is what repairs them. The window itself stays at
+     *    BRIGHTNESS_OVERRIDE_NONE (see BrightnessPolicy).
+     *  - manual: write the slider level as the system brightness
+     *    (manual mode + value) when writable; when it isn't,
+     *    BrightnessPolicy falls back to the window override instead.
+     *  - auto: nothing to write; the window follows the room sensor.
+     */
+    private fun applyBrightnessModeSideEffects(mode: String, p: com.rusty.museecho.gadget.Prefs) {
+        val key = when (mode) {
+            com.rusty.museecho.gadget.BrightnessPolicy.MANUAL -> "manual:${p.manualBrightness}"
+            else -> mode
+        }
+        if (key == appliedBrightnessKey) return
+        appliedBrightnessKey = key
+        when (mode) {
+            com.rusty.museecho.gadget.BrightnessPolicy.SYSTEM -> {
+                if (android.provider.Settings.System.canWrite(this) && hasLightSensor()) {
+                    runCatching {
+                        android.provider.Settings.System.putInt(
+                            contentResolver,
+                            android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE,
+                            android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC,
+                        )
+                    }
+                }
+            }
+            com.rusty.museecho.gadget.BrightnessPolicy.MANUAL -> {
+                if (android.provider.Settings.System.canWrite(this)) {
+                    runCatching {
+                        val value = (p.manualBrightness.coerceIn(0.05f, 1f) * 255)
+                            .toInt().coerceAtLeast(1)
+                        android.provider.Settings.System.putInt(
+                            contentResolver,
+                            android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE,
+                            android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL,
+                        )
+                        android.provider.Settings.System.putInt(
+                            contentResolver,
+                            android.provider.Settings.System.SCREEN_BRIGHTNESS,
+                            value,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun hasLightSensor(): Boolean =
+        getSystemService(android.hardware.SensorManager::class.java)
+            ?.getDefaultSensor(android.hardware.Sensor.TYPE_LIGHT) != null
 
     /**
      * Auto brightness from the light sensor: brightness follows the log of the room's lux
@@ -259,7 +341,7 @@ class MainActivity : ComponentActivity() {
                 delay(250)
                 val lux = GadgetState.lux
                 if (lux < 0f) {
-                    if (brightnessOverride == null) applyBrightness()
+                    if (sceneBrightnessOverride == null) applyBrightness()
                     continue
                 }
                 smoothedLux = if (smoothedLux < 0f) lux else smoothedLux + (lux - smoothedLux) * 0.15f
@@ -269,7 +351,7 @@ class MainActivity : ComponentActivity() {
                 if (kotlin.math.abs(lift - com.rusty.museecho.ui.Palette.lift) > 0.05f) com.rusty.museecho.ui.Palette.lift = lift
                 val target = (0.06f + 0.94f * (kotlin.math.log10(smoothedLux + 1f) / kotlin.math.log10(400f))).coerceIn(0.06f, 1f)
                 autoLevel = if (autoLevel < 0f) target else autoLevel + (target - autoLevel) * 0.12f
-                if (brightnessOverride == null) applyBrightness()
+                if (sceneBrightnessOverride == null) applyBrightness()
             }
         }
     }
@@ -332,17 +414,19 @@ class MainActivity : ComponentActivity() {
 
         override fun brightnessLevel(): Int? {
             val p = com.rusty.museecho.gadget.Prefs(this@MainActivity)
-            return if (p.autoBrightness || p.manualBrightness < 0f) null
+            // A level only exists in manual mode; in system mode the
+            // device's brightness is in charge and in auto mode the room is.
+            return if (p.brightnessMode != com.rusty.museecho.gadget.BrightnessPolicy.MANUAL || p.manualBrightness < 0f) null
             else Math.round(p.manualBrightness * 100)
         }
 
         override fun cycleBrightness(): Int {
             val p = com.rusty.museecho.gadget.Prefs(this@MainActivity)
             val next = com.rusty.museecho.gadget.BrightnessSteps.next(brightnessLevel())
-            // The same Prefs the swipe-down panel writes; applyBrightness()
+            // Writing a manual level switches the mode to manual (the
+            // Prefs setter keeps the mode in step); applyBrightness()
             // picks the change up on its next pass.
             p.manualBrightness = next / 100f
-            p.autoBrightness = false
             return next
         }
 
@@ -707,6 +791,13 @@ class MainActivity : ComponentActivity() {
             }
             return problem
         }
+
+        override fun pairingStateFiles(): List<String> =
+            com.rusty.museecho.gadget.PairingExport.stateFiles(applicationContext.filesDir).map { it.name }
+
+        override suspend fun exportPairing(treeUri: String): Pair<List<String>, String?> =
+            com.rusty.museecho.gadget.PairingExport.export(
+                applicationContext, android.net.Uri.parse(treeUri))
 
         override fun resetSettings(onResult: (String) -> Unit) {
             GadgetService.instance?.resetSettings(onResult) ?: onResult("サービスが動いていません")

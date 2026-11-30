@@ -1,10 +1,11 @@
 # 統合版「エコーショー5＋ミューズ」組み立てメモ
 
-ビルドタグ: **20261201-0316**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
+ビルドタグ: **20261201-0414**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
 成果物: `~/workspace/muse-echo-show/MuseHome.apk`（20261129-1647 のリリース途中から資産名は MuseHome.apk。旧名 EchoShow5Muse.apk のファイルが残っていても、それは旧版）
 - サイズ: 99,791,418 バイト
-- SHA-256: `6eaae95d78d8cacbd2c81b0330e8cad7b8119bdb9c6d68f9e8922e81ace7bee3`
-- versionCode 24 / versionName 0.3.24
+- SHA-256: `8d27b8bc2e49a78ef0630b8fd0a021a8ca272190b0f1793a4c2962250ee749a5`
+- versionCode 25 / versionName 0.3.25
+- 前版 (20261201-0316): 単体版 0239 の GATT サーバー開始手順の多段化を移植しただけの版。サイズ 99,791,418 バイト / SHA-256 `6eaae95d78d8cacbd2c81b0330e8cad7b8119bdb9c6d68f9e8922e81ace7bee3`（versionCode 24 / versionName 0.3.24）
 - 前版 (20261201-0126): 単体版 0112 の起動順序の直し（startInForeground を onCreate 先頭へ）を移植しただけの版。サイズ 99,791,418 バイト / SHA-256 `33f28c0a1ab551f96ff2fc958bee45f626ce454931088fcb4e63250f321a45bf`（versionCode 23 / versionName 0.3.23）
 - 前版 (20261201-0034): 単体版 0022 のペアリング修正（GATT 再試行＋Bluetooth 入れ直し、bleOk 再判定）を移植した版。サイズ 99,791,418 バイト / SHA-256 `d34ac105baad869be9b4855035fa1c50ad6dcfdf034d9ff6aecc5639d0dc52c3`（versionCode 22 / versionName 0.3.22）
 - 前版 (20261201-0018): 画面の明るさを作り直した版（既定はシステムに従う＋明るさ設定。BrightnessPolicy）。サイズ 99,775,034 バイト / SHA-256 `2fe8b0ae5c0a5c40125e36c0a77a5bfb2089cc1c12af0397f5546688e2023eb7`（versionCode 21 / versionName 0.3.21）
@@ -29,6 +30,17 @@
 - 元プロジェクト `~/workspace/muse-echo-ja/` と単体版 `~/workspace/echoshow5-app/` は無変更。本ツリーは work/ のコピー。
 
 ## 変更内容
+
+### ペアリング情報の書き出し（移植用）（20261201-0414 で追加）
+単体版 20261201-0352（コミット 89d9323、BUILD_REPORT §34）のペアリング情報書き出しを移植した版。背景は単体版 §34.1 と同じ: Echo Show 5 実機では §33 の多段化も全滅し ROM/スタック側が GATT サーバーの登録を恒常的に拒否することが確定、ユーザーには Linux 機も Raspberry Pi も無いため「Bluetooth が正常な Galaxy でペアリングし、ペアリング情報を Echo へ移植する」方式にした。受け取り側は既存の `GadgetService.importDroppedFiles()`（外部ファイル置き場の同名ファイルを起動時に filesDir へ取り込む）が担う。統合版の外部フォルダは `/sdcard/Android/data/com.yyoo.echoshow5muse/files/`。
+- **新規 `gadget/PairingExport.kt`**（単体版からそのままコピー）: ファイル集合の純ロジック `stateFiles(dir)`（Store の定数の順＝ identity.json / pairing.json / sdk_token で、存在するファイルだけを返す）と、ModelBackup と同じ流儀の SAF 書き出し `export(context, treeUri)`。選んだフォルダの直下へ正確なファイル名で書き、同名ファイルがあれば差し替える。ペアリング状態が無い場合は何も書かず、その旨のメッセージを返す。
+- **`ui/MuseEchoApp.kt`（UiActions）**: `pairingStateFiles()` と `exportPairing(treeUri)` を追加。
+- **`MainActivity.kt`**: 両メソッドの実装（filesDir と PairingExport への委譲）。統合版固有のコード（PhoneUpload 起動など）は保持。
+- **`ui/SetupPanel.kt`**: 「ペアリング情報を書き出す」ボタン（共通の `PairingExportRow`）を、ペアリング済みサマリー（画面上部）とペアリング節（2 · Muse アプリとペアリング）の両方に配置。フォルダ選択は SAF（OpenDocumentTree）。書き出す情報が無い場合はピッカーを開かず「まだ書き出すペアリング情報がありません。先にこの端末でペアリングしてください。」と表示。成功時は書き出したファイル名を挙げて確認し、「これらのファイルはペアリングの鍵そのもの」「同じ情報を2台で同時に使わない」注意を amber で併記。
+- **新規テスト `PairingExportTest`**（3件、単体版からコピー）: ファイル名が Store の定数と一致すること、存在するファイルだけが固定順で返ること、同名ディレクトリは数えないこと。
+- **移植の手順（ユーザー向け）**: (1) Galaxy のミューズホーム（または単体版）で通常どおりペアリングする。(2) 設定画面で「ペアリング情報を書き出す」を押し、フォルダを選ぶ（identity.json / pairing.json / sdk_token が書き出される）。(3) その3ファイルを `adb push identity.json pairing.json sdk_token /sdcard/Android/data/com.yyoo.echoshow5muse/files/` で Echo の統合版アプリ外部フォルダへ置く。(4) Echo でアプリを再起動すると、起動時に取り込まれてペアリング済みになる。(5) 移し終えたら元の端末側のアプリは止めるかデータを消し、同じ identity を2台で同時に使わない。
+- 変更は上記ファイルのみ。統合版の明るさ再設計（20261201-0018 の BrightnessPolicy）、同梱ダッシュボードページ、自動更新コードには一切触れていない。
+- 検証: `runUnitTestsDirect` **317 件全て合格**（従来314件＋新規 PairingExportTest 3件。ログ: test-port20.log）。`assembleDebug -PbuildTag=20261201-0414` 成功（ログ: build-port20.log）。APK 検証は上記ヘッダ参照。dex（classes5/8/9）に BUILD_TAG `20261201-0414`、新しい文言「ペアリング情報を書き出す」が classes9 にあることを確認（APK のバイト数は前版と同値だが、SHA と dex 内容で新ビルドであることを確認した）。**実機で要確認（未検証）**: Galaxy での書き出し→Echo での取り込み→接続までの一連。
 
 ### ペアリング: GATT サーバーを開く手順の多段化（20261201-0316 で追加）
 単体版 20261201-0239（コミット 0238f01、BUILD_REPORT §33）の GATT サーバー開始手順の多段化を移植した版。Echo Show 5 実機で `openGattServer` が再試行3回＋Bluetooth 入れ直し後の最終試行まで全て null を返し、ペアリングが始まらない件への対策。ユーザー指示で GitHub / AOSP の GATT サーバー実装を調査した結果を反映している（公開サンプルは全て同じ公開 API で、違いは Google 車載実装のリトライ回数と、隠し API の TRANSPORT_LE オーバーロードだけだった）。

@@ -212,6 +212,12 @@ interface UiActions {
     suspend fun backupModels(treeUri: String): String?
     /** Restore the models from the picked folder (SAF tree URI); null on success, else what went wrong. */
     suspend fun restoreModels(treeUri: String): String?
+    /** The pairing-state files saved on this device (identity / pairing / token), by name. */
+    fun pairingStateFiles(): List<String>
+    /** Copy the pairing-state files into the picked folder (SAF tree URI), keeping their exact
+     * names so another device can import them; returns the written file names and an error
+     * (null on success). The files are the pairing keys themselves. */
+    suspend fun exportPairing(treeUri: String): Pair<List<String>, String?>
     /** Reset all Setup preferences to defaults (pairing and token untouched), then restart the app. */
     fun resetSettings(onResult: (String) -> Unit)
     /** Restart the app as-is: settings and pairing are untouched. */
@@ -2050,18 +2056,36 @@ private fun QuickPanel(open: Boolean, onClose: () -> Unit) {
                     Text("${(100 * vol / max).toInt()}%", color = Palette.muted, fontSize = 15.sp, modifier = Modifier.width(52.dp).padding(start = 8.dp))
                 }
                 val prefs = remember { com.rusty.museecho.gadget.Prefs(ctx) }
-                var auto by remember(open) { mutableStateOf(prefs.autoBrightness) }
+                var brightMode by remember(open) { mutableStateOf(prefs.brightnessMode) }
                 var bright by remember(open) { mutableStateOf(prefs.manualBrightness.takeIf { it >= 0f } ?: 0.6f) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("☀️", fontSize = 26.sp, modifier = Modifier.padding(8.dp))
                     ChunkySlider((bright - 0.04f) / 0.96f, onChange = { f ->
-                        // Picking a brightness by hand turns auto off (the switch turns it back on).
+                        // Picking a brightness by hand switches to manual (the Prefs setter keeps the mode in step).
                         bright = 0.04f + f * 0.96f; touched++
                         prefs.manualBrightness = bright
-                        if (auto) { auto = false; prefs.autoBrightness = false }
+                        brightMode = com.rusty.museecho.gadget.BrightnessPolicy.MANUAL
                     }, modifier = Modifier.weight(1f), colors = listOf(Palette.amber.copy(alpha = 0.7f), Palette.amber))
-                    Text("自動", color = if (auto) Palette.teal else Palette.muted, fontSize = 15.sp, modifier = Modifier.padding(start = 8.dp))
-                    androidx.compose.material3.Switch(checked = auto, onCheckedChange = { touched++; auto = it; prefs.autoBrightness = it })
+                    // The same three modes as the settings: system / room-auto / manual.
+                    listOf(
+                        com.rusty.museecho.gadget.BrightnessPolicy.SYSTEM to "システム",
+                        com.rusty.museecho.gadget.BrightnessPolicy.AUTO to "自動",
+                        com.rusty.museecho.gadget.BrightnessPolicy.MANUAL to "手動",
+                    ).forEach { (mode, label) ->
+                        Text(
+                            label,
+                            color = if (brightMode == mode) Palette.teal else Palette.muted,
+                            fontSize = 13.sp,
+                            modifier = Modifier.clickable {
+                                touched++
+                                brightMode = mode
+                                prefs.brightnessMode = mode
+                                if (mode == com.rusty.museecho.gadget.BrightnessPolicy.MANUAL) {
+                                    bright = prefs.manualBrightness.takeIf { it >= 0f } ?: bright
+                                }
+                            }.padding(horizontal = 5.dp, vertical = 8.dp),
+                        )
+                    }
                 }
             }
         }
