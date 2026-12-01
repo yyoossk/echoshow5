@@ -102,7 +102,7 @@ button{font-family:inherit;cursor:pointer}
 #scr-dash .head{position:static;font-size:15px;display:flex;align-items:center;min-height:20px}
 #scr-dash .head .npeq{display:none;align-items:flex-end;gap:2.5px;height:14px;margin-right:8px}
 #scr-dash .head.playing .npeq{display:inline-flex}
-#scr-dash .head .npeq i{display:block;width:3.5px;background:#57e6a3;border-radius:2px;height:6px;animation:eqb .8s ease-in-out infinite}
+#scr-dash .head .npeq i{display:block;width:3.5px;background:#57e6a3;border-radius:2px;height:27px;transform-origin:50% 100%;animation:eqb .8s ease-in-out infinite}
 #scr-dash .head #np-toggle{margin-left:12px;background:rgba(10,16,34,.55);border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:999px;padding:5px 16px;font-size:13.5px;flex:none;cursor:pointer}
 #scr-dash .head .npeq i:nth-child(2){animation-delay:.18s}#scr-dash .head .npeq i:nth-child(3){animation-delay:.36s}
 #calpanel{position:absolute;right:22px;top:80px;bottom:60px;width:398px;z-index:2;display:flex;flex-direction:column;background:rgba(10,14,30,.48);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:12px 16px 10px;box-shadow:0 16px 40px rgba(0,0,0,.35);backdrop-filter:blur(4px);color:#fff}
@@ -194,17 +194,17 @@ button{font-family:inherit;cursor:pointer}
 #scr-radio .bgimg{position:absolute;inset:0;width:960px;height:480px;object-fit:cover}
 #scr-radio .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,10,24,.78) 0%,rgba(8,10,24,.52) 55%,rgba(8,10,24,.30) 100%)}
 #scr-radio .mtitle{position:absolute;left:34px;top:20px;font-size:14px;font-weight:700;letter-spacing:.38em;opacity:.85;z-index:2}
-#scr-radio .np{position:absolute;left:24px;top:50px;width:318px;z-index:2;background:rgba(10,14,30,.48);border:1px solid rgba(255,255,255,.16);border-radius:22px;padding:20px 20px 16px;box-shadow:0 16px 40px rgba(0,0,0,.35);backdrop-filter:blur(4px)}
+#scr-radio .np{position:absolute;left:24px;top:50px;width:318px;z-index:2;background:rgba(10,14,30,.62);border:1px solid rgba(255,255,255,.16);border-radius:22px;padding:20px 20px 16px;box-shadow:0 16px 40px rgba(0,0,0,.35)}
 #scr-radio .npcover{width:184px;height:184px;border-radius:22px;box-shadow:0 14px 34px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-size:62px;font-weight:800;color:rgba(255,255,255,.93);position:relative;overflow:hidden;background:linear-gradient(135deg,#3a1c71,#d76d77)}
 #scr-radio .npcover .eq{position:absolute;left:0;right:0;bottom:0;height:46px;display:none;align-items:flex-end;justify-content:center;gap:4px;padding-bottom:10px;background:linear-gradient(transparent,rgba(0,0,0,.38))}
 #scr-radio.playing .npcover .eq{display:flex}
-#scr-radio .eq i{display:block;width:5px;background:#fff;border-radius:3px;height:8px;animation:eqb .9s ease-in-out infinite}
+#scr-radio .eq i{display:block;width:5px;background:#fff;border-radius:3px;height:27px;transform-origin:50% 100%;animation:eqb .9s ease-in-out infinite}
 #scr-radio .eq i:nth-child(2){animation-delay:.15s}#scr-radio .eq i:nth-child(3){animation-delay:.3s}#scr-radio .eq i:nth-child(4){animation-delay:.45s}#scr-radio .eq i:nth-child(5){animation-delay:.2s}#scr-radio .eq i:nth-child(6){animation-delay:.55s}#scr-radio .eq i:nth-child(7){animation-delay:.35s}
-@keyframes eqb{0%,100%{height:7px}50%{height:27px}}
+@keyframes eqb{0%,100%{transform:scaleY(.26)}50%{transform:scaleY(1)}}
 #scr-radio .npname{margin-top:15px;font-size:26px;font-weight:800;line-height:1.25}
 #scr-radio .mcard .meq{display:none;align-items:flex-end;gap:2.5px;height:16px;margin-left:auto;flex:none}
 #scr-radio .mcard.on .meq{display:flex}
-#scr-radio .mcard .meq i{display:block;width:3.5px;background:#ffb454;border-radius:2px;height:6px;animation:eqb .8s ease-in-out infinite}
+#scr-radio .mcard .meq i{display:block;width:3.5px;background:#ffb454;border-radius:2px;height:27px;transform-origin:50% 100%;animation:eqb .8s ease-in-out infinite}
 #scr-radio .mcard .meq i:nth-child(2){animation-delay:.18s}#scr-radio .mcard .meq i:nth-child(3){animation-delay:.36s}
 #scr-radio .nptrack{margin-top:5px;font-size:13.5px;opacity:.88;min-height:20px;line-height:1.45}
 #scr-radio .npctl{display:flex;align-items:center;gap:14px;margin-top:13px}
@@ -247,7 +247,7 @@ button{font-family:inherit;cursor:pointer}
 #scr-music .fpcover{width:158px;height:158px;border-radius:22px;box-shadow:0 14px 34px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-size:64px;font-weight:800;color:rgba(255,255,255,.93);position:relative;overflow:hidden;background:linear-gradient(135deg,#3a1c71,#d76d77)}
 #scr-music .fpcover .eq{position:absolute;left:0;right:0;bottom:0;height:46px;display:none;align-items:flex-end;justify-content:center;gap:4px;padding-bottom:10px;background:linear-gradient(transparent,rgba(0,0,0,.38))}
 #scr-music.playing .fpcover .eq{display:flex}
-#scr-music .eq i{display:block;width:5px;background:#fff;border-radius:3px;height:8px;animation:eqb .9s ease-in-out infinite}
+#scr-music .eq i{display:block;width:5px;background:#fff;border-radius:3px;height:27px;transform-origin:50% 100%;animation:eqb .9s ease-in-out infinite}
 #scr-music .eq i:nth-child(2){animation-delay:.15s}#scr-music .eq i:nth-child(3){animation-delay:.3s}#scr-music .eq i:nth-child(4){animation-delay:.45s}#scr-music .eq i:nth-child(5){animation-delay:.2s}#scr-music .eq i:nth-child(6){animation-delay:.55s}#scr-music .eq i:nth-child(7){animation-delay:.35s}
 #scr-music .fpname{margin-top:14px;font-size:21px;font-weight:800;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #scr-music .fpsub{font-size:12.5px;opacity:.75;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -285,7 +285,7 @@ button{font-family:inherit;cursor:pointer}
 #fpmode-toast.show{opacity:1}
 #scr-music .frow .meq{display:none;align-items:flex-end;gap:2.5px;height:15px;flex:none}
 #scr-music .frow.on .meq{display:flex}
-#scr-music .frow .meq i{display:block;width:3.5px;background:#ffb454;border-radius:2px;height:6px;animation:eqb .8s ease-in-out infinite}
+#scr-music .frow .meq i{display:block;width:3.5px;background:#ffb454;border-radius:2px;height:27px;transform-origin:50% 100%;animation:eqb .8s ease-in-out infinite}
 #scr-music .frow .meq i:nth-child(2){animation-delay:.18s}#scr-music .frow .meq i:nth-child(3){animation-delay:.36s}
 #scr-music .fempty{opacity:.8;font-size:14px;line-height:1.7;background:rgba(13,20,40,.45);border:1px dashed rgba(255,255,255,.25);border-radius:14px;padding:16px}
 #panel{position:absolute;inset:0;z-index:40;background:rgba(6,10,22,.96);color:#e8eefc;display:none;padding:26px 40px;overflow:auto;font-size:15px}
@@ -1521,7 +1521,9 @@ function refreshSoma(){
 function updateNpTrack(){
   var t = "";
   if (curPlay.soma && somaTracks[curPlay.soma]) t = "♪ " + somaTracks[curPlay.soma];
-  document.getElementById("np-track").textContent = t || curPlay.desc || "カードを選ぶと再生が始まります";
+  var el = document.getElementById("np-track");
+  var v = t || curPlay.desc || "カードを選ぶと再生が始まります";
+  if (el.textContent !== v) el.textContent = v;
 }
 function setPlayingUI(){
   var playing = !player.paused && !!curPlay.url;
@@ -1594,7 +1596,9 @@ npVol.addEventListener("input", function(){
 setInterval(function(){
   if (!player.paused && curPlay.url && playStartedAt) {
     var s = Math.floor((Date.now() - playStartedAt) / 1000);
-    document.getElementById("np-elapsed").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    var elEl = document.getElementById("np-elapsed");
+    var elV = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    if (elEl.textContent !== elV) elEl.textContent = elV;
     refreshSoma();
   }
 }, 1000);
@@ -3084,7 +3088,6 @@ function museBuildHtml(s){
   h += mToggle("showMuseInitiated", s.museName + " からのメッセージ", "リマインダーのように " + s.museName + " が自分から送るものを表示して読み上げます", s.showMuseInitiated);
   h += mToggle("showServerPill", "サーバー状態の表示", "接続表示の隣に Latitude の状態を表示します", s.showServerPill);
   h += mToggle("showGadgetAlerts", "ガジェット通知", "他のガジェット（サーバー）からのメッセージと " + s.museName + " の答えを知らせます", s.showGadgetAlerts);
-  h += mToggle("morningBrief", "朝のブリーフィング", "おやすみ時間が終わって最初の \"" + s.wakePhrase + "\" で、天気・今日の予定・サーバー状態を伝えます（太陽アイコンのタップでも）", s.morningBrief);
   h += mToggle("bargeIn", "読み上げ中の割り込み", "読み上げ中に「ストップ」や呼びかけで止めて、そのまま聞き取りを始めます", s.bargeIn);
   h += mToggle("ttsAutoVolume", "周囲の騒がしさで音量を自動調整", "静かな部屋では読み上げを少し小さくし、騒がしい部屋では通常の音量にします", s.ttsAutoVolume);
   h += '<label>タイマーとアラームの音量</label>';
@@ -3158,8 +3161,6 @@ function museBuildHtml(s){
   h += mSaveRow("blobName");
   if (!s.blobName) h += mNote("空のままだと、" + s.museName + " がそのうち名前を決めます。");
   h += mToggle("roomSense", "部屋の明るさ感知", "夜に電気が消えると Echo が眠ります。朝に電気がつくと " + s.blobCalled + " が起きます。", s.roomSense);
-  h += mToggle("diary", s.blobCalled + "の日記", "毎晩 " + s.museName + " が " + s.blobCalled + " の一日を書きます", s.diary);
-  h += mToggle("dailyThing", "今日のひとこと", "毎朝、小さな看板に言葉・豆知識・歴史のひとつ", s.dailyThing);
   h += mToggle("blobRoom", s.blobCalled + "の部屋", "週を重ねて集めたものが、後ろに薄く描かれます", s.blobRoom);
   h += mToggle("blobFriend", "友だちの訪問", "友だちがおしゃべりやゲーム、昼寝に立ち寄ります", s.blobFriend);
   h += mToggle("laptopBreak", "ノートPCの休憩", "ノートPCを2時間使うと声かけ、夜更けには切り上げのヒント", s.laptopBreak);

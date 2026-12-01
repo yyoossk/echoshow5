@@ -268,7 +268,6 @@ class MuseSettingsBridge(private val context: Context) {
         out.put("showMuseInitiated", p.showMuseInitiated)
         out.put("showServerPill", p.showServerPill)
         out.put("showGadgetAlerts", p.showGadgetAlerts)
-        out.put("morningBrief", p.morningBrief)
 
         // Weather location.
         out.put("weatherLat", "%.4f".format(p.weatherLat))
@@ -316,8 +315,6 @@ class MuseSettingsBridge(private val context: Context) {
 
         // Home & room toggles.
         out.put("roomSense", p.roomSense)
-        out.put("diary", p.diary)
-        out.put("dailyThing", p.dailyThing)
         out.put("blobRoom", p.blobRoom)
         out.put("blobFriend", p.blobFriend)
         out.put("laptopBreak", p.laptopBreak)
@@ -399,7 +396,6 @@ class MuseSettingsBridge(private val context: Context) {
             "followUp" -> p.followUp = b()
             "showMuseInitiated" -> p.showMuseInitiated = b()
             "showGadgetAlerts" -> p.showGadgetAlerts = b()
-            "morningBrief" -> p.morningBrief = b()
             "laptopNotifications" -> p.laptopNotifications = b()
             "blobSounds" -> p.blobSounds = b()
             "roomSense" -> p.roomSense = b()
@@ -417,8 +413,6 @@ class MuseSettingsBridge(private val context: Context) {
             "quietDim" -> p.quietDim = b()
             // Toggles that also poke live state, mirroring SetupPanel.
             "showServerPill" -> { p.showServerPill = b(); GadgetState.setServerPill(b()) }
-            "diary" -> { p.diary = b(); GadgetState.setDiaryOn(b()) }
-            "dailyThing" -> { p.dailyThing = b(); if (!b()) GadgetState.setDailyThing(null) }
             "blobRoom" -> { p.blobRoom = b(); runCatching { svc()?.life?.loadRoom() } }
             "warmEvenings" -> { p.warmEvenings = b(); if (!b()) GadgetState.setWarmth(0f) }
             "dayNightLook" -> { p.dayNightLook = b(); GadgetState.setLooks(p); if (!b()) Palette.lift = 0.5f }

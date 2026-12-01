@@ -546,10 +546,6 @@ class MainActivity : ComponentActivity() {
             GadgetService.instance?.let { s -> lifecycleScope.launch { s.findPhone() } }
         }
 
-        override fun morningBrief() {
-            GadgetService.instance?.morningBrief()
-        }
-
         override fun speakTodaySchedule() {
             GadgetService.instance?.speakTodaySchedule()
         }

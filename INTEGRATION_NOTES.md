@@ -1,10 +1,11 @@
 # 統合版「エコーショー5＋ミューズ」組み立てメモ
 
-ビルドタグ: **20261201-2249**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
+ビルドタグ: **20261201-2345**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
 成果物: `~/workspace/muse-echo-show/MuseHome.apk`（20261129-1647 のリリース途中から資産名は MuseHome.apk。旧名 EchoShow5Muse.apk のファイルが残っていても、それは旧版）
-- サイズ: 47,621,473 バイト
-- SHA-256: `44e8064587ec765f7e8ac986190a57191e2352689879193a228b5b4932b0e9bf`
-- versionCode 31 / versionName 0.3.31
+- サイズ: 47,490,285 バイト
+- SHA-256: `d7ef79ab915995493a69a4e64c7dcebe3dc32f67f8cea8015e3a2cc5f6694077`
+- versionCode 32 / versionName 0.3.32
+- 前版 (20261201-2249): ウェイクモデルの初回ダウンロード導線＋埋め込み設定への受け渡し追加＋おやすみ時間の既定オフ＋マイクオフ表示＋聞き取り理由の表示。サイズ 47,621,473 バイト / SHA-256 `44e8064587ec765f7e8ac986190a57191e2352689879193a228b5b4932b0e9bf`（versionCode 31 / versionName 0.3.31）
 - 前版 (20261201-1756): ペアリング情報の QR 送信を単体版 1309 から移植。サイズ 47,587,877 バイト / SHA-256 `4f75663fc652bb62b0382497ca007c96453df9e6521320f33a56a0c51d769f78`（versionCode 30 / versionName 0.3.30）
 - 前版 (20261201-1428): GitHub 自動更新の有効化＋天気の場所の同期。サイズ 45,363,294 バイト / SHA-256 `d25ebfdad06b3093d76f0904df45e7f5d29541b94f08a9b73608d62e2912915d`（versionCode 29 / versionName 0.3.29）
 - 前版 (20261201-0806): 内蔵TTS 完全削除（単体版 0704 の移植）+ ダウンロード表示の2行化。サイズ 45,362,482 バイト / SHA-256 `1783d56cf81939a27f36d4225bf0de133379dfde31d74997b2b0742624236b9d`（versionCode 28 / versionName 0.3.28）
@@ -34,6 +35,13 @@
 - minSdk 26 / targetSdk 34 / native-code: arm64-v8a + armeabi-v7a（両対応）
 - 署名: デバッグ署名（muse-echo-ja と同じ扱い）
 - 元プロジェクト `~/workspace/muse-echo-ja/` と単体版 `~/workspace/echoshow5-app/` は無変更。本ツリーは work/ のコピー。
+
+## 20261201-2345 の変更（アプリの自動送信を全削除＋ラジオ画面下部の点滅対策）
+- **自動送信の全削除（ユーザー指示「こういう要らん機能削除しろ。こっちが質問するものや必要なものだけ送るようにしろ」）**: アプリが自分で英語の依頼文を作って裏で Muse に送る仕組み（GadgetService の quietAsk / quietAskImpl / askQuietlyNow と、それを使う全機能）を丸ごと削除した。削除した機能: ブロブの毎晩の日記（writeDiary / diaryNow、DayLife の DayWriting と Diary ストア）、今日のひとこと（fetchDailyThing / thingNow、DailyThing）、予定の自動入力（fillAgenda / refreshAgendaAfter、AGENDA_PROMPT）、朝のブリーフィング（morningBrief / BRIEF_PROMPT / presentBrief、目覚めた直後の自動実行と太陽ボタン）、日曜の週間レポート（BlobLife.runWeekRecap / weekRecapLoop）、友だちの名前・紹介文の生成（FriendLife.namingLoop、FriendsBrain.namePrompt / blobNamePrompt）、友だちの手紙と返事（letterLoop / writeLetter / replyLoop / replyTo、FriendsBrain.letterPrompt / replyPrompt）、文通（penpalLoop / penpalLetterNow）、数日にわたるお話（storyLoop / playChapter / storyContext、storyPrompt / parseStory）、本のおすすめ（addBook、bookPrompt / parseBook）、宝探し（treasureLoop / treasureNow / hideTreasure / guess / finishTreasure、riddlePrompt、部屋の TreasureTapLayer と時計画面の TreasureSign）、星座の命名（stargazing 内の askWithin、constellationPrompt / parseConstellation）、友だちの日記（diaryLoop、friendDiaryPrompt）、Rusty への日曜レター（writeToRusty、letterToRustyPrompt）、クイズの夜（FunLife の trivia 一式、EchoCommands の trivia.start、Shows の TriviaOverlay）、フォーチュンクッキーの裏での仕込み（FunLife.refillFortune — 以後はローカルの壺だけ）、Pixel への世界更新の連絡（FunLife.briefPixel）、「元気？」ボタン（askPuff、FriendsBrain.askPrompt）、ノートPC・時計・スマホからの ask / trivia / letter / reply / penpal / book / treasure / rustyletter の即時トリガー（Chores、EchoCommands の blob.letter コマンド自体も送信が本体なので削除）。postJournalOnce から diary / things / week_recap の3項目を除去（残りは自分のノートPCへの投稿で Muse 送信ではないため存置）。
+- **残したもの**: ユーザーが始める会話（ウェイクワード／トークボタン／続きの聞き取り）、ユーザーが作ったルーティン（runRoutines）とクイックアクション、タイマー・アラーム・オフライン命令、agenda.set の受信ハンドラ（HomeCommands、受け取るだけ）、友だちの訪問や衣装などのローカル表示、ユーザーが書いた手紙の配達（letterFromRusty とメールトラック）。保存済みデータファイル（friends.json 等）は消さず、読み書きを止めただけ。FriendsData 等の保存形式データクラスは互換のため不変。
+- **UI の整理**: DiaryPage.kt を削除し、ブロブページの日記タブは天気カレンダー単独のタブに変更。時計画面の DailyThingSign / TreasureSign と週間レポートチップ、朝のブリーフィングの太陽ボタンを削除。SetupPanel と埋め込みミューズ設定（ページ側3トグル含む）から morningBrief / diary / dailyThing のトグルを削除。Prefs の該当アクセサも削除（保存済みキー自体は端末に残る。バックアップのキー一覧には互換のため残置）。
+- **ラジオ画面下部の点滅対策**: ダッシュボードページのイコライザー（@keyframes eqb）が height をアニメーションしていたのを transform: scaleY のみに変更し、各バーは高さ 27px 固定＋ transform-origin を下端にした（ダッシュボード・ラジオ・音楽の全画面分）。ラジオの再生中カード（画面下端まで届く）から backdrop-filter: blur(4px) を外し、背景の不透明度を .48 → .62 に上げた。毎秒の経過時間（#np-elapsed）と曲名（#np-track）のテキストは、変わったときだけ書き換えるようにした。ページのスクリプト2ブロックとも node --check 合格。Firefox ヘッドレスで修正前後のラジオ画面を撮影し、レイアウトが崩れていないことを確認した（実機での点滅解消は未確認）。
+- 検証: `runUnitTestsDirect` **OK (309 tests)**（従来 316 − 削除機能のテスト7件: DayLifeTest の parseThing / diaryPrompt、FunLifeTest の parseTrivia、FriendsTest の parseName / parseBlobName / parseStory / parsePenpal / parseBook / parseConstellation 分）。dex 全体を走査し、削除した依頼文の断片（fortune-cookie、multiple-choice trivia、no reply needed beyond、weekly report、thing of the day、pen pal 等）が **0件** であることを確認。「agenda.set」は受信ハンドラの説明文として1件だけ残る（送信ではない）。「little blob」の1件は存置した blob.friend コマンドの説明文。**実機で要確認（未検証）**: ラジオ再生中の下部点滅が止まること、削除した機能の導線が画面に残っていないこと、友だち訪問などのローカル動作が従来どおりなこと。
 
 ## 20261201-2249 の変更（ウェイクモデルの初回ダウンロード導線＋埋め込み設定への受け渡し追加＋おやすみ時間の既定オフ＋マイクオフ表示＋聞き取り理由の表示）
 - **ウェイクワードモデルの初回導線（移植漏れの修正）**: 単体版の `WakeModelGate` をそのまま移植し、IntegratedRoot の GithubUpdateGate の隣に配置。ただし表示は初回フェーズ完了後（phase == DONE）のみ — フェーズ0（ペアリング）/フェーズ1（ダッシュボード設定）の間はページ側パネルが前面にあり、重ねない。フェーズ遷移はページのブリッジイベント駆動で、未配置のゲートが塞ぐことはないためデッドロックしない。従来は初回フロー到達範囲のどこにもモデルのダウンロードが無く（埋め込み設定は `wakeModel` の読み取り専用、ネイティブ SetupPanel の行だけが唯一の導線）、ウェイク聞き取りが始まらずマイク波形も出なかった。
