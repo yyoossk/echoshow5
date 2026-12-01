@@ -349,6 +349,7 @@ class GadgetService : Service() {
             ACTION_PAIR -> startPairing()
             ACTION_STOP_PAIR -> stopPairing("ペアリングをキャンセルしました")
             ACTION_RECONNECT -> runner.poke()
+            ACTION_IMPORT_PAIRING -> importReceivedPairing()
         }
         return START_STICKY
     }
@@ -386,6 +387,30 @@ class GadgetService : Service() {
                 file.delete()
                 GadgetState.log("$name を読み込みました")
             }.onFailure { GadgetState.log("$name を読み込めませんでした： ${it.message}") }
+        }
+    }
+
+    /**
+     * A pairing transfer (QR receive) has dropped the three files into the
+     * external files dir: import them like the startup path does. The
+     * runner re-reads the pairing record on its own, but the identity (and
+     * the chat session built on it) was captured at onCreate — when the
+     * imported identity differs, restart the process the way [unpair]
+     * does, so the app comes up on the imported identity, paired.
+     */
+    private fun importReceivedPairing() {
+        importDroppedFiles()
+        if (store.loadPairing() == null) return
+        if (store.loadOrCreateIdentity().mac.equals(identity.mac, ignoreCase = true)) {
+            runner.poke()
+            return
+        }
+        GadgetState.log("受け取ったペアリング情報で再起動します")
+        scope.launch {
+            delay(1_000)
+            getSharedPreferences("museecho", MODE_PRIVATE).edit().putLong("last_crash_relaunch", 0).commit()
+            ErrorLog.scheduleRelaunch(this@GadgetService)
+            android.os.Process.killProcess(android.os.Process.myPid())
         }
     }
 
@@ -1551,6 +1576,7 @@ class GadgetService : Service() {
         bool("return_to_front")?.let { v -> p.returnToFront = v; done += "return_to_front" }
         bool("show_server_pill")?.let { v -> p.showServerPill = v; GadgetState.setServerPill(v); done += "show_server_pill" }
         bool("auto_brightness")?.let { v -> p.autoBrightness = v; done += "auto_brightness" }
+        bool("github_auto_update")?.let { v -> p.autoUpdateEnabled = v; done += "github_auto_update" }
         num("manual_brightness")?.let { v -> p.manualBrightness = v.toFloat().coerceIn(-1f, 1f); done += "manual_brightness" }
         // Last on purpose: an explicit mode in the backup wins over the
         // mode the two legacy setters above inferred from their values.
@@ -2704,6 +2730,7 @@ class GadgetService : Service() {
         const val ACTION_PAIR = "com.rusty.museecho.PAIR"
         const val ACTION_STOP_PAIR = "com.rusty.museecho.STOP_PAIR"
         const val ACTION_RECONNECT = "com.rusty.museecho.RECONNECT"
+        const val ACTION_IMPORT_PAIRING = "com.rusty.museecho.IMPORT_PAIRING"
         private const val CHANNEL = "muse"
         private const val NOTIFICATION_ID = 1
         const val PAIRING_WINDOW_MS = 10 * 60_000L
@@ -2859,6 +2886,16 @@ class Prefs(context: Context) {
             }
             e.apply()
         }
+
+    /**
+     * Whether the GitHub auto-update gate checks for a newer Muse Home
+     * (at launch and every 6 hours). Default on; off means the gate never
+     * checks. The manual "GitHub で今すぐ確認" in the settings is separate
+     * and works either way.
+     */
+    var autoUpdateEnabled: Boolean
+        get() = prefs.getBoolean("github_auto_update", true)
+        set(v) = prefs.edit().putBoolean("github_auto_update", v).apply()
 
     /**
      * Brightness picked on the swipe-down panel while auto brightness is off (-1: the system's).
@@ -3140,6 +3177,14 @@ class Prefs(context: Context) {
         get() = prefs.getFloat("weather_lon", -81.6557f).toDouble()
         set(v) = prefs.edit().putFloat("weather_lon", v.toFloat()).apply()
 
+    /**
+     * Whether a weather location was ever stored (the floats above have a
+     * built-in default, so their values alone can't say). The dashboard
+     * page only adopts the muse-side location when this is true.
+     */
+    val weatherIsSet: Boolean
+        get() = prefs.contains("weather_lat") && prefs.contains("weather_lon")
+
     /** The prefecture picked for the weather location in Setup ("" = none picked yet). */
     var weatherPrefecture: String
         get() = prefs.getString("weather_prefecture", null) ?: ""
@@ -3376,7 +3421,7 @@ class Prefs(context: Context) {
             "caption_size", "clock_face", "come_to_front", "custom_commands", "daily_thing", "daily_thing_json",
             "day_night_look", "desktop_colors", "desktop_updated_ms", "diary", "dismissed_alerts",
             "display_name", "error_cue", "follow_up", "frame_clock", "frame_delay_min", "frame_favs",
-            "frame_hidden", "guest_until", "guest_wifi_pass", "guest_wifi_sec", "guest_wifi_ssid",
+            "frame_hidden", "github_auto_update", "guest_until", "guest_wifi_pass", "guest_wifi_sec", "guest_wifi_ssid",
             "laptop_break", "laptop_known_apps", "laptop_muted_apps", "laptop_notifications",
             "manual_brightness", "mic_off", "mic_source", "morning_brief", "muse_name", "night_off_min",
             "night_scene", "page_order", "pages_hidden", "pairing_cue", "puff_away_sleepovers", "puff_house_build",

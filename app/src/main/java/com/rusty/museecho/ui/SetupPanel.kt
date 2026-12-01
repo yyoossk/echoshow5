@@ -129,6 +129,8 @@ fun SetupPanel(actions: UiActions, onClose: () -> Unit) {
     var confirmUnpair by remember { mutableStateOf(false) }
     var pairingExportMsg by remember { mutableStateOf<String?>(null) }
     var pairingExported by remember { mutableStateOf<List<String>?>(null) }
+    var showQrReceive by remember { mutableStateOf(false) }
+    var showQrSend by remember { mutableStateOf(false) }
     var showPairing by remember { mutableStateOf(false) }
     var followUp by remember { mutableStateOf(prefs.followUp) }
     var museMsgs by remember { mutableStateOf(prefs.showMuseInitiated) }
@@ -147,6 +149,7 @@ fun SetupPanel(actions: UiActions, onClose: () -> Unit) {
     var nightOff by remember { mutableStateOf(prefs.nightOffMin) }
     var hubHost by remember { mutableStateOf(actions.hubHost()) }
     var updateMessage by remember { mutableStateOf<String?>(null) }
+    var githubUpdateMessage by remember { mutableStateOf<String?>(null) }
     val pendingUpdate by GadgetState.update.collectAsState()
     val photoCount = remember { actions.framePhotos().size }
     val savedActions = remember { actions.allDayQuickActions() }
@@ -254,6 +257,14 @@ fun SetupPanel(actions: UiActions, onClose: () -> Unit) {
                 pairingExportLauncher.launch(null)
             }
         }) { Text("ペアリング情報を書き出す") }
+        TextButton(onClick = {
+            if (actions.pairingStateFiles().isEmpty()) {
+                pairingExported = null
+                pairingExportMsg = "まだ送るペアリング情報がありません。先にこの端末でペアリングしてください。"
+            } else {
+                showQrSend = true
+            }
+        }) { Text("QRコードで送る") }
         pairingExportMsg?.let { Body(it, Palette.muted) }
         pairingExported?.let { names ->
             Body("ペアリング情報を書き出しました（${names.joinToString("、")}）。", Palette.teal)
@@ -416,6 +427,8 @@ fun SetupPanel(actions: UiActions, onClose: () -> Unit) {
                             Body("トークンとペアリングが消えて、最初の設定画面に戻ります（アプリが再起動します）。設定はそのまま残ります。", Palette.amber)
                         }
                         PairingExportRow()
+                        TextButton(onClick = { showQrReceive = true }) { Text("QRコードでペアリング情報を受け取る") }
+                        Body("ペアリング済みのスマホでこの画面のQRコードを読み取ると、ペアリング情報をこの端末に送れます（同じWi-Fiにつないでください）。", Palette.muted)
                     }
 
                 }
@@ -959,8 +972,30 @@ fun SetupPanel(actions: UiActions, onClose: () -> Unit) {
                 }
 
                 Section("update", "アップデート") {
-                    Body("新しいビルドは Latitude の echo-hub から来ます。インストールのたびに Android が確認します。" +
-                        "これはバージョン ${com.rusty.museecho.BuildConfig.VERSION_NAME} です。", Palette.muted)
+                    Body("これはバージョン ${com.rusty.museecho.BuildConfig.VERSION_NAME}（タグ ${com.rusty.museecho.BuildConfig.BUILD_TAG}）です。", Palette.muted)
+                    var autoUpdate by remember { mutableStateOf(prefs.autoUpdateEnabled) }
+                    ToggleRow("自動更新", "新しいミューズホームが GitHub に公開されたら、起動時と6時間ごとに確認して知らせます", autoUpdate) {
+                        autoUpdate = it
+                        prefs.autoUpdateEnabled = it
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = {
+                            githubUpdateMessage = "確認中…"
+                            uiScope.launch {
+                                githubUpdateMessage =
+                                    when (val r = com.rusty.museecho.update.GithubUpdater(context).checkDetailed()) {
+                                        is com.rusty.museecho.update.GithubCheckResult.Newer ->
+                                            "新しいバージョン（タグ ${r.release.tag}）があります"
+                                        com.rusty.museecho.update.GithubCheckResult.UpToDate ->
+                                            "最新です（タグ ${com.rusty.museecho.BuildConfig.BUILD_TAG}）"
+                                        is com.rusty.museecho.update.GithubCheckResult.Failed ->
+                                            "確認できませんでした（${r.message ?: "通信エラー"}）"
+                                    }
+                            }
+                        }) { Text("GitHub で今すぐ確認") }
+                    }
+                    githubUpdateMessage?.let { Body(it, Palette.muted) }
+                    Body("echo-hub（Latitude）経由の更新はこちらです。インストールのたびに Android が確認します。", Palette.muted)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(value = hubHost, onValueChange = { hubHost = it.take(60) }, singleLine = true,
                             label = { Text("echo-hub") }, modifier = Modifier.width(220.dp))
@@ -1417,6 +1452,8 @@ fun SetupPanel(actions: UiActions, onClose: () -> Unit) {
                 log.asReversed().forEach { Mono(it) }
             }
         }
+        if (showQrReceive) PairingQrReceiveDialog(onDismiss = { showQrReceive = false })
+        if (showQrSend) PairingQrSendDialog(onDismiss = { showQrSend = false })
     }
 }
 

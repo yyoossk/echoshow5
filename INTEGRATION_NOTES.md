@@ -1,10 +1,12 @@
 # 統合版「エコーショー5＋ミューズ」組み立てメモ
 
-ビルドタグ: **20261201-0806**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
+ビルドタグ: **20261201-1756**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
 成果物: `~/workspace/muse-echo-show/MuseHome.apk`（20261129-1647 のリリース途中から資産名は MuseHome.apk。旧名 EchoShow5Muse.apk のファイルが残っていても、それは旧版）
-- サイズ: 45,362,482 バイト
-- SHA-256: `1783d56cf81939a27f36d4225bf0de133379dfde31d74997b2b0742624236b9d`
-- versionCode 28 / versionName 0.3.28
+- サイズ: 47,587,877 バイト
+- SHA-256: `4f75663fc652bb62b0382497ca007c96453df9e6521320f33a56a0c51d769f78`
+- versionCode 30 / versionName 0.3.30
+- 前版 (20261201-1428): GitHub 自動更新の有効化＋天気の場所の同期。サイズ 45,363,294 バイト / SHA-256 `d25ebfdad06b3093d76f0904df45e7f5d29541b94f08a9b73608d62e2912915d`（versionCode 29 / versionName 0.3.29）
+- 前版 (20261201-0806): 内蔵TTS 完全削除（単体版 0704 の移植）+ ダウンロード表示の2行化。サイズ 45,362,482 バイト / SHA-256 `1783d56cf81939a27f36d4225bf0de133379dfde31d74997b2b0742624236b9d`（versionCode 28 / versionName 0.3.28）
 - 前版 (20261201-0613): 単体版 0534（TTS パック v2）と 0604（ボタン開始の自動停止）を移植した版。サイズ 99,791,422 バイト / SHA-256 `5ecdf9932fdad4b072d525c26da8da26983d914e17cf56d03bc4a0ad4e84a1cc`（versionCode 27 / versionName 0.3.27）
 - 前版 (20261201-0521): 単体版 0455 の2件（設定の折りたたみ式の節・サービス再起動）を移植した版。サイズ 99,791,418 バイト / SHA-256 `054294c8a45408b288a3641b6de047ddaabf9453447e550e5f914b52673e4f94`（versionCode 26 / versionName 0.3.26）
 - 前版 (20261201-0414): 単体版 0352 のペアリング情報書き出し (PairingExport) を移植しただけの版。サイズ 99,791,418 バイト / SHA-256 `8d27b8bc2e49a78ef0630b8fd0a021a8ca272190b0f1793a4c2962250ee749a5`（versionCode 25 / versionName 0.3.25）
@@ -31,6 +33,19 @@
 - minSdk 26 / targetSdk 34 / native-code: arm64-v8a + armeabi-v7a（両対応）
 - 署名: デバッグ署名（muse-echo-ja と同じ扱い）
 - 元プロジェクト `~/workspace/muse-echo-ja/` と単体版 `~/workspace/echoshow5-app/` は無変更。本ツリーは work/ のコピー。
+
+## 20261201-1428 の変更（GitHub 自動更新の有効化＋天気の場所の同期）
+- **GitHub 自動更新**: 取得先を `yyoossk/echoshow5` / `MuseHome.apk` に変更し、リリース一覧から MuseHome.apk を持つ最新版を選ぶ `GithubReleasePicker` を追加（単体テスト6件）。`GithubUpdateGate` を IntegratedRoot に組み込み、起動時＋6時間ごとに確認する。Prefs キー `github_auto_update`（既定 ON）でオフにでき、ミューズタブ（ブリッジ `autoUpdate`）と SetupPanel の両方にスイッチがある。SetupPanel の更新セクションには「GitHub で今すぐ確認」ボタンも追加（結果をその場に表示）。ハブ経由の更新確認は従来どおり別に残置。詳細は末尾の「自動更新」節。
+- **天気の場所の同期**: 正はミューズ側 Prefs。ダッシュボード設定の保存時と初回ウィザード保存時に、ブリッジの weather キーでミューズ側へも書く。ミューズタブで保存したときはダッシュボードのストアにも即時に書く。ページは読み込み時と設定パネルを開くときにブリッジの保存値（`weatherSet` が真のときだけ）を取り込む。値が違うときだけ書くので行き来はしない。ページ側の変更は patch_dashboard.py のステップ11にも記録。jsdom の t24 で双方向を検証。
+- 単体テスト 289 件全合格（従来 283＋選択ロジック 6）。jsdom は t21〜t24 全合格、`<select>` は 0 個のまま、両スクリプトとも node --check 合格。
+
+## 20261201-1756 の変更（ペアリング情報のQRコード送信）
+単体版 20261201-1309（コミット e3c6a03、BUILD_REPORT §40）の移植。ペアリング情報（identity.json / pairing.json / sdk_token）の端末間移動を、ファイル書き出し＋adb push ではなく、受け取り側が表示するQRコードを送信側がアプリで読み取る形で送れるようにした。
+- **受け取り側**: ネイティブ設定パネルのペアリング項目に「QRコードでペアリング情報を受け取る」ボタンを追加。押すとダイアログが開き、開いている間だけ `java.net.ServerSocket` のワンショット HTTP 受け取り（ポート 8933）を動かし、1回限りのランダムトークン入りの URL を QR コードで表示する（ZXing core）。POST で3ファイルを受け取り、検証して `getExternalFilesDir(null)` へ書き込み、`GadgetService` の新規アクション `ACTION_IMPORT_PAIRING` で起動時と同じ取り込み（`importDroppedFiles`）を実行する。identity が実行中と一致すれば `runner.poke()`、異なれば unpair と同じ手順で再起動して新しい identity で立ち上げ直す。手動再起動は不要。
+- **送信側**: 「ペアリング情報を書き出す」と同じ `PairingExportRow` 内に「QRコードで送る」ボタンを追加し、書き出しと同じガード（ペアリング情報が無い場合はメッセージのみで開かない）を適用。アプリ内 QR スキャナ（CameraX プレビュー＋ImageAnalysis、ZXing で復号、カメラ許可はその場で要求）で読み取り、3ファイルを base64 JSON にして OkHttp で POST する。
+- **移植の内訳**: 新規ファイル5件（gadget/PairingQr.kt・gadget/PairingQrServer.kt・gadget/PairingQrSender.kt・ui/PairingQrUi.kt・テスト gadget/PairingQrTest.kt）は単体版からそのままコピー（バイト一致を確認）。変更5件（gradle/libs.versions.toml・app/build.gradle.kts・app/src/main/AndroidManifest.xml・gadget/GadgetService.kt・ui/SetupPanel.kt）は単体版コミットと同じ差分をハンク単位で適用（CameraX 1.4.2 の依存追加、CAMERA 許可と camera.any フィーチャ追加、GadgetService の取り込みトリガー、SetupPanel のボタン2つとダイアログ呼び出し）。統合版固有要素（MuseSettingsBridge、ダッシュボード連携、BrightnessPolicy、PhoneUpload、1428 の自動更新と天気同期）には一切触れていない。ダッシュボード側のミューズ設定タブにペアリング操作は無いため、ページとブリッジは無変更（QR ダイアログはネイティブパネル専用）。
+- **依存取得の環境メモ**: CameraX の POM は Gradle のプロキシ経由 GET が「Connection reset」になる環境症状があるため、単体版と同じく `~/workspace/toolchain/local-maven/`（curl 取得済み）をプロジェクト外の init script（`~/workspace/toolchain/local-maven-init.gradle`）で先頭に追加して解決した。プロジェクトの settings.gradle.kts は変更していない。また単発デーモンの初回結果が空になる症状が出たため、テスト・ビルドとも BUILD_REPORT §9.3 のインプロセス方式（GRADLE_OPTS に gradle.properties と同じ JVM 引数）で実行した。
+- 検証: `runUnitTestsDirect` **298 件全て合格**（従来 289 件＋新規 PairingQrTest 9件。ログ: test-port23.log）。APK 検証は上記ヘッダ参照。**実機で要確認（未検証）**: Echo での QR 表示、スマホでの読み取り、同一 Wi-Fi での送信、取り込み後の接続。
 
 ## 変更内容
 
@@ -260,7 +275,10 @@ Echo Show 5 第1世代（LineageOS 18.1、古い WebView）での実機報告を
 - ダッシュボード WebView に MIXED_CONTENT_ALWAYS_ALLOW を設定（ページが http://127.0.0.1:8932/f/... の曲を再生するため、単体版と同条件にした）。
 
 ### 自動更新
-- muse-echo-ja の GitHub 自動更新は無効化（MuseEchoApp から `GithubUpdateGate()` を外した）。統合版が非統合版への更新を提示することはない。
+- **20261201-1428 で GitHub 自動更新を有効化**（それまでは無効化していた）。`update/GithubUpdate.kt` の取得先は統合版用に変更: リポジトリ `yyoossk/echoshow5`、アセット名は正確に `MuseHome.apk`。
+- 同じリポジトリには単体版エコーショー5アプリのリリース（MuseHome.apk を含まない）も混在するため、`/releases/latest` は使わない。リリース一覧（per_page=10）から、MuseHome.apk を持ち・タグが現行より新しいもののうち最大のタグを選ぶ（`GithubReleasePicker.select`、純粋関数＋単体テスト6件）。ドラフトとプレリリースは除外。
+- ゲート（`GithubUpdateGate`）は `IntegratedRoot` の最上位に組み込み、ダッシュボードの上にも更新案内が出る。起動時に1回確認し、組み込まれている間は6時間ごとに再確認する。「この版は表示しない」（UpdateSkip）とセッション内の却下は従来どおり。ダウンロード前に PreUpdateBackup で設定バックアップを保存する。
+- オフスイッチ: Prefs キー `github_auto_update`（既定 ON）。ダッシュボードのミューズタブ（ブリッジキー `autoUpdate`）と本体 SetupPanel の更新セクションの両方から切り替えられる。SetupPanel の「GitHub で今すぐ確認」は GithubUpdater.checkDetailed() を直接実行して結果（新しいバージョン／最新です／確認できませんでした）を表示する。
 - SetupPanel 内の echo-hub（LAN 内ハブ）経由の更新確認は従来どおり残置（GitHub とは別経路）。
 
 ## 検証済み（このビルドで確認）
