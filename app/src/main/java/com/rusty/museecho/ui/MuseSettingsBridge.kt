@@ -7,7 +7,6 @@ import android.net.Uri
 import com.rusty.museecho.BuildConfig
 import com.rusty.museecho.MainActivity
 import com.rusty.museecho.gadget.BlePairing
-import com.rusty.museecho.gadget.BuiltinVoice
 import com.rusty.museecho.gadget.GadgetService
 import com.rusty.museecho.gadget.GadgetState
 import com.rusty.museecho.gadget.Link
@@ -15,7 +14,6 @@ import com.rusty.museecho.gadget.Prefs
 import com.rusty.museecho.gadget.QuietHours
 import com.rusty.museecho.gadget.TtsEngineChoice
 import com.rusty.museecho.gadget.VoiceMood
-import com.rusty.museecho.gadget.TtsModel
 import com.rusty.museecho.gadget.WakeWord
 import com.rusty.museecho.integrations.AutoExportFreq
 import com.rusty.museecho.integrations.QuickAction
@@ -142,25 +140,21 @@ class MuseSettingsBridge(private val context: Context) {
         out.put("frameDelayMin", p.frameDelayMin)
         out.put("photoCount", runCatching { svc()?.frame?.photos()?.size }.getOrNull() ?: 0)
 
-        // Voice: the system TTS engine, plus the built-in neural voice
-        // (MeloTTS via sherpa-onnx) for devices whose system engine has no
-        // Japanese voice. Same Prefs the native SetupPanel's 動作 section
-        // writes; the model download itself stays in the native panel.
+        // Voice: the system TTS engine only (the built-in neural voice
+        // was removed — its Japanese output was incorrect on real
+        // hardware). Same Prefs the native SetupPanel's 動作 section
+        // writes.
         out.put("voiceLevel", "SYSTEM")
         val voiceOpts = JSONArray()
         voiceOpts.put(JSONObject().put("v", "SYSTEM").put("label", "システム"))
         out.put("voiceOptions", voiceOpts)
         out.put("ttsEngine", p.ttsEngine.name)
-        out.put("ttsEngineOptions", options(listOf("AUTO" to "自動", "SYSTEM" to "システム", "BUILTIN" to "内蔵")))
-        out.put("builtinVoice", p.builtinVoice.name)
-        out.put("builtinVoiceOptions", options(BuiltinVoice.entries.map { it.name to it.label }))
-        out.put("builtinModel", TtsModel.present(appContext, p.builtinVoice))
+        out.put("ttsEngineOptions", options(listOf("AUTO" to "自動", "SYSTEM" to "システム")))
         out.put("systemJapanese", svc()?.speakerJapanese() == true)
         out.put("voiceStatus", when (p.ttsEngine) {
-            TtsEngineChoice.BUILTIN -> "内蔵の声を使用中"
             TtsEngineChoice.SYSTEM -> "システムの声を使用中"
             TtsEngineChoice.AUTO ->
-                if (svc()?.speakerJapanese() == true) "システムの声を使用中" else "内蔵の声を使用中"
+                if (svc()?.speakerJapanese() == true) "システムの声を使用中" else "字幕のみで表示中（日本語の音声がありません）"
         })
         out.put("voiceReady", true)
 
@@ -177,20 +171,13 @@ class MuseSettingsBridge(private val context: Context) {
         out.put("captionSize", p.captionSize.toDouble())
 
         // Rounds 6-42 additions, same Prefs the native SetupPanel writes:
-        // per-engine rates, pitch, mood presets, sentence pause, the
-        // built-in voice's boost / normalisation / clarity / fast mode /
-        // preload, barge-in, ambient volume, and the timer volume.
+        // the speech rate, pitch, mood presets, sentence pause, barge-in,
+        // ambient volume, and the timer volume.
         out.put("ttsRateSystem", p.ttsRateSystem.toDouble())
-        out.put("ttsRateBuiltin", p.ttsRateBuiltin.toDouble())
         out.put("ttsPitch", p.ttsPitch.toDouble())
-        out.put("voiceMood", VoiceMood.match(p.ttsRateSystem, p.ttsRateBuiltin, p.ttsPitch)?.name ?: "CUSTOM")
+        out.put("voiceMood", VoiceMood.match(p.ttsRateSystem, p.ttsPitch)?.name ?: "CUSTOM")
         out.put("voiceMoodOptions", options(listOf("CUSTOM" to "カスタム") + VoiceMood.entries.map { it.name to it.label }))
         out.put("ttsSentencePauseMs", p.ttsSentencePauseMs)
-        out.put("ttsBuiltinBoost", p.ttsBuiltinBoost.toDouble())
-        out.put("ttsNormalize", p.ttsNormalize)
-        out.put("ttsClarity", p.ttsClarity)
-        out.put("ttsFastMode", p.ttsFastMode)
-        out.put("ttsPreload", p.ttsPreload)
         out.put("bargeIn", p.bargeIn)
         out.put("ttsAutoVolume", p.ttsAutoVolume)
         out.put("timerVolume", p.timerVolume.toDouble())
@@ -226,6 +213,12 @@ class MuseSettingsBridge(private val context: Context) {
         out.put("speakReplies", p.speakReplies)
         out.put("comeToFront", p.comeToFront)
         out.put("autoBrightness", p.autoBrightness)
+        // Screen brightness: "system" (default — the device's own
+        // brightness, adaptive included), "auto" (the app's room
+        // sensor) or "manual" (the slider level below, in percent).
+        out.put("brightnessMode", p.brightnessMode)
+        out.put("brightnessModes", options(listOf("system" to "システムに任せる", "auto" to "部屋の明るさで自動", "manual" to "手動")))
+        out.put("brightnessLevel", if (p.manualBrightness >= 0f) Math.round(p.manualBrightness * 100) else 50)
         out.put("guestOn", GadgetState.guestUntil.value > System.currentTimeMillis())
         out.put("laptopNotifications", p.laptopNotifications)
         val muted = p.laptopMutedApps
@@ -356,6 +349,10 @@ class MuseSettingsBridge(private val context: Context) {
             "speakReplies" -> p.speakReplies = b()
             "comeToFront" -> p.comeToFront = b()
             "autoBrightness" -> p.autoBrightness = b()
+            "brightnessMode" -> p.brightnessMode = value
+            // The slider (percent, 5-100). Writing a level switches the
+            // mode to manual via the Prefs setter, like the panels do.
+            "brightnessLevel" -> value.toIntOrNull()?.let { p.manualBrightness = it.coerceIn(5, 100) / 100f }
             "returnToFront" -> p.returnToFront = b()
             "followUp" -> p.followUp = b()
             "showMuseInitiated" -> p.showMuseInitiated = b()
@@ -395,27 +392,19 @@ class MuseSettingsBridge(private val context: Context) {
             "wellnessEnd" -> p.wellnessEnd = value.toIntOrNull() ?: p.wellnessEnd
             "voiceLevel" -> p.voiceLevel = "SYSTEM"
             "ttsEngine" -> p.ttsEngine = TtsEngineChoice.fromName(value)
-            "builtinVoice" -> p.builtinVoice = BuiltinVoice.fromName(value)
             "autoExportFreq" -> p.autoExportFreq = AutoExportFreq.fromName(value)
             "ttsVoice" -> { p.ttsVoice = value; svc()?.applySpeakerVoice() }
             "ttsRate" -> p.ttsRate = value.toFloatOrNull() ?: p.ttsRate
             "ttsRateSystem" -> p.ttsRateSystem = value.toFloatOrNull() ?: p.ttsRateSystem
-            "ttsRateBuiltin" -> p.ttsRateBuiltin = value.toFloatOrNull() ?: p.ttsRateBuiltin
             "ttsPitch" -> { p.ttsPitch = value.toFloatOrNull() ?: p.ttsPitch; svc()?.applySpeakerVoice() }
             "voiceMood" -> {
                 VoiceMood.entries.firstOrNull { it.name == value }?.let { mood ->
                     p.ttsRateSystem = mood.rate
-                    p.ttsRateBuiltin = mood.rate
                     p.ttsPitch = mood.pitch
                     svc()?.applySpeakerVoice()
                 }
             }
             "ttsSentencePauseMs" -> p.ttsSentencePauseMs = value.toIntOrNull() ?: p.ttsSentencePauseMs
-            "ttsBuiltinBoost" -> p.ttsBuiltinBoost = value.toFloatOrNull() ?: p.ttsBuiltinBoost
-            "ttsNormalize" -> p.ttsNormalize = b()
-            "ttsClarity" -> p.ttsClarity = b()
-            "ttsFastMode" -> p.ttsFastMode = b()
-            "ttsPreload" -> p.ttsPreload = b()
             "bargeIn" -> p.bargeIn = b()
             "ttsAutoVolume" -> p.ttsAutoVolume = b()
             "timerVolume" -> p.timerVolume = value.toFloatOrNull() ?: p.timerVolume

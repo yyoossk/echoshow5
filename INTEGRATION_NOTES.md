@@ -1,10 +1,11 @@
 # 統合版「エコーショー5＋ミューズ」組み立てメモ
 
-ビルドタグ: **20261201-0613**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
+ビルドタグ: **20261201-0806**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
 成果物: `~/workspace/muse-echo-show/MuseHome.apk`（20261129-1647 のリリース途中から資産名は MuseHome.apk。旧名 EchoShow5Muse.apk のファイルが残っていても、それは旧版）
-- サイズ: 99,791,422 バイト
-- SHA-256: `5ecdf9932fdad4b072d525c26da8da26983d914e17cf56d03bc4a0ad4e84a1cc`
-- versionCode 27 / versionName 0.3.27
+- サイズ: 45,362,482 バイト
+- SHA-256: `1783d56cf81939a27f36d4225bf0de133379dfde31d74997b2b0742624236b9d`
+- versionCode 28 / versionName 0.3.28
+- 前版 (20261201-0613): 単体版 0534（TTS パック v2）と 0604（ボタン開始の自動停止）を移植した版。サイズ 99,791,422 バイト / SHA-256 `5ecdf9932fdad4b072d525c26da8da26983d914e17cf56d03bc4a0ad4e84a1cc`（versionCode 27 / versionName 0.3.27）
 - 前版 (20261201-0521): 単体版 0455 の2件（設定の折りたたみ式の節・サービス再起動）を移植した版。サイズ 99,791,418 バイト / SHA-256 `054294c8a45408b288a3641b6de047ddaabf9453447e550e5f914b52673e4f94`（versionCode 26 / versionName 0.3.26）
 - 前版 (20261201-0414): 単体版 0352 のペアリング情報書き出し (PairingExport) を移植しただけの版。サイズ 99,791,418 バイト / SHA-256 `8d27b8bc2e49a78ef0630b8fd0a021a8ca272190b0f1793a4c2962250ee749a5`（versionCode 25 / versionName 0.3.25）
 - 前版 (20261201-0316): 単体版 0239 の GATT サーバー開始手順の多段化を移植しただけの版。サイズ 99,791,418 バイト / SHA-256 `6eaae95d78d8cacbd2c81b0330e8cad7b8119bdb9c6d68f9e8922e81ace7bee3`（versionCode 24 / versionName 0.3.24）
@@ -32,6 +33,14 @@
 - 元プロジェクト `~/workspace/muse-echo-ja/` と単体版 `~/workspace/echoshow5-app/` は無変更。本ツリーは work/ のコピー。
 
 ## 変更内容
+
+### 内蔵音声の全削除とダウンロード表示の2行化（20261201-0806 で追加）
+単体版の2コミット（e35829f: ダウンロード進捗の2行表示、a1438d9: 内蔵 TTS の全削除）を移植した版。内蔵音声（MeloTTS）は v1・v2 両パックとも実機で読みが全く正しくなかったため、ユーザーの指示で機能ごと削除した（単体版と同じ判断）。
+- **ダウンロード表示の2行化**: ネイティブ設定のウェイクワードモデル行で、進捗を「ダウンロード中… N%」と DownloadEta の詳細（速さ・残り時間）の2行に分けた（単体版 e35829f の SetupPanel 分のみ。WakeModelGate は統合版に無い）。TTS モデル行は下記の削除で消滅。
+- **内蔵 TTS の全削除**（単体版 a1438d9 と同一内容）: `NeuralVoice` / `TtsModel` と内蔵専用ファイル（BuiltinFastMode / ClarityFilter / LoudnessNorm / ReadingDictionary / SynthCache / VoiceSelfTest）とそのテストを削除。app/build.gradle.kts から sherpa-onnx AAR の依存と取得・照合タスクを外し（libs の AAR 実ファイルも削除）、マニフェストの `<queries>` 項目も削除。エンジン選択は自動／システムのみになり、保存済みの「BUILTIN」は AUTO にフォールバックする（TtsRouting）。文分割は `SentenceSplit` として残した。ModelBackup はウェイクワードモデルだけが対象。StorageSpace から TTS 分の見積もりを除去。Prefs から内蔵系キーを削除（旧設定ファイルの読み込みは従来どおり可能）。
+- **統合版側の追随**: `ui/MuseSettingsBridge.kt` から内蔵系の読み書き（builtinVoice / builtinModel / ttsRateBuiltin / ttsBuiltinBoost / ttsNormalize / ttsClarity / ttsFastMode / ttsPreload）を外し、ttsEngineOptions は自動／システムのみ、voiceMood は VoiceMood.match(rateSystem, pitch) に追随。同梱ダッシュボードページ（assets/dashboard/index.html）の音声セクションからも内蔵の声・ブースト・正規化・明瞭化・高速・先読み・内蔵の速さの項目を外し、注意書きをシステム音声前提の文言に差し替えた（両スクリプトとも node --check 合格、ページ内の builtin／内蔵の残存は0件）。試し読みボタンは残し、システム経路のみで動く。docs/JA_TTS.md は単体版と同じ削除告知（二言語）に差し替え。
+- **保持した統合版固有要素**: ダッシュボードとその設定パネルの構造、MuseSettingsBridge の残りの項目、BrightnessPolicy（0018 設計。GadgetService への単体版パッチは明るさ部分に触れず適用できた）、ペアリング情報の書き出し、PhoneUpload／QR アップロード、記事ビューア、統合版独自の自動更新（update/GithubUpdate.kt 無変更）には一切触れていない。
+- 検証: `runUnitTestsDirect` **283 件全て合格**（従来 318 件。削除した内蔵系テストクラス分が減った。ログ: test-port17.log）。`assembleDebug -PbuildTag=20261201-0806` 成功（ログ: build-port17.log）。APK 検証は上記ヘッダ参照。**実機で要確認（未検証）**: Echo で日本語のシステム音声が無い場合に字幕のみになること、ダッシュボード設定の音声セクションの表示と保存、ウェイクワードモデルのダウンロード表示がはみ出さないこと。
 
 ### 内蔵音声パック v2 差し替えとボタン開始ターンの自動終了（20261201-0613 で追加）
 単体版 20261201-0534（コミット 4b039a8、BUILD_REPORT §36）と 20261201-0604（コミット 21143d5、BUILD_REPORT §37）の2件を移植した版。

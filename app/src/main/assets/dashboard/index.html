@@ -2,11 +2,12 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>ふたりの時間 - Echo Show 5 フロントエンド</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:100%;height:100%;background:#000;overflow:hidden;font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
+body,button,a,input,textarea,label{touch-action:manipulation}
 #viewport{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
 #stage{position:relative;width:960px;height:480px;flex:none;transform-origin:center center;overflow:hidden;background:#0b1530;color:#fff}
 .screen{position:absolute;inset:0;display:none}
@@ -165,9 +166,13 @@ button{font-family:inherit;cursor:pointer}
 #fplistpop .fpp-new input{flex:1;background:#1a2a55;border:1px solid #4662a8;color:#fff;border-radius:10px;padding:10px 12px;font-size:14.5px}
 #fplistpop .fpp-new button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-size:14px;cursor:pointer}
 #daypop{position:absolute;inset:0;z-index:40;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
-#daypop .dp-card, #fplistpop .dp-card{width:520px;max-height:400px;overflow:auto;background:rgba(14,18,36,.94);border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:16px 20px;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,.5)}
-#daypop .dp-head, #fplistpop .dp-head{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:800;margin-bottom:10px}
-#daypop .dp-head button, #fplistpop .dp-head button{background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:8px 18px;font-size:13.5px;cursor:pointer}
+#daypop .dp-card, #fplistpop .dp-card, #prefpop .dp-card{width:520px;max-height:400px;overflow:auto;background:rgba(14,18,36,.94);border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:16px 20px;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+#daypop .dp-head, #fplistpop .dp-head, #prefpop .dp-head{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:800;margin-bottom:10px}
+#daypop .dp-head button, #fplistpop .dp-head button, #prefpop .dp-head button{background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:8px 18px;font-size:13.5px;cursor:pointer}
+#prefpop{position:absolute;inset:0;z-index:70;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
+#prefpop .pf-row{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.1);color:#fff;font-size:15.5px;padding:10px 2px;cursor:pointer}
+#prefpop .pf-row.sel{background:#2e7d68;border-radius:8px;font-weight:700}
+.prefpick{display:block;width:100%;margin-top:6px;background:#1a2a55;border:1px solid #4662a8;color:#fff;border-radius:10px;padding:11px 12px;font-size:15.5px;line-height:1.5;text-align:left;cursor:pointer}
 #daypop .dp-row{display:flex;align-items:baseline;gap:10px;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,.1);font-size:15px}
 #daypop .dp-row:last-child{border-bottom:none}
 #daypop .dp-time{color:#ffcf87;font-weight:700;min-width:52px}
@@ -471,6 +476,12 @@ button{font-family:inherit;cursor:pointer}
       <div id="dp-list"></div>
     </div>
   </div>
+  <div id="prefpop" style="display:none">
+    <div class="dp-card">
+      <div class="dp-head"><span>都道府県を選ぶ</span><button id="prefpop-close" type="button">とじる</button></div>
+      <div id="prefpop-list"></div>
+    </div>
+  </div>
   <button id="gear" title="設定">⚙</button>
   <button id="micbtn" title="聞き取り">🎤</button>
   <div id="toast"></div>
@@ -505,7 +516,7 @@ button{font-family:inherit;cursor:pointer}
     <div class="row"><button id="btn-newsadd" type="button">タグを追加</button></div>
     <h3 class="psec">天気の地域</h3>
     <label>場所の名前（天気の見出し）<input id="in-locname" placeholder="例：板橋区"></label>
-    <label>都道府県（天気の場所は、選んだ都道府県の県庁所在地になります）<select id="in-pref"></select></label>
+    <label>都道府県（天気の場所は、選んだ都道府県の県庁所在地になります）<button id="in-pref" type="button" class="prefpick" data-pref-idx="12">東京都</button></label>
     </div>
     <div class="tabpage" id="tab-music" style="display:none">
     <h3 class="psec">音楽ファイルプレイヤー</h3>
@@ -531,7 +542,7 @@ button{font-family:inherit;cursor:pointer}
     <p class="lead">ようこそ。最初に天気を表示するために、お住まいの地域を教えてください。ついでに、最初に設定しておくと楽なものも並べてあります。どれも空欄のままで大丈夫で、あとから⚙設定でいつでも変えられます。</p>
     <h3>天気の地域</h3>
     <label>都道府県
-      <select id="wz-pref"></select>
+      <button id="wz-pref" type="button" class="prefpick" data-pref-idx="12">東京都</button>
     </label>
     <h3>呼びかけ</h3>
     <label>ウェイクワード（この言葉で呼びかけると聞き取り画面になります）<input id="wz-wakeword" placeholder="アレクサ"></label>
@@ -592,6 +603,10 @@ function fit(){
   stage.style.transform = "scale(" + s + ")";
 }
 window.addEventListener("resize", fit); fit();
+window.addEventListener("load", fit);
+window.addEventListener("orientationchange", fit);
+setTimeout(fit, 300); setTimeout(fit, 1000);
+if (window.visualViewport) window.visualViewport.addEventListener("resize", fit);
 if (navigator.wakeLock && navigator.wakeLock.request) {
   navigator.wakeLock.request("screen").catch(function(){});
 }
@@ -1745,7 +1760,44 @@ function extractCover(blob){
       if (c4) return c4;
       return embeddedId3Cover(u8) || oggCover(u8);
     } catch(e){ return null; }
-  }).catch(function(){ return null; });
+  }).catch(function(){ return null; }).then(function(cover){
+    /* 取り出したカバーは保存・表示の前に必ず縮小を通す。 */
+    return downscaleCover(cover);
+  });
+}
+
+/* カバー画像は最大辺384pxに縮小してから保存・表示する。フルサイズの
+   カバーを一覧の行ごとにデコードすると古い WebView では重いため。
+   縮小が要らない・できない場合は元の Blob をそのまま返す（同一オブジェクト）。 */
+var COVER_MAX = 384;
+function coverTargetSize(w, h){
+  var m = Math.max(w || 0, h || 0);
+  if (!m || m <= COVER_MAX) return [w, h];
+  var s = COVER_MAX / m;
+  return [Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s))];
+}
+function downscaleCover(blob){
+  if (!blob) return Promise.resolve(null);
+  return new Promise(function(res){
+    var url = null;
+    try { url = URL.createObjectURL(blob); } catch(e){ res(blob); return; }
+    var img = new Image();
+    img.onload = function(){
+      try {
+        var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        var t = coverTargetSize(w, h);
+        if (t[0] === w && t[1] === h) { URL.revokeObjectURL(url); res(blob); return; }
+        var cv = document.createElement("canvas");
+        cv.width = t[0]; cv.height = t[1];
+        cv.getContext("2d").drawImage(img, 0, 0, t[0], t[1]);
+        URL.revokeObjectURL(url);
+        if (cv.toBlob) cv.toBlob(function(b){ res(b || blob); }, "image/jpeg", 0.85);
+        else res(blob);
+      } catch(e){ try { URL.revokeObjectURL(url); } catch(e2){} res(blob); }
+    };
+    img.onerror = function(){ try { URL.revokeObjectURL(url); } catch(e){} res(blob); };
+    img.src = url;
+  });
 }
 
 /* --- 保存（IndexedDB） --- */
@@ -1854,6 +1906,7 @@ function fpRender(){
     var thumb;
     if (it.coverUrl) {
       thumb = document.createElement("img"); thumb.className = "fthumb"; thumb.src = it.coverUrl; thumb.alt = "";
+      thumb.loading = "lazy"; thumb.decoding = "async";
     } else {
       thumb = document.createElement("span"); thumb.className = "fthumbdiv";
       thumb.style.background = fpCoverFor(it.name); thumb.textContent = initials(it.name);
@@ -2017,6 +2070,14 @@ function libMergePhone(){
         t.coverBlob = hit.cover;
         try { t.coverUrl = safeUrl(hit.cover); } catch(e){}
         fpRender();
+        /* 旧版がフルサイズで保存したカバーは、一度だけ縮小して保存し直す。 */
+        downscaleCover(hit.cover).then(function(small){
+          if (!small || small === hit.cover) return;
+          t.coverBlob = small;
+          try { t.coverUrl = safeUrl(small); } catch(e){}
+          idbPut("covers", { id: pt.id, cover: small });
+          fpRender();
+        });
         return;
       }
       fetch(phoneTrackUrl(info, pt.id)).then(function(r){ return r.blob(); }).then(function(b){
@@ -2057,6 +2118,16 @@ function libLoad(){
       try { t.url = safeUrl(r.blob); } catch(e){}
       try { if (r.cover) t.coverUrl = safeUrl(r.cover); } catch(e){}
       lib.push(t);
+      if (r.cover) {
+        /* 旧版がフルサイズで保存したカバーは、一度だけ縮小して保存し直す。 */
+        downscaleCover(r.cover).then(function(small){
+          if (!small || small === r.cover) return;
+          t.coverBlob = small;
+          try { t.coverUrl = safeUrl(small); } catch(e){}
+          idbPut("tracks", { id: t.id, name: t.name, blob: t.blob, cover: small, fav: t.fav, lists: t.lists, addedAt: t.addedAt });
+          fpRender();
+        });
+      }
       if (!r.cover && r.blob) {
         extractCover(r.blob).then(function(cover){
           if (!cover) return;
@@ -2526,8 +2597,7 @@ var panel = document.getElementById("panel");
 document.getElementById("gear").addEventListener("click", function(){
   document.getElementById("in-locname").value = store.locName || "";
   buildGarbageRows("in-garbage-rows", store.garbage || GARBAGE_DEFAULT);
-  fillPrefSelect(document.getElementById("in-pref"));
-  document.getElementById("in-pref").selectedIndex = prefIndexOf(store);
+  prefPickSet(document.getElementById("in-pref"), prefIndexOf(store));
   var _cn = document.getElementById("in-charname"); if (_cn) _cn.value = store.charName || "";
   var _ww = document.getElementById("in-wakeword"); if (_ww) _ww.value = store.wakeWord || "";
   var _wo = document.getElementById("in-wakeon"); if (_wo) _wo.checked = store.wakeOn !== "0";
@@ -2555,7 +2625,7 @@ document.getElementById("btn-newsadd").addEventListener("click", function(){
 document.getElementById("btn-save").addEventListener("click", function(){
   store.locName = document.getElementById("in-locname").value.trim();
   store.garbage = readGarbageRows("in-garbage-rows");
-  var _pp = PREFS[document.getElementById("in-pref").selectedIndex] || PREFS[12];
+  var _pp = PREFS[prefPickIndex(document.getElementById("in-pref"))] || PREFS[12];
   store.lat = String(_pp[1]); store.lon = String(_pp[2]); store.pref = _pp[0];
   var _cn2 = document.getElementById("in-charname"); if (_cn2) store.charName = _cn2.value.trim();
   var _ww2 = document.getElementById("in-wakeword"); if (_ww2) store.wakeWord = _ww2.value.trim();
@@ -2592,10 +2662,45 @@ var PREFS = [
   ["佐賀県",33.25,130.30],["長崎県",32.74,129.87],["熊本県",32.79,130.74],["大分県",33.24,131.67],
   ["宮崎県",31.91,131.42],["鹿児島県",31.59,130.56],["沖縄県",26.21,127.68]
 ];
-function fillPrefSelect(sel){
-  if (!sel || sel.options.length) return;
-  PREFS.forEach(function(p){ var o = document.createElement("option"); o.textContent = p[0]; sel.appendChild(o); });
+/* 都道府県ピッカー: 古い WebView ではネイティブのセレクトのドロップダウンが
+   使えないため、ページ内リストで選ぶ。選択中の都道府県はボタン
+   (class=prefpick) の data-pref-idx に保持する。 */
+var prefPickTarget = null;
+function prefPickSet(btn, idx){
+  if (!btn) return;
+  btn.setAttribute("data-pref-idx", String(idx));
+  btn.textContent = PREFS[idx][0];
 }
+function prefPickIndex(btn){
+  if (!btn) return 12;
+  var i = parseInt(btn.getAttribute("data-pref-idx") || "", 10);
+  return (isNaN(i) || i < 0 || i >= PREFS.length) ? 12 : i;
+}
+function prefPickOpen(btn){
+  prefPickTarget = btn;
+  var cur = prefPickIndex(btn);
+  var list = document.getElementById("prefpop-list");
+  list.innerHTML = "";
+  PREFS.forEach(function(p, i){
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "pf-row" + (i === cur ? " sel" : "");
+    b.textContent = p[0];
+    b.addEventListener("click", function(){
+      if (prefPickTarget) prefPickSet(prefPickTarget, i);
+      prefPickClose();
+    });
+    list.appendChild(b);
+  });
+  document.getElementById("prefpop").style.display = "flex";
+}
+function prefPickClose(){
+  document.getElementById("prefpop").style.display = "none";
+  prefPickTarget = null;
+}
+document.getElementById("in-pref").addEventListener("click", function(){ prefPickOpen(this); });
+document.getElementById("wz-pref").addEventListener("click", function(){ prefPickOpen(this); });
+document.getElementById("prefpop-close").addEventListener("click", prefPickClose);
 function prefIndexOf(st){
   var i;
   if (st.pref) { for (i = 0; i < PREFS.length; i++) if (PREFS[i][0] === st.pref) return i; }
@@ -2605,17 +2710,14 @@ function prefIndexOf(st){
 }
 function openWizard(){
   var sel = document.getElementById("wz-pref");
-  if (!sel.options.length) {
-    PREFS.forEach(function(p){
-      var o = document.createElement("option");
-      o.textContent = p[0]; sel.appendChild(o);
-    });
+  if (!sel.getAttribute("data-pref-init")) {
+    sel.setAttribute("data-pref-init", "1");
     var clat = parseFloat(cfg("lat")) || 35.68, clon = parseFloat(cfg("lon")) || 139.69, best = 12, bd = 1e18;
     PREFS.forEach(function(p, i){
       var d = (p[1]-clat)*(p[1]-clat) + (p[2]-clon)*(p[2]-clon);
       if (d < bd) { bd = d; best = i; }
     });
-    sel.selectedIndex = best;
+    prefPickSet(sel, best);
   }
   document.getElementById("wz-wakeword").value = cfg("wakeWord");
   document.getElementById("wz-wakeon").checked = store.wakeOn !== "0";
@@ -2637,8 +2739,7 @@ function openWizard(){
 }
 function closeWizard(){ document.getElementById("wizard").classList.remove("on"); }
 document.getElementById("wz-save").addEventListener("click", function(){
-  var sel = document.getElementById("wz-pref");
-  var p = PREFS[sel.selectedIndex] || PREFS[12];
+  var p = PREFS[prefPickIndex(document.getElementById("wz-pref"))] || PREFS[12];
   store.lat = String(p[1]); store.lon = String(p[2]);
   store.pref = p[0];
   store.locName = p[0];
@@ -2714,11 +2815,9 @@ function mToggle(key, label, desc, on){
   if (desc) h += '<p class="note" style="margin-top:2px">' + mEsc(desc) + '</p>';
   return h;
 }
-function mPrefSelect(lat, lon){
+function mPrefPick(lat, lon){
   var idx = prefIndexOf({ lat: lat, lon: lon });
-  var h = '<label>都道府県（天気の場所は県庁所在地になります）<select data-mtext="weatherPref">';
-  PREFS.forEach(function(p, i){ h += '<option' + (i === idx ? ' selected' : '') + '>' + mEsc(p[0]) + '</option>'; });
-  return h + '</select></label>';
+  return '<label>都道府県（天気の場所は県庁所在地になります）<button type="button" class="prefpick" data-mtext="weatherPref" data-pref-idx="' + idx + '">' + mEsc(PREFS[idx][0]) + '</button></label>';
 }
 function mText(key, label, value, placeholder){
   return '<label>' + mEsc(label) + '<input data-mtext="' + key + '" value="' + mEsc(value) + '"' +
@@ -2754,6 +2853,11 @@ function mEnergySel(x){
     if (d < bd) { bd = d; best = e.v; }
   });
   return best;
+}
+function mBrightNote(mode){
+  if (mode === "auto") return "部屋の明るさに合わせて、アプリが自動で調整します。暗い所では暗く、明るい所では明るく。";
+  if (mode === "manual") return "下のスライダーで決めた明るさに固定します。";
+  return "端末の明るさ設定に従います。端末に明るさの自動調整があれば、それが効きます。";
 }
 function mSensDesc(v, phrase){
   if (v === "LOW") return '近距離ではっきりした "' + phrase + '" が必要です。誤作動が一番少ないです。';
@@ -2838,22 +2942,9 @@ function museBuildHtml(s){
   h += '<p class="note" id="ms-voice-status">' + mEsc(s.voiceStatus) + '</p>';
   h += '<label>読み上げエンジン</label>';
   h += mChoices("ttsEngine", s.ttsEngineOptions, s.ttsEngine);
-  h += mNote("自動は、日本語のシステム音声があるときはそれを使い、無いときは内蔵の声（MeloTTS）で読み上げます。内蔵の声は、端末に日本語の音声が無くても読み上げられます。");
-  if (!s.systemJapanese && !s.builtinModel) {
-    h += mNote("この端末には日本語の読み上げ音声がありません。このままでは Muse の返事は字幕だけで、声は出ません。内蔵モデルはネイティブ設定（ミューズエコー画面の設定）からダウンロードできます。");
-  }
-  if (s.ttsEngine !== "SYSTEM" || (!s.systemJapanese && !s.builtinModel)) {
-    h += '<label>内蔵の声</label>';
-    h += mChoices("builtinVoice", s.builtinVoiceOptions, s.builtinVoice);
-    h += mNote(s.builtinModel ? "内蔵モデル：あり" : "内蔵モデル：なし（ネイティブ設定からダウンロードしてください）");
-    h += '<label>内蔵音声の音量ブースト</label>';
-    h += mChoices("ttsBuiltinBoost",
-      [{v:"1",label:"なし"},{v:"1.5",label:"1.5倍"},{v:"2",label:"2倍"},{v:"3",label:"3倍"}],
-      String(s.ttsBuiltinBoost));
-    h += mToggle("ttsNormalize", "内蔵音声の音量をそろえる", "文ごとに音量が上下しないよう、文の音量を平均に寄せます", s.ttsNormalize);
-    h += mToggle("ttsClarity", "内蔵音声をはっきりさせる", "高い音を少し強めて、声を聞き取りやすくします", s.ttsClarity);
-    h += mToggle("ttsFastMode", "内蔵音声の高速モード", "速さ優先で合成します（声が少し速くなります）。遅い端末で返事が遅いときに", s.ttsFastMode);
-    h += mToggle("ttsPreload", "内蔵の声を先読みする", "起動時に内蔵の声を読み込んで、最初の返事を速くします（メモリを使います）", s.ttsPreload);
+  h += mNote("読み上げは端末の音声合成（システムの声）で行います。自動は、日本語の音声があるときだけ読み上げます。");
+  if (!s.systemJapanese) {
+    h += mNote("この端末には日本語の読み上げ音声がありません。このままでは Muse の返事は字幕だけで、声は出ません。読み上げるには、端末に日本語の音声合成（TTS）アプリをインストールしてください。");
   }
   h += '<label>読み上げの声</label>';
   if (s.ttsVoices && s.ttsVoices.length > 1) {
@@ -2869,11 +2960,7 @@ function museBuildHtml(s){
   h += mChoices("ttsRateSystem",
     [{v:"0.75",label:"0.75倍"},{v:"1",label:"1.0倍（普通）"},{v:"1.25",label:"1.25倍"},{v:"1.5",label:"1.5倍"}],
     String(s.ttsRateSystem));
-  h += '<label>内蔵音声の速さ</label>';
-  h += mChoices("ttsRateBuiltin",
-    [{v:"0.75",label:"0.75倍"},{v:"1",label:"1.0倍（普通）"},{v:"1.25",label:"1.25倍"},{v:"1.5",label:"1.5倍"}],
-    String(s.ttsRateBuiltin));
-  h += '<label>読み上げの声の高さ（システムの声のみ）</label>';
+  h += '<label>読み上げの声の高さ</label>';
   h += mChoices("ttsPitch",
     [{v:"0.5",label:"0.5倍（低い）"},{v:"0.75",label:"0.75倍"},{v:"1",label:"1.0倍（普通）"},{v:"1.25",label:"1.25倍"},{v:"1.5",label:"1.5倍（高い）"}],
     String(s.ttsPitch));
@@ -2928,7 +3015,12 @@ function museBuildHtml(s){
     [{v:"0.85",label:"小"},{v:"1",label:"中"},{v:"1.3",label:"大"}],
     String(s.captionSize));
   h += mToggle("comeToFront", "前面に出る", "Muse が何か表示したら他のアプリより前に出て、1分何もなければ戻ります", s.comeToFront);
-  h += mToggle("autoBrightness", "明るさ自動調整", "部屋の明るさに合わせます。暗い所では暗く、明るい所では明るく", s.autoBrightness);
+  h += '<label>画面の明るさ</label>';
+  h += mChoices("brightnessMode", s.brightnessModes || [], s.brightnessMode);
+  h += '<p class="note" id="ms-bright-note">' + mEsc(mBrightNote(s.brightnessMode)) + '</p>';
+  h += '<div class="row" id="ms-bright-slider"' + (s.brightnessMode === "manual" ? '' : ' style="display:none"') + '>' +
+    '<input type="range" min="5" max="100" step="1" value="' + (s.brightnessLevel || 50) + '" data-mrange="brightnessLevel" style="flex:1;accent-color:#2e7d68">' +
+    '<span id="ms-bright-pct" style="min-width:3.4em;text-align:right">' + (s.brightnessLevel || 50) + '%</span></div>';
   h += mToggle("guestMode", "ゲストモード", "予定・メモ・履歴・リマインダーを4時間隠します（上の目のボタンでも同じ）", s.guestOn);
   h += mToggle("laptopNotifications", "ノートPCの通知", "ノートPCの通知を小さく表示します（おやすみ時間とゲストモードでは表示しません）", s.laptopNotifications);
   if (s.laptopNotifications) {
@@ -2955,7 +3047,7 @@ function museBuildHtml(s){
   h += mToggle("timerCountdownVoice", "タイマーの最後を声でカウントダウン", "タイマーが終わる3秒前から「三、二、一」と声で数えます（おやすみ時間中は数えません）", s.timerCountdownVoice);
   /* 天気の場所 */
   h += mSec("天気の場所");
-  h += mPrefSelect(s.weatherLat, s.weatherLon);
+  h += mPrefPick(s.weatherLat, s.weatherLon);
   h += mSaveRow("weather");
   /* アップデート */
   h += mSec("アップデート");
@@ -3111,6 +3203,7 @@ museBoxEl.addEventListener("click", function(ev){
     if (pb) pb.style.display = (pb.style.display === "none") ? "" : "none";
     return;
   }
+  if (t.getAttribute("data-mtext") === "weatherPref") { prefPickOpen(t); return; }
   if (t.getAttribute("data-mqa-reset")) {
     if (museState) {
       museState.qaDefaults.forEach(function(a, i){
@@ -3136,6 +3229,11 @@ museBoxEl.addEventListener("click", function(ev){
     if (key === "background") { var bo = museState && mOptFind(museState.backgrounds, v); if (bo) mSetText("ms-bg-blurb", bo.blurb); }
     if (key === "nightScene") { var no = museState && mOptFind(museState.nightScenes, v); if (no) mSetText("ms-night-blurb", no.blurb + "。夜に画面が眠っている間の表示です。タップで起きます。"); }
     if (key === "blobEnergy") { var eo = mOptFind(M_ENERGY, v); if (eo) mSetText("ms-energy-note", eo.desc); }
+    if (key === "brightnessMode") {
+      mSetText("ms-bright-note", mBrightNote(v));
+      var bsl = document.getElementById("ms-bright-slider");
+      if (bsl) bsl.style.display = (v === "manual") ? "" : "none";
+    }
     if (key === "stillMin") setTimeout(musePollOnce, 400);
     return;
   }
@@ -3164,8 +3262,7 @@ museBoxEl.addEventListener("click", function(ev){
       }
       mMsg("quickActions", MuseBridge.setMuseSetting("quickActions", JSON.stringify(list)));
     } else if (saveKey === "weather") {
-      var _ps = document.querySelector('[data-mtext="weatherPref"]');
-      var _pv = PREFS[_ps ? _ps.selectedIndex : 12] || PREFS[12];
+      var _pv = PREFS[prefPickIndex(document.querySelector('[data-mtext="weatherPref"]'))] || PREFS[12];
       mMsg("weather", MuseBridge.setMuseSetting("weather", JSON.stringify({
         lat: String(_pv[1]), lon: String(_pv[2]) })));
     } else if (saveKey === "quietTimes") {
@@ -3218,6 +3315,11 @@ museBoxEl.addEventListener("click", function(ev){
 museBoxEl.addEventListener("change", function(ev){
   var t = ev.target;
   if (!t || !t.getAttribute) return;
+  var rk = t.getAttribute("data-mrange");
+  if (rk) {
+    MuseBridge.setMuseSetting(rk, t.value);
+    return;
+  }
   var vis = t.getAttribute("data-mpage-vis");
   if (vis) {
     MuseBridge.setMuseSetting("pageHidden",
@@ -3237,6 +3339,12 @@ museBoxEl.addEventListener("change", function(ev){
   } else {
     MuseBridge.setMuseSetting(key, t.checked ? "1" : "0");
   }
+});
+/* スライダーの％表示だけはドラッグ中にその場で追随させる（保存は change で） */
+museBoxEl.addEventListener("input", function(ev){
+  var t = ev.target;
+  if (!t || !t.getAttribute) return;
+  if (t.getAttribute("data-mrange") === "brightnessLevel") mSetText("ms-bright-pct", t.value + "%");
 });
 
 /* 状態表示だけを定期更新（入力中の欄は壊さない） */
@@ -3309,7 +3417,7 @@ function museCommitPending(){
   }
   var _ps2 = document.querySelector('[data-mtext="weatherPref"]');
   if (_ps2) {
-    var _pv2 = PREFS[_ps2.selectedIndex] || PREFS[12];
+    var _pv2 = PREFS[prefPickIndex(_ps2)] || PREFS[12];
     if (String(_pv2[1]) !== museState.weatherLat || String(_pv2[2]) !== museState.weatherLon) {
       MuseBridge.setMuseSetting("weather", JSON.stringify({
         lat: String(_pv2[1]), lon: String(_pv2[2]) }));
