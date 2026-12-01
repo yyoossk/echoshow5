@@ -1,10 +1,11 @@
 # 統合版「エコーショー5＋ミューズ」組み立てメモ
 
-ビルドタグ: **20261202-0537**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
+ビルドタグ: **20261202-0634**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
 成果物: `~/workspace/muse-echo-show/MuseHome.apk`（20261129-1647 のリリース途中から資産名は MuseHome.apk。旧名 EchoShow5Muse.apk のファイルが残っていても、それは旧版）
-- サイズ: 47,507,245 バイト
-- SHA-256: `27c1c2ccf5f508a6b37d80b9734ec08d9513606eace7b0c21b9ff7e956418c0f`
-- versionCode 34 / versionName 0.3.34
+- サイズ: 47,507,249 バイト
+- SHA-256: `43b02029b04f90477fe113263f6578251c14be899c89abec15356c30a189f9c6`
+- versionCode 35 / versionName 0.3.35
+- 前版 (20261202-0537): QR送信カメラの全カメラ試行＋回復可能エラーの再試行＋解像度フォールバック＋エラー種別表示。サイズ 47,507,245 バイト / SHA-256 `27c1c2ccf5f508a6b37d80b9734ec08d9513606eace7b0c21b9ff7e956418c0f`（versionCode 34 / versionName 0.3.34）
 - 前版 (20261202-0220): マイクは最初からオン＋無音は送信しない＋ダッシュボードのマイクボタン＋QRカメラ背面→前面フォールバック＋カメラ許可を初回に。サイズ 47,507,249 バイト / SHA-256 `d5f7967e52221004f1a8c4c3e1e7d4dc7aab18949db6f11100b8c91fc51e3982`（versionCode 33 / versionName 0.3.33）
 - 前版 (20261201-2345): アプリの自動送信を全削除＋ラジオ画面下部の点滅対策。サイズ 47,490,285 バイト / SHA-256 `d7ef79ab915995493a69a4e64c7dcebe3dc32f67f8cea8015e3a2cc5f6694077`（versionCode 32 / versionName 0.3.32）
 - 前版 (20261201-2249): ウェイクモデルの初回ダウンロード導線＋埋め込み設定への受け渡し追加＋おやすみ時間の既定オフ＋マイクオフ表示＋聞き取り理由の表示。サイズ 47,621,473 バイト / SHA-256 `44e8064587ec765f7e8ac986190a57191e2352689879193a228b5b4932b0e9bf`（versionCode 31 / versionName 0.3.31）
@@ -37,6 +38,13 @@
 - minSdk 26 / targetSdk 34 / native-code: arm64-v8a + armeabi-v7a（両対応）
 - 署名: デバッグ署名（muse-echo-ja と同じ扱い）
 - 元プロジェクト `~/workspace/muse-echo-ja/` と単体版 `~/workspace/echoshow5-app/` は無変更。本ツリーは work/ のコピー。
+
+## 20261202-0634 の変更（QR送信カメラ：ダイアログ内で画面を見つけられず起動しなかった真因の修正）
+- **真因の確定**: タブレット実機で「QRコードで送る」を開くと「カメラを起動できませんでした」（接尾辞なし）と出た。この文言を出すのはコード中 `QrCameraPreview` の `activity == null` 分岐だけで、`LocalContext.current as? ComponentActivity` が、ダイアログ内の合成ではテーマ付き ContextWrapper を返すため null になっていた。つまりカメラは一度も試されておらず、QR 機能を追加した当初からのバグで、タブレットが初の実機テストだった。
+- **修正**: `Context.findActivity()` を追加し、ContextWrapper の baseContext をたどって Activity を探すようにした。チェーン走査は純粋な総称関数 `findInWrapperChain` に切り出し、`QrCameraAttemptTest` に3件追加（開始点自体が一致／ラッパー越しに到達／一致なしで null）。見つけた Activity を ComponentActivity として `bindToLifecycle` と `cameraState.observe` に使う（MainActivity は ComponentActivity）。
+- **文言の分離**: それでも画面が見つからない場合は「画面が見つからなかったため、カメラを起動できませんでした」と出し、カメラ自体の失敗とは区別する。
+- **監査結果**: アプリ全体で `as? ComponentActivity` / `as? Activity` のキャストはこの1箇所だけだった。受け取りダイアログ（IP 取得・外部ファイル置き場・サービス開始）、送信ダイアログ（許可チェック・送信処理）、SetupPanel の LocalContext 利用はいずれも素の Context で足りる用途で、同じ失敗はしない。
+- 検証: `runUnitTestsDirect` **OK (323 tests)**（従来 320 ＋ 3）。同梱ダッシュボードページは無変更（APK と md5 一致を確認）。**実機で要確認（未検証）**: タブレットで「QRコードで送る」のカメラが起動し、読み取りできること。
 
 ## 20261202-0537 の変更（QR送信カメラ：全カメラ試行＋回復可能エラーの再試行＋解像度フォールバック＋エラー種別表示）
 - **実機診断の確定（タブレットで「QRコードで送る」のカメラが開けない件）**: 0220 を入れた実機で、ダイアログに CameraState 経由の「カメラを開けませんでした」が出た。つまり CameraX はカメラを見つけてバインドできたが、カメラ本体のオープンに失敗し、従来コードはその1台で諦めていた（ユーザーのタブレットにカメラがあることは事実として確定）。
