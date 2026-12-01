@@ -1,0 +1,377 @@
+package com.rusty.museecho.ui
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Message
+import android.view.ViewGroup
+import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
+import com.rusty.museecho.gadget.VoiceGate
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/**
+ * Navigation between the two root screens of the integrated app, plus the
+ * one-shot requests that cross between them. The dashboard page talks to
+ * native through the MuseBridge JavascriptInterface (DashboardScreen); the
+ * integrated root (IntegratedRoot) collects [root] and the event counters.
+ */
+object DashboardNav {
+    enum class Root { DASHBOARD, MUSE }
+
+    val root = MutableStateFlow(Root.MUSE)
+
+    /** Incremented each time the dashboard reports its setup was completed/closed. */
+    val configuredEvents = MutableStateFlow(0)
+
+    /** Incremented when the first-run muse settings panel is closed (either button). */
+    val firstRunClosedEvents = MutableStateFlow(0)
+
+    /** A dashboard page mode ("dash"/"music"/"radio") waiting to be shown. */
+    @Volatile
+    private var pendingPageMode: String? = null
+
+    fun openMuse() {
+        root.value = Root.MUSE
+    }
+
+    fun openDashboard() {
+        root.value = Root.DASHBOARD
+    }
+
+    /**
+     * Switch to the dashboard and have its page show [mode] — used by the
+     * pager rendered on the muse-echo screen. The mode is also kept as
+     * pending so DashboardScreen can apply it if the page is still loading.
+     */
+    fun goDashboardPage(mode: String) {
+        pendingPageMode = mode
+        root.value = Root.DASHBOARD
+        DashboardWebViewHolder.webView?.let { wv ->
+            wv.post { wv.evaluateJavascript("if (window.show) show('$mode')", null) }
+        }
+    }
+
+    fun consumePendingPageMode(): String? {
+        val m = pendingPageMode
+        pendingPageMode = null
+        return m
+    }
+
+    fun dashboardConfigured() {
+        configuredEvents.value += 1
+    }
+
+    fun firstRunMuseClosed() {
+        firstRunClosedEvents.value += 1
+    }
+
+    /** Ask the dashboard page to open its settings panel (the gear button). */
+    fun openDashboardSettings() {
+        val wv = DashboardWebViewHolder.webView ?: return
+        wv.post {
+            wv.evaluateJavascript(
+                "(function(){var g=document.getElementById('gear'); if(g) g.click();})()",
+                null,
+            )
+        }
+    }
+}
+
+/** The page side of the bridge: window.MuseBridge in the dashboard page. */
+class MuseBridge(context: Context) {
+    private val settings = MuseSettingsBridge(context)
+
+    @JavascriptInterface
+    fun openMuse() = DashboardNav.openMuse()
+
+    /** All muse-echo settings as JSON, for the dashboard settings panel's ミューズエコー tab. */
+    @JavascriptInterface
+    fun getMuseSettings(): String = settings.getSettingsJson()
+
+    /** Writes one muse-echo setting (same stores as the native SetupPanel). Returns a message or "". */
+    @JavascriptInterface
+    fun setMuseSetting(key: String, value: String): String = settings.setSetting(key, value)
+
+    /** Runs a muse-echo action (pairing, token page, tests, update…). Returns a message or "". */
+    @JavascriptInterface
+    fun museAction(action: String, arg: String): String = settings.runAction(action, arg)
+
+    /** Mic-off state only, for the dashboard home's mic toggle button. */
+    @JavascriptInterface
+    fun micOff(): Boolean = settings.micOff()
+
+    @JavascriptInterface
+    fun onScreen(mode: String) {
+        if (mode != VoiceGate.dashboardScreen) {
+            VoiceGate.dashboardScreen = mode
+            VoiceGate.refresh()
+        }
+    }
+
+    @JavascriptInterface
+    fun onAudioPlaying(playing: Boolean) {
+        if (playing != VoiceGate.audioPlaying) {
+            VoiceGate.audioPlaying = playing
+            VoiceGate.refresh()
+        }
+    }
+
+    @JavascriptInterface
+    fun onDashboardConfigured() = DashboardNav.dashboardConfigured()
+
+    /** The first-run muse settings panel was closed; advance the first-launch flow. */
+    @JavascriptInterface
+    fun onFirstRunMuseClosed() = DashboardNav.firstRunMuseClosed()
+}
+
+/**
+ * Holds the single dashboard WebView for the whole process, so the page
+ * (its localStorage, IndexedDB music library and JS state) survives root
+ * screen switches; only the view's attachment changes.
+ */
+object DashboardWebViewHolder {
+    @Volatile
+    var webView: WebView? = null
+        private set
+
+    /** Set by DashboardScreen while composed; starts the system file picker. */
+    @Volatile
+    var fileChooserStarter: ((Array<String>) -> Unit)? = null
+
+    @Volatile
+    private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
+
+    fun deliverFileResult(uris: List<Uri>) {
+        pendingFileCallback?.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray())
+        pendingFileCallback = null
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    fun get(context: Context): WebView {
+        webView?.let { return it }
+        synchronized(this) {
+            webView?.let { return it }
+            val wv = WebView(context)
+            wv.layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            wv.settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                @Suppress("DEPRECATION")
+                databaseEnabled = true
+                mediaPlaybackRequiresUserGesture = false
+                allowFileAccess = true
+                allowContentAccess = true
+                // The page does its own fit() scaling of a fixed 960x480
+                // stage, so the WebView must not add overview zoom: with
+                // these on, the Echo Show 5's old WebView double-scaled
+                // the page and clipped both edges.
+                loadWithOverviewMode = false
+                useWideViewPort = false
+                // The page plays phone-uploaded tracks from the loopback
+                // upload server (http://127.0.0.1:8932/...).
+                mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            }
+            wv.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    val url = request.url ?: return false
+                    // In-page asset loads stay in the WebView; real http(s)
+                    // navigations (news articles) open in the in-app
+                    // article viewer (ArticleViewer.kt), like the standalone
+                    // app, so the dashboard itself is never navigated away.
+                    if (url.scheme == "http" || url.scheme == "https") {
+                        ArticleState.open(url.toString())
+                        return true
+                    }
+                    return false
+                }
+            }
+            wv.webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(
+                    view: WebView,
+                    callback: ValueCallback<Array<Uri>>,
+                    params: FileChooserParams,
+                ): Boolean {
+                    // A folder input (webkitdirectory) needs the document
+                    // tree picker: the plain document picker has no "use
+                    // this folder" button, so a folder could never be
+                    // chosen. Mode 2 (MODE_OPEN_FOLDER) is what Chromium
+                    // reports for a webkitdirectory input; the public SDK
+                    // hides the constant (same route as the standalone).
+                    if (params.mode == 2) {
+                        callback.onReceiveValue(null)
+                        if (!com.rusty.museecho.dashboard.PhoneUpload.pickFolder()) {
+                            // No picker wired up: report the chooser as handled
+                            // with no result rather than leaving it dangling.
+                        }
+                        return true
+                    }
+                    pendingFileCallback?.onReceiveValue(null)
+                    pendingFileCallback = callback
+                    val types = params.acceptTypes?.filter { it.isNotBlank() }?.toTypedArray()
+                        ?.takeIf { it.isNotEmpty() } ?: arrayOf("*/*")
+                    val starter = fileChooserStarter
+                    if (starter == null) {
+                        deliverFileResult(emptyList())
+                        return true
+                    }
+                    runCatching { starter(types) }.onFailure { deliverFileResult(emptyList()) }
+                    return true
+                }
+
+                // Links with target=_blank: load them like normal links (the
+                // WebViewClient above routes http(s) into the article viewer).
+                override fun onCreateWindow(
+                    view: WebView,
+                    isDialog: Boolean,
+                    isUserGesture: Boolean,
+                    resultMsg: Message?,
+                ): Boolean {
+                    val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
+                    val temp = WebView(view.context)
+                    temp.webViewClient = object : WebViewClient() {
+                        override fun onPageStarted(v: WebView, url: String, favicon: Bitmap?) {
+                            if (url.startsWith("http")) {
+                                ArticleState.open(url)
+                            } else {
+                                view.loadUrl(url)
+                            }
+                            v.stopLoading()
+                            v.destroy()
+                        }
+                    }
+                    transport.webView = temp
+                    resultMsg.sendToTarget()
+                    return true
+                }
+            }
+            wv.addJavascriptInterface(MuseBridge(context), "MuseBridge")
+            // Phone upload (window.EchoBridge): start the LAN upload server
+            // and expose the same bridge surface as the standalone app. The
+            // page still detects MuseBridge and keeps its own speech
+            // recognition disabled.
+            com.rusty.museecho.dashboard.PhoneUpload.ensureStarted(context)
+            wv.addJavascriptInterface(
+                com.rusty.museecho.dashboard.EchoBridge(context),
+                "EchoBridge",
+            )
+            wv.loadUrl("file:///android_asset/dashboard/index.html")
+            webView = wv
+            return wv
+        }
+    }
+}
+
+/** The dashboard (Echo Show web page) as a full-screen composable. */
+@Composable
+fun DashboardScreen() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var fileCallbackArmed by remember { mutableStateOf(false) }
+    val fileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris -> DashboardWebViewHolder.deliverFileResult(uris) }
+
+    // Folder import for the phone-upload feature: the page's
+    // EchoBridge.pickFolder() lands here; the chosen tree is copied into
+    // the upload server's track storage by PhoneUpload.
+    val folderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val uri = result.data?.data
+        if (result.resultCode == android.app.Activity.RESULT_OK && uri != null) {
+            com.rusty.museecho.dashboard.PhoneUpload.importFolderTree(context, uri)
+        }
+    }
+
+    DisposableEffect(Unit) {
+        DashboardWebViewHolder.fileChooserStarter = { types ->
+            fileCallbackArmed = true
+            runCatching { fileLauncher.launch(types) }
+                .onFailure { DashboardWebViewHolder.deliverFileResult(emptyList()) }
+        }
+        com.rusty.museecho.dashboard.PhoneUpload.folderPickerStarter = {
+            runCatching {
+                val i = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                i.addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+                )
+                folderLauncher.launch(i)
+                true
+            }.getOrDefault(false)
+        }
+        onDispose {
+            DashboardWebViewHolder.fileChooserStarter = null
+            com.rusty.museecho.dashboard.PhoneUpload.folderPickerStarter = null
+        }
+    }
+
+    val webView = remember { DashboardWebViewHolder.get(context) }
+
+    // Backstop for the voice gate: the page pushes screen/playback changes
+    // through the bridge, but poll as well so a missed push can't leave the
+    // wake word listening over music (or silent on the home screen).
+    LaunchedEffect(webView) {
+        // A pager tap on the muse-echo screen may have asked for a page
+        // mode before this screen (re)composed; apply it once the page is up.
+        delay(600)
+        DashboardNav.consumePendingPageMode()?.let { m ->
+            webView.evaluateJavascript("if (window.show) show('$m')", null)
+        }
+        while (true) {
+            DashboardNav.consumePendingPageMode()?.let { m ->
+                webView.evaluateJavascript("if (window.show) show('$m')", null)
+            }
+            delay(2_500)
+            webView.evaluateJavascript(
+                "String(window.audioPlayingNow ? audioPlayingNow() : false)",
+            ) { result ->
+                val playing = result == "\"true\""
+                if (playing != VoiceGate.audioPlaying) {
+                    VoiceGate.audioPlaying = playing
+                    VoiceGate.refresh()
+                }
+            }
+            webView.evaluateJavascript(
+                "String(window.store && store.mode ? store.mode : 'dash')",
+            ) { result ->
+                val mode = result.trim('"')
+                if (mode.isNotEmpty() && mode != VoiceGate.dashboardScreen) {
+                    VoiceGate.dashboardScreen = mode
+                    VoiceGate.refresh()
+                }
+            }
+        }
+    }
+
+    AndroidView(
+        factory = { webView },
+        modifier = Modifier.fillMaxSize(),
+        onRelease = { v ->
+            // Detach without destroying: the holder keeps the page alive.
+            (v.parent as? ViewGroup)?.removeView(v)
+        },
+    )
+}

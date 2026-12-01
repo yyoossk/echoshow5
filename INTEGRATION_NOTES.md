@@ -1,10 +1,11 @@
 # 統合版「エコーショー5＋ミューズ」組み立てメモ
 
-ビルドタグ: **20261201-2345**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
+ビルドタグ: **20261202-0220**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
 成果物: `~/workspace/muse-echo-show/MuseHome.apk`（20261129-1647 のリリース途中から資産名は MuseHome.apk。旧名 EchoShow5Muse.apk のファイルが残っていても、それは旧版）
-- サイズ: 47,490,285 バイト
-- SHA-256: `d7ef79ab915995493a69a4e64c7dcebe3dc32f67f8cea8015e3a2cc5f6694077`
-- versionCode 32 / versionName 0.3.32
+- サイズ: 47,507,249 バイト
+- SHA-256: `d5f7967e52221004f1a8c4c3e1e7d4dc7aab18949db6f11100b8c91fc51e3982`
+- versionCode 33 / versionName 0.3.33
+- 前版 (20261201-2345): アプリの自動送信を全削除＋ラジオ画面下部の点滅対策。サイズ 47,490,285 バイト / SHA-256 `d7ef79ab915995493a69a4e64c7dcebe3dc32f67f8cea8015e3a2cc5f6694077`（versionCode 32 / versionName 0.3.32）
 - 前版 (20261201-2249): ウェイクモデルの初回ダウンロード導線＋埋め込み設定への受け渡し追加＋おやすみ時間の既定オフ＋マイクオフ表示＋聞き取り理由の表示。サイズ 47,621,473 バイト / SHA-256 `44e8064587ec765f7e8ac986190a57191e2352689879193a228b5b4932b0e9bf`（versionCode 31 / versionName 0.3.31）
 - 前版 (20261201-1756): ペアリング情報の QR 送信を単体版 1309 から移植。サイズ 47,587,877 バイト / SHA-256 `4f75663fc652bb62b0382497ca007c96453df9e6521320f33a56a0c51d769f78`（versionCode 30 / versionName 0.3.30）
 - 前版 (20261201-1428): GitHub 自動更新の有効化＋天気の場所の同期。サイズ 45,363,294 バイト / SHA-256 `d25ebfdad06b3093d76f0904df45e7f5d29541b94f08a9b73608d62e2912915d`（versionCode 29 / versionName 0.3.29）
@@ -35,6 +36,15 @@
 - minSdk 26 / targetSdk 34 / native-code: arm64-v8a + armeabi-v7a（両対応）
 - 署名: デバッグ署名（muse-echo-ja と同じ扱い）
 - 元プロジェクト `~/workspace/muse-echo-ja/` と単体版 `~/workspace/echoshow5-app/` は無変更。本ツリーは work/ のコピー。
+
+## 20261202-0220 の変更（マイクは最初からオン＋無音は送信しない＋マイクボタン＋QRカメラ修正＋カメラ許可を初回に）
+- **マイクの既定（ユーザー仕様 2026-12-02「最初からマイクオンで、ウェイクワードを言わないと反応しないように」）**: `Prefs.wakeWordEnabled` の既定を false → true（`Prefs.WAKE_WORD_ENABLED_DEFAULT` として定数化）、`Prefs.micOff` の既定 false も `Prefs.MIC_OFF_DEFAULT` として明示した。どちらのキーも書くのはユーザーのトグル操作だけなので、触ったことのない既存インストールにも新しい既定がそのまま効く（意図的にオフにした人の保存値は不変）。既定を固定する `MicDefaultsTest`（2件）を追加。おやすみ時間の既定オフ（2345）と統合版の音声ゲート（VoiceGate）は不変。
+- **無音は送信しない（ユーザー仕様「何も話してない場合はミューズに送信しないで」）**: 送信可否を純粋関数 `VoiceRecorder.shouldSend(spoke, pcmBytes)`（発話があった＆400ms 以上）に切り出し、`VoiceRecorder.stop()` の判定をそれに統一した。全ての録音経路（ウェイクワード／トークボタン／続きの聞き取り／バージイン／最大時間・最大容量の打ち切り）は `GadgetService.stopTalking` → `recorder.stop()` を通り、無音なら null になって `talk()` に進まないことをコード監査で確認した。`VoiceRecorderTest`（3件）で固定。キーボード入力やユーザーが作ったルーティン／クイックアクションのテキスト送信は録音ではないので対象外（従来どおり）。
+- **ダッシュボードのマイクボタン**: ページの `#micbtn` を「聞き取り画面を開く」からマイクのトグルに変更した。配置を右下（ページャーの下に隠れ、`show()` が全画面で消していたため実質押せなかった）から右上（設定ギアと同じ丸ボタン様式、ギアの左隣）へ移し、表示はダッシュ画面のみ。オフ時は減光＋赤い斜線（`#micbtn.off`）。書き込みは `MuseBridge.setMuseSetting("micOff", …)` → `MuseSettingsBridge.setSetting("micOff")` → `GadgetService.setMicOff`（ネイティブと同じ経路で Prefs＋聞き取り再適用）。状態の読み直しは専用の軽量 `MuseBridge.micOff()` を新設（設定 JSON の読みは設定タブ宛ての一回きりメッセージを消費してしまうため使わない）。設定 JSON にも `micOff` を追加した。ページのスクリプト2ブロックとも node --check 合格。jsdom で表示制御・トグル書き込み・ネイティブ側変更の反映を検証（logs/test-micbtn.js、全13項目合格）。
+- **ミューズ画面のマイクボタン**: MuseEchoApp のマイク切り替えを右上アイコン列から左上の状態行（StatusTray と MicWaveStrip の隣）へ移動した。トグル先は従来どおり `actions.setMicOff` → `GadgetService.setMicOff` → Prefs.micOff で、待機画面の「マイクはオフです」表示もそのまま連動する。
+- **QR送信カメラの修正（タブレットで「QRコードで送る」を押してもカメラが起動しない件）**: PairingQrUi のカメラ選択を背面固定（`DEFAULT_BACK_CAMERA`）から「背面→前面」のフォールバック（`hasCamera` で確認）に変更した。バインド成功でもカメラが開けない失敗は `CameraState` を購読してダイアログに日本語で表示する。映像フレームが6秒来なければ「カメラの映像が来ていません」と表示する（プロバイダの future が完了しない／HAL が固まる場合の無言の黒画面を排除）。許可拒否時の文案を「端末の設定で、このアプリの『カメラ』を許可」に明確化した。診断: 従来コードで無言になり得た経路は (1) 前面しか使えない端末で背面セレクタが解決できない、(2) バインド成功後のオープン失敗は CameraState でしか分からず誰も見ていなかった（黒画面＋「読み取り中…」のまま）、(3) プロバイダ初期化が完了しなければ永久に黒画面、の3つ。許可拒否には文案があったが「アプリの設定」と曖昧だった。
+- **カメラ許可を初回起動に（ユーザー指示「カメラの許可はアプリ許可時に。他の全ての許可も」）**: MainActivity の初回許可バッチ（`missingStartupPermissions`、起動のたびに未許可分をまとめて要求）に CAMERA を追加した。従来のバッチは RECORD_AUDIO（全API）、BLUETOOTH_SCAN / ADVERTISE / CONNECT（31+）、POST_NOTIFICATIONS（33+）で、カメラだけが QR ダイアログで遅延要求されていた。QR ダイアログ側の要求はフォールバックとして存置。特殊アクセス（REQUEST_INSTALL_PACKAGES の「不明なアプリのインストール」設定画面誘導、GithubUpdate）は実行時許可ではないので従来どおりバッチ外。BLUETOOTH / BLUETOOTH_ADMIN（〜30）は通常許可でインストール時に付与されるため対象外。
+- 検証: `runUnitTestsDirect` **OK (314 tests)**（従来 309 ＋ MicDefaultsTest 2 ＋ VoiceRecorderTest 3）。aapt2: package com.yyoo.echoshow5muse / versionCode 33 / versionName 0.3.33 / minSdk 26 / targetSdk 34 / native-code arm64-v8a＋armeabi-v7a。dex 内に BUILD_TAG `20261202-0220` を確認。同梱ページは APK と md5 一致。**実機で要確認（未検証）**: 初回起動でカメラ許可が他の許可と一緒に出ること、ウェイクワードが既定で効くこと、ダッシュボード／ミューズ画面のマイクボタンの表示と切り替え、タブレットで QR 送信のカメラが起動すること（前面のみの端末含む）、無音の呼びかけで何も送信されないこと。
 
 ## 20261201-2345 の変更（アプリの自動送信を全削除＋ラジオ画面下部の点滅対策）
 - **自動送信の全削除（ユーザー指示「こういう要らん機能削除しろ。こっちが質問するものや必要なものだけ送るようにしろ」）**: アプリが自分で英語の依頼文を作って裏で Muse に送る仕組み（GadgetService の quietAsk / quietAskImpl / askQuietlyNow と、それを使う全機能）を丸ごと削除した。削除した機能: ブロブの毎晩の日記（writeDiary / diaryNow、DayLife の DayWriting と Diary ストア）、今日のひとこと（fetchDailyThing / thingNow、DailyThing）、予定の自動入力（fillAgenda / refreshAgendaAfter、AGENDA_PROMPT）、朝のブリーフィング（morningBrief / BRIEF_PROMPT / presentBrief、目覚めた直後の自動実行と太陽ボタン）、日曜の週間レポート（BlobLife.runWeekRecap / weekRecapLoop）、友だちの名前・紹介文の生成（FriendLife.namingLoop、FriendsBrain.namePrompt / blobNamePrompt）、友だちの手紙と返事（letterLoop / writeLetter / replyLoop / replyTo、FriendsBrain.letterPrompt / replyPrompt）、文通（penpalLoop / penpalLetterNow）、数日にわたるお話（storyLoop / playChapter / storyContext、storyPrompt / parseStory）、本のおすすめ（addBook、bookPrompt / parseBook）、宝探し（treasureLoop / treasureNow / hideTreasure / guess / finishTreasure、riddlePrompt、部屋の TreasureTapLayer と時計画面の TreasureSign）、星座の命名（stargazing 内の askWithin、constellationPrompt / parseConstellation）、友だちの日記（diaryLoop、friendDiaryPrompt）、Rusty への日曜レター（writeToRusty、letterToRustyPrompt）、クイズの夜（FunLife の trivia 一式、EchoCommands の trivia.start、Shows の TriviaOverlay）、フォーチュンクッキーの裏での仕込み（FunLife.refillFortune — 以後はローカルの壺だけ）、Pixel への世界更新の連絡（FunLife.briefPixel）、「元気？」ボタン（askPuff、FriendsBrain.askPrompt）、ノートPC・時計・スマホからの ask / trivia / letter / reply / penpal / book / treasure / rustyletter の即時トリガー（Chores、EchoCommands の blob.letter コマンド自体も送信が本体なので削除）。postJournalOnce から diary / things / week_recap の3項目を除去（残りは自分のノートPCへの投稿で Muse 送信ではないため存置）。

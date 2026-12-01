@@ -224,6 +224,7 @@ class MuseSettingsBridge(private val context: Context) {
         out.put("wakeSensitivity", p.wakeSensitivity.name)
         out.put("wakeSensitivities", options(WakeWord.Sensitivity.entries.map { it.name to it.label }))
         out.put("wakeEnabled", p.wakeWordEnabled)
+        out.put("micOff", p.micOff)
         out.put("wakePhrase", p.wakePhrase)
         out.put("wakePhrase2", p.wakePhrase2)
         out.put("wakeLowMemory", p.wakeLowMemory)
@@ -372,6 +373,13 @@ class MuseSettingsBridge(private val context: Context) {
         return out.toString()
     }
 
+    /**
+     * The mic-off state alone, for the dashboard home's mic button.
+     * (A full [getSettingsJson] read consumes one-shot messages meant
+     * for the settings tab, so the button polls this instead.)
+     */
+    fun micOff(): Boolean = prefs().micOff
+
     private fun options(pairs: List<Pair<String, String>>): JSONArray = JSONArray().apply {
         pairs.forEach { (v, label) -> put(JSONObject().put("v", v).put("label", label)) }
     }
@@ -413,6 +421,13 @@ class MuseSettingsBridge(private val context: Context) {
             "quietDim" -> p.quietDim = b()
             // Toggles that also poke live state, mirroring SetupPanel.
             "showServerPill" -> { p.showServerPill = b(); GadgetState.setServerPill(b()) }
+            // The dashboard home's mic button: same write the native
+            // panels make (Prefs + live wake-word re-apply via the
+            // service's setMicOff).
+            "micOff" -> {
+                val s = svc()
+                if (s != null) s.setMicOff(b()) else { p.micOff = b(); GadgetState.setMicOff(b()) }
+            }
             "blobRoom" -> { p.blobRoom = b(); runCatching { svc()?.life?.loadRoom() } }
             "warmEvenings" -> { p.warmEvenings = b(); if (!b()) GadgetState.setWarmth(0f) }
             "dayNightLook" -> { p.dayNightLook = b(); GadgetState.setLooks(p); if (!b()) Palette.lift = 0.5f }

@@ -401,6 +401,13 @@ fun MuseEchoApp(actions: UiActions, autoOpenSetup: Boolean = true) {
                 ) {
                     StatusTray(actions)
                     MicWaveStrip()
+                    // Mic on/off, beside the status chips and the
+                    // waveform it gates: off stops the wake word and
+                    // voice notes (GadgetService.setMicOff).
+                    IconButton(onClick = { actions.setMicOff(!micOff) }) {
+                        Icon(if (micOff) Icons.Filled.MicOff else Icons.Filled.Mic, if (micOff) "マイクをオンにする" else "マイクをオフにする",
+                            tint = if (micOff) Palette.coral else Palette.muted)
+                    }
                 }
                 // Why the wake word isn't listening, when it isn't — a
                 // silent dead wake word reads as a broken app. While
@@ -415,10 +422,6 @@ fun MuseEchoApp(actions: UiActions, autoOpenSetup: Boolean = true) {
             }
             UpdateChip(Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp), actions)
             Row(Modifier.align(Alignment.TopEnd).padding(6.dp).onSizeChanged { iconsWidth = it.width }) {
-                IconButton(onClick = { actions.setMicOff(!micOff) }) {
-                    Icon(if (micOff) Icons.Filled.MicOff else Icons.Filled.Mic, if (micOff) "マイクをオンにする" else "マイクをオフにする",
-                        tint = if (micOff) Palette.coral else Palette.muted)
-                }
                 // Guest Wi-Fi: a QR code visitors can scan to join.
                 val guestWifi by GadgetState.guestWifi.collectAsState()
                 if (guestWifi) {

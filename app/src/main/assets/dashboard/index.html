@@ -237,7 +237,9 @@ button{font-family:inherit;cursor:pointer}
 /* ---------- 共通 ---------- */
 #gear{position:absolute;right:14px;top:20px;z-index:20;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(10,16,34,.35);color:#fff;font-size:20px;line-height:48px;text-align:center}
 #toast{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);z-index:30;background:rgba(10,16,30,.92);color:#fff;font-size:14px;padding:9px 18px;border-radius:999px;display:none;max-width:860px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#micbtn{position:absolute;right:14px;bottom:12px;z-index:20;width:46px;height:46px;border-radius:50%;border:0;background:rgba(127,180,160,.35);color:#fff;font-size:20px}
+#micbtn{position:absolute;right:76px;top:20px;z-index:20;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(10,16,34,.35);color:#fff;font-size:20px;line-height:48px;text-align:center}
+#micbtn.off{opacity:.55;background:rgba(64,22,22,.45)}
+#micbtn.off::after{content:"";position:absolute;left:7px;right:7px;top:50%;height:2px;margin-top:-1px;border-radius:1px;background:#ff8a7a;transform:rotate(-45deg)}
 /* ---------- 音楽ファイルプレイヤー ---------- */
 #scr-music{color:#fff;overflow:hidden;background:#0b0e1c}
 #scr-music .bgimg{position:absolute;inset:0;width:960px;height:480px;object-fit:cover}
@@ -623,7 +625,8 @@ function show(mode){
     b.classList.toggle("sel", b.getAttribute("data-go")===mode);
   });
   document.getElementById("pager").style.display = (mode === "listen") ? "none" : "flex";
-  document.getElementById("micbtn").style.display = "none";
+  document.getElementById("micbtn").style.display = (mode === "dash") ? "" : "none";
+  if (mode === "dash") refreshMicBtn();
   if (window.MuseBridge) MuseBridge.onScreen(mode);
   if (mode === "radio") refreshSoma();
   if (mode === "music" && typeof libMergePhone === "function") libMergePhone();
@@ -651,7 +654,36 @@ function showSetTab(name){
 document.querySelectorAll("#set-tabs button").forEach(function(b){
   b.addEventListener("click", function(){ showSetTab(b.getAttribute("data-tab")); });
 });
-document.getElementById("micbtn").addEventListener("click", function(){ show("listen"); });
+/* ダッシュボードのマイクボタン: ミューズエコーのマイクの状態表示とオン/オフ切替。
+   統合版では聞き取り画面への移動ではなく、Prefs.micOff のトグルとして働く
+   （書き込みは MuseBridge.setMuseSetting、状態の読み直しは専用の micOff()。
+   getMuseSettings は設定タブ宛ての一回きりメッセージを消費してしまうので使わない）。 */
+var micOffState = false;
+function paintMicBtn(){
+  var b = document.getElementById("micbtn");
+  if (!b) return;
+  b.classList.toggle("off", micOffState);
+  b.title = micOffState ? "マイクはオフです（タップでオン）" : "マイクはオンです（タップでオフ）";
+}
+function refreshMicBtn(){
+  if (!window.MuseBridge) return;
+  try {
+    if (MuseBridge.micOff) { micOffState = !!MuseBridge.micOff(); paintMicBtn(); return; }
+    if (MuseBridge.getMuseSettings) {
+      var s = JSON.parse(MuseBridge.getMuseSettings());
+      if (typeof s.micOff === "boolean") { micOffState = s.micOff; paintMicBtn(); }
+    }
+  } catch(e) {}
+}
+document.getElementById("micbtn").addEventListener("click", function(){
+  if (window.MuseBridge && MuseBridge.setMuseSetting) {
+    micOffState = !micOffState; paintMicBtn();
+    MuseBridge.setMuseSetting("micOff", micOffState ? "1" : "0");
+    toast(micOffState ? "マイクをオフにしました" : "マイクをオンにしました");
+  } else { show("listen"); }
+});
+paintMicBtn(); refreshMicBtn();
+setInterval(refreshMicBtn, 5000);
 document.getElementById("listen-back").addEventListener("click", function(){ show("dash"); });
 document.querySelector("#scr-listen .lfoot").addEventListener("click", function(){ show("dash"); });
 

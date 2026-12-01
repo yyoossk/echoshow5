@@ -2570,7 +2570,7 @@ class Prefs(context: Context) {
 
     /** Hands-free wake word (see WakeWord). */
     var wakeWordEnabled: Boolean
-        get() = prefs.getBoolean("wake_word", false)
+        get() = prefs.getBoolean("wake_word", WAKE_WORD_ENABLED_DEFAULT)
         set(v) = prefs.edit().putBoolean("wake_word", v).apply()
 
     /** After Muse answers, listen briefly for a reply without the wake word. */
@@ -2884,7 +2884,7 @@ class Prefs(context: Context) {
         set(v) = prefs.edit().putBoolean("show_server_pill", v).apply()
 
     var micOff: Boolean
-        get() = prefs.getBoolean("mic_off", false)
+        get() = prefs.getBoolean("mic_off", MIC_OFF_DEFAULT)
         set(v) = prefs.edit().putBoolean("mic_off", v).apply()
 
     /**
@@ -3147,6 +3147,19 @@ class Prefs(context: Context) {
          * so this default is also what existing installs fall back to.)
          */
         const val QUIET_ENABLED_DEFAULT = false
+
+        /**
+         * The mic is on from the start: wake-word listening is ON unless
+         * the user turned it off, and the mic is off only if the user
+         * switched it off. (Wake-word listening used to default off, so
+         * a fresh install ignored the wake word until the user found
+         * the toggle — the opposite of the intended design.) Nothing
+         * writes "wake_word" / "mic_off" except the user's own toggles,
+         * so these defaults are also what existing installs fall back
+         * to when they never touched them.
+         */
+        const val WAKE_WORD_ENABLED_DEFAULT = true
+        const val MIC_OFF_DEFAULT = false
 
         /** Every SharedPreferences key owned by [Prefs] (see [resetToDefaults]). */
         private val RESET_KEYS = listOf(
