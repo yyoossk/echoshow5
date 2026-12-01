@@ -1,10 +1,11 @@
 # 統合版「エコーショー5＋ミューズ」組み立てメモ
 
-ビルドタグ: **20261201-1756**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
+ビルドタグ: **20261201-2249**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
 成果物: `~/workspace/muse-echo-show/MuseHome.apk`（20261129-1647 のリリース途中から資産名は MuseHome.apk。旧名 EchoShow5Muse.apk のファイルが残っていても、それは旧版）
-- サイズ: 47,587,877 バイト
-- SHA-256: `4f75663fc652bb62b0382497ca007c96453df9e6521320f33a56a0c51d769f78`
-- versionCode 30 / versionName 0.3.30
+- サイズ: 47,621,473 バイト
+- SHA-256: `44e8064587ec765f7e8ac986190a57191e2352689879193a228b5b4932b0e9bf`
+- versionCode 31 / versionName 0.3.31
+- 前版 (20261201-1756): ペアリング情報の QR 送信を単体版 1309 から移植。サイズ 47,587,877 バイト / SHA-256 `4f75663fc652bb62b0382497ca007c96453df9e6521320f33a56a0c51d769f78`（versionCode 30 / versionName 0.3.30）
 - 前版 (20261201-1428): GitHub 自動更新の有効化＋天気の場所の同期。サイズ 45,363,294 バイト / SHA-256 `d25ebfdad06b3093d76f0904df45e7f5d29541b94f08a9b73608d62e2912915d`（versionCode 29 / versionName 0.3.29）
 - 前版 (20261201-0806): 内蔵TTS 完全削除（単体版 0704 の移植）+ ダウンロード表示の2行化。サイズ 45,362,482 バイト / SHA-256 `1783d56cf81939a27f36d4225bf0de133379dfde31d74997b2b0742624236b9d`（versionCode 28 / versionName 0.3.28）
 - 前版 (20261201-0613): 単体版 0534（TTS パック v2）と 0604（ボタン開始の自動停止）を移植した版。サイズ 99,791,422 バイト / SHA-256 `5ecdf9932fdad4b072d525c26da8da26983d914e17cf56d03bc4a0ad4e84a1cc`（versionCode 27 / versionName 0.3.27）
@@ -33,6 +34,15 @@
 - minSdk 26 / targetSdk 34 / native-code: arm64-v8a + armeabi-v7a（両対応）
 - 署名: デバッグ署名（muse-echo-ja と同じ扱い）
 - 元プロジェクト `~/workspace/muse-echo-ja/` と単体版 `~/workspace/echoshow5-app/` は無変更。本ツリーは work/ のコピー。
+
+## 20261201-2249 の変更（ウェイクモデルの初回ダウンロード導線＋埋め込み設定への受け渡し追加＋おやすみ時間の既定オフ＋マイクオフ表示＋聞き取り理由の表示）
+- **ウェイクワードモデルの初回導線（移植漏れの修正）**: 単体版の `WakeModelGate` をそのまま移植し、IntegratedRoot の GithubUpdateGate の隣に配置。ただし表示は初回フェーズ完了後（phase == DONE）のみ — フェーズ0（ペアリング）/フェーズ1（ダッシュボード設定）の間はページ側パネルが前面にあり、重ねない。フェーズ遷移はページのブリッジイベント駆動で、未配置のゲートが塞ぐことはないためデッドロックしない。従来は初回フロー到達範囲のどこにもモデルのダウンロードが無く（埋め込み設定は `wakeModel` の読み取り専用、ネイティブ SetupPanel の行だけが唯一の導線）、ウェイク聞き取りが始まらずマイク波形も出なかった。
+- **埋め込みミューズ設定にモデルのダウンロード**: ブリッジに `downloadWakeModel` / `cancelWakeModel` アクションを追加。転送はブリッジ専用スコープで実行し（ブリッジスレッドを塞がない）、状態は純粋ロジック `gadget/WakeModelDownloadState` に保持して設定 JSON（`wakeModelDownloading` / `wakeModelProgress` / `wakeModelDetail` / `wakeModelMessage`）でページがポーリングする。ページのウェイクワード節に状態（あり/なし）・ダウンロードボタン（約48MB）・2行の進捗表示・中止ボタンを追加。成功時はネイティブと同じ `GadgetService.onWakeModelDownloaded()` を呼ぶ。
+- **埋め込みミューズ設定にペアリング受け渡し**: 「ペアリング情報の受け渡し」節を追加（状態行＋「ペアリング情報を書き出す」「QRコードで送る」「QRコードでペアリング情報を受け取る」）。ブリッジの `exportPairing` / `qrSendPairing` / `qrReceivePairing` アクションが、ネイティブパネルと同じガード（書き出し・送信はペアリング情報があるときだけ、ネイティブと同じ文言）で `ui/PairingActions` のフラグを立て、IntegratedRoot の `PairingActionHost` が QR ダイアログ（PairingQrUi）と OpenDocumentTree ピッカーをホストする。書き出し本体は従来の `UiActions.exportPairing`（PairingExport）を共用し、結果は `pairingExportMessage`（1回限り）でページへ返す。
+- **おやすみ時間の既定をオフに**: `Prefs.quietEnabled` の既定を true → false（`Prefs.QUIET_ENABLED_DEFAULT`）。窓（22:00–7:00）の既定は不変。`quiet_enabled` を書くのはユーザーのトグル操作だけ（ネイティブ/ページとも）で、初回起動やパネル表示で自動保存されることはなく、バックアップ書き出しも保存済みキーしか含まないため、既存インストールでも「触ったことがない」ものは新しい既定でオフになる（意図的にオンにした人の保存値はそのまま）。既定を固定する単体テスト `QuietHoursDefaultTest` を追加。
+- **マイクオフ時の待機画面**: MuseEchoApp の案内行が `GadgetState.micOff` を見ていなかったのを修正。接続中は「マイクはオフです」、未接続は従来どおり「接続中…」、チップ表示時とトラブルカードの優先順位は不変。
+- **聞き取り状態の画面表示**: `GadgetService.applyWakeWord` の判定（`WakeListenerState.compute` が同じ順序で純粋計算：一時停止→無効→おやすみ時間→マイクオフ→音声ゲート→許可→開始結果。モデル無しは開始エラーとモデル有無で区別）を `GadgetState.wakeListener` フローに公開。ミューズ画面のステータスチップ下に「聞き取り停止中：…」の理由行（聞き取り中は何も出さない）、埋め込み設定のモデル行の近くにも同じ状態行（`wakeListenText` をポーリングで更新）。単体テスト `WakeListenerStateTest`（優先順位と表示文言）追加。
+- 検証: `runUnitTestsDirect` **OK (316 tests)**（従来 298 ＋ WakeModelDownloadStateTest 6 ＋ QuietHoursDefaultTest 1 ＋ WakeListenerStateTest 11）。aapt2: package com.yyoo.echoshow5muse / versionCode 31 / versionName 0.3.31 / minSdk 26 / targetSdk 34 / native-code arm64-v8a＋armeabi-v7a。dex 内に BUILD_TAG `20261201-2249` とゲートの題字「ウェイクワードの音声モデル」を確認。ページのスクリプト2ブロックとも node --check 合格、`<select>` 0 個のまま。同梱ページは APK と md5 一致（`5e10535b…`）。**実機で要確認（未検証）**: 初回起動でモデルDLの勧めが出ること、埋め込み設定からのモデルDL・書き出し・QR送受信、おやすみ時間が既定でオフなこと、マイクオフ時の表示、聞き取り停止の理由表示。
 
 ## 20261201-1428 の変更（GitHub 自動更新の有効化＋天気の場所の同期）
 - **GitHub 自動更新**: 取得先を `yyoossk/echoshow5` / `MuseHome.apk` に変更し、リリース一覧から MuseHome.apk を持つ最新版を選ぶ `GithubReleasePicker` を追加（単体テスト6件）。`GithubUpdateGate` を IntegratedRoot に組み込み、起動時＋6時間ごとに確認する。Prefs キー `github_auto_update`（既定 ON）でオフにでき、ミューズタブ（ブリッジ `autoUpdate`）と SetupPanel の両方にスイッチがある。SetupPanel の更新セクションには「GitHub で今すぐ確認」ボタンも追加（結果をその場に表示）。ハブ経由の更新確認は従来どおり別に残置。詳細は末尾の「自動更新」節。

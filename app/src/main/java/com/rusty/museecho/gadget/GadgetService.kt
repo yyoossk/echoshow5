@@ -2410,21 +2410,62 @@ class GadgetService : Service() {
     /** (Re)apply the wake-word setting; returns an error message if it can't run. */
     fun applyWakeWord(): String? {
         val prefs = Prefs(this)
-        if (WakePause.isActive(prefs.wakePauseUntil, System.currentTimeMillis())) {
+        val paused = WakePause.isActive(prefs.wakePauseUntil, System.currentTimeMillis())
+        val quiet = QuietHours.isQuiet(prefs)
+        val gateOpen = VoiceGate.isOpen()
+        if (paused) {
             wakeWord.stop()
+            publishWakeState(paused, prefs, quiet, gateOpen, micAllowed = true, startError = null)
             return null
         }
         // Integrated build: the wake word also stays off unless the voice
         // gate is open (dashboard home with no audio playing, or the
         // muse-echo screen in front). See VoiceGate.
-        if (!prefs.wakeWordEnabled || QuietHours.isQuiet(prefs) || prefs.micOff || !VoiceGate.isOpen()) {
+        if (!prefs.wakeWordEnabled || quiet || prefs.micOff || !gateOpen) {
             wakeWord.stop()
+            publishWakeState(paused, prefs, quiet, gateOpen, micAllowed = true, startError = null)
             return null
         }
-        if (!micAllowed()) return "ウェイクワードにはマイクの許可が必要です"
+        if (!micAllowed()) {
+            publishWakeState(paused, prefs, quiet, gateOpen, micAllowed = false, startError = null)
+            return "ウェイクワードにはマイクの許可が必要です"
+        }
         val error = wakeWord.start(prefs.wakePhrase, prefs.wakeSensitivity, prefs.wakePhrase2, prefs.wakeLowMemory)
         if (error != null) GadgetState.log("ウェイクワード： $error")
+        publishWakeState(paused, prefs, quiet, gateOpen, micAllowed = true, startError = error)
         return error
+    }
+
+    /**
+     * Republishes why the wake listener is or isn't running (see
+     * [WakeListenerState]) for the muse screen's status area and the
+     * settings page. [micAllowed] / [startError] only matter past the
+     * stop conditions, whose states outrank them in the computation.
+     */
+    private fun publishWakeState(
+        paused: Boolean,
+        prefs: Prefs,
+        quiet: Boolean,
+        gateOpen: Boolean,
+        micAllowed: Boolean,
+        startError: String?,
+    ) {
+        GadgetState.setWakeListener(
+            WakeListenerStatus(
+                state = WakeListenerState.compute(
+                    paused = paused,
+                    wakeEnabled = prefs.wakeWordEnabled,
+                    quiet = quiet,
+                    micOff = prefs.micOff,
+                    gateOpen = gateOpen,
+                    micAllowed = micAllowed,
+                    modelPresent = wakeWord.modelPresent,
+                    startError = startError,
+                    listening = wakeWord.listening,
+                ),
+                error = startError,
+            ),
+        )
     }
 
     fun wakeModelPresent() = wakeWord.modelPresent
@@ -3191,7 +3232,7 @@ class Prefs(context: Context) {
         set(v) = prefs.edit().putString("weather_prefecture", v).apply()
 
     var quietEnabled: Boolean
-        get() = prefs.getBoolean("quiet_enabled", true)
+        get() = prefs.getBoolean("quiet_enabled", QUIET_ENABLED_DEFAULT)
         set(v) = prefs.edit().putBoolean("quiet_enabled", v).apply()
 
     var quietStart: String
@@ -3410,6 +3451,15 @@ class Prefs(context: Context) {
     }
 
     companion object {
+        /**
+         * Quiet hours are opt-in: OFF unless the user turned them on.
+         * (They used to default on, which silently suspended wake-word
+         * listening every night on installs that never asked for them.
+         * Nothing writes "quiet_enabled" except the user's own toggle,
+         * so this default is also what existing installs fall back to.)
+         */
+        const val QUIET_ENABLED_DEFAULT = false
+
         /** Every SharedPreferences key owned by [Prefs] (see [resetToDefaults]). */
         private val RESET_KEYS = listOf(
             "ambience", "announced_alerts", "auto_brightness", "auto_export_freq", "auto_export_keep",

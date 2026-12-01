@@ -396,12 +396,25 @@ fun MuseEchoApp(actions: UiActions, autoOpenSetup: Boolean = true) {
             // chip shrinks with an ellipsis rather than running into them.
             var iconsWidth by remember { mutableStateOf(0) }
             val density = androidx.compose.ui.platform.LocalDensity.current
-            Row(
-                Modifier.align(Alignment.TopStart).padding(14.dp).padding(end = with(density) { iconsWidth.toDp() } + 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                StatusTray(actions)
-                MicWaveStrip()
+            val wakeStatus by GadgetState.wakeListener.collectAsState()
+            Column(Modifier.align(Alignment.TopStart).padding(14.dp)) {
+                Row(
+                    Modifier.padding(end = with(density) { iconsWidth.toDp() } + 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    StatusTray(actions)
+                    MicWaveStrip()
+                }
+                // Why the wake word isn't listening, when it isn't — a
+                // silent dead wake word reads as a broken app. While
+                // listening the waveform above already says so.
+                if (wakeStatus.text.isNotEmpty()) {
+                    Text(
+                        wakeStatus.text,
+                        color = Palette.muted.copy(alpha = 0.85f), fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
             }
             UpdateChip(Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp), actions)
             Row(Modifier.align(Alignment.TopEnd).padding(6.dp).onSizeChanged { iconsWidth = it.width }) {
@@ -484,9 +497,11 @@ fun MuseEchoApp(actions: UiActions, autoOpenSetup: Boolean = true) {
             val padOpen by GadgetState.timePad.collectAsState()
             TimePad(padOpen, actions) { GadgetState.setTimePad(false) }
             VisitorPrompt(actions)
-            // Integrated build: the muse-echo-ja GitHub auto-update is
-            // disabled — this app releases separately and must never offer
-            // the non-integrated build. (GithubUpdateGate is not composed.)
+            // Integrated build: the GitHub auto-update gate is composed
+            // at the root (IntegratedRoot), not here, so the offer can
+            // appear over the dashboard too. It checks Muse Home's own
+            // releases (yyoossk/echoshow5, MuseHome.apk assets only), so
+            // it can never offer the non-integrated build.
             // Warm evenings: a faint orange wash from around sunset to sunrise (touches pass through).
             val warmth by GadgetState.warmth.collectAsState()
             val warmNow by androidx.compose.animation.core.animateFloatAsState(warmth, tween(4000), label = "warm")
@@ -671,6 +686,7 @@ private fun IdleFace(actions: UiActions) {
             // The how-to line fills the space only when there are no chips there.
             val hasThing = thingNow?.date == java.time.LocalDate.now().toString()
             val internetUp by GadgetState.internet.collectAsState()
+            val micOff by GadgetState.micOff.collectAsState()
             // Brief reconnects don't count: only after 20 seconds without Pixel.
             var linkDownLong by remember { mutableStateOf(false) }
             LaunchedEffect(link) { linkDownLong = false; if (link != Link.CONNECTED) { delay(20_000); linkDownLong = true } }
@@ -682,7 +698,11 @@ private fun IdleFace(actions: UiActions) {
             }
             if (trouble != null) TroubleCard(trouble, name)
             else if (chipsShowing.isEmpty() && !hasThing || link != Link.CONNECTED) Text(
-                if (link == Link.CONNECTED) "マイクをタップして $name と話そう" else "$name に接続中…",
+                when {
+                    link != Link.CONNECTED -> "$name に接続中…"
+                    micOff -> "マイクはオフです"
+                    else -> "マイクをタップして $name と話そう"
+                },
                 color = Palette.muted.copy(alpha = 0.8f), fontSize = 15.sp,
             )
             BlobCards()

@@ -179,6 +179,19 @@ object GadgetState {
     }
 
     /**
+     * Why the wake-word listener is or isn't running (see
+     * [WakeListenerState]), republished by GadgetService.applyWakeWord
+     * on every call so the muse screen and the settings page can show
+     * the reason instead of leaving a silent dead wake word.
+     */
+    private val _wakeListener = MutableStateFlow(WakeListenerStatus(WakeListenerState.LISTENING))
+    val wakeListener: StateFlow<WakeListenerStatus> = _wakeListener.asStateFlow()
+
+    fun setWakeListener(status: WakeListenerStatus) {
+        _wakeListener.value = status
+    }
+
+    /**
      * What the microphone is hearing, as a rolling waveform for the home
      * screen (see [MicWaveform]): the wake-word listener and the note
      * recorder push every buffer they already read, so the strip costs

@@ -7,13 +7,18 @@ import android.net.Uri
 import com.rusty.museecho.BuildConfig
 import com.rusty.museecho.MainActivity
 import com.rusty.museecho.gadget.BlePairing
+import com.rusty.museecho.gadget.DownloadControl
 import com.rusty.museecho.gadget.GadgetService
 import com.rusty.museecho.gadget.GadgetState
 import com.rusty.museecho.gadget.Link
+import com.rusty.museecho.gadget.PairingExport
 import com.rusty.museecho.gadget.Prefs
 import com.rusty.museecho.gadget.QuietHours
 import com.rusty.museecho.gadget.TtsEngineChoice
 import com.rusty.museecho.gadget.VoiceMood
+import com.rusty.museecho.gadget.WakeModel
+import com.rusty.museecho.gadget.WakeModelDownloadState
+import com.rusty.museecho.gadget.WakeListenerState
 import com.rusty.museecho.gadget.WakeWord
 import com.rusty.museecho.integrations.AutoExportFreq
 import com.rusty.museecho.integrations.QuickAction
@@ -22,6 +27,10 @@ import com.rusty.museecho.protocol.Store
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -43,6 +52,16 @@ class MuseSettingsBridge(private val context: Context) {
 
     @Volatile
     private var pendingActionMessage: String = ""
+
+    // Wake-model download started from the page (the transfer runs on
+    // bridgeScope so the bridge thread — and with it the page's settings
+    // polls — never blocks on 48 MB; the page polls the state back
+    // through getSettingsJson).
+    private val wakeDownload = WakeModelDownloadState()
+
+    @Volatile
+    private var wakeDownloadControl: DownloadControl? = null
+    private val bridgeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private fun prefs() = Prefs(appContext)
     private fun svc(): GadgetService? = GadgetService.instance
@@ -110,6 +129,10 @@ class MuseSettingsBridge(private val context: Context) {
                     "デバイスを追加（+）で ${bleName()} を選んでください。コミュニティ製デバイスという警告が出ますが続行してください。Wi-Fi を聞かれたら、表示されたネットワークを選んでください（パスワード不要）。"
         })
         out.put("museName", GadgetState.museName.value)
+        // Pairing hand-off (export / QR send / QR receive): which of the
+        // pairing state files this device holds, for the page's status
+        // line. The actions themselves enforce the native panel's guard.
+        out.put("pairingFiles", JSONArray(PairingExport.stateFiles(appContext.filesDir).map { it.name }))
         out.put("blobCalled", GadgetState.BlobCalled())
         out.put("blobName", GadgetState.blobName.value)
 
@@ -206,6 +229,17 @@ class MuseSettingsBridge(private val context: Context) {
         out.put("wakeLowMemory", p.wakeLowMemory)
         out.put("wakeAutoSensitivity", p.wakeAutoSensitivity)
         out.put("wakeModel", svc()?.wakeModelPresent() == true)
+        // Wake-model download started from this page (see runAction):
+        // the page polls these to draw its two-line progress display.
+        out.put("wakeModelDownloading", wakeDownload.active)
+        out.put("wakeModelProgress", wakeDownload.progress)
+        out.put("wakeModelDetail", wakeDownload.detail)
+        out.put("wakeModelMessage", wakeDownload.takeMessage() ?: "")
+        // Why the wake listener is or isn't running ("" while listening),
+        // for the status line next to the model controls above.
+        val wakeStatus = GadgetState.wakeListener.value
+        out.put("wakeListening", wakeStatus.state == WakeListenerState.LISTENING)
+        out.put("wakeListenText", wakeStatus.text)
         val presets = listOf("ねえ ミューズ", "ミューズ", "ねえ ${GadgetState.museName.value.lowercase()}").distinct()
         out.put("wakePresets", JSONArray(presets))
 
@@ -219,6 +253,8 @@ class MuseSettingsBridge(private val context: Context) {
         out.put("brightnessMode", p.brightnessMode)
         out.put("brightnessModes", options(listOf("system" to "システムに任せる", "auto" to "部屋の明るさで自動", "manual" to "手動")))
         out.put("brightnessLevel", if (p.manualBrightness >= 0f) Math.round(p.manualBrightness * 100) else 50)
+        // GitHub auto-update (Muse Home's own releases). Default on.
+        out.put("autoUpdate", p.autoUpdateEnabled)
         out.put("guestOn", GadgetState.guestUntil.value > System.currentTimeMillis())
         out.put("laptopNotifications", p.laptopNotifications)
         val muted = p.laptopMutedApps
@@ -237,6 +273,9 @@ class MuseSettingsBridge(private val context: Context) {
         // Weather location.
         out.put("weatherLat", "%.4f".format(p.weatherLat))
         out.put("weatherLon", "%.4f".format(p.weatherLon))
+        // Whether the muse-side location was ever chosen (the dashboard
+        // page adopts it into its own store only then; see weatherIsSet).
+        out.put("weatherSet", p.weatherIsSet)
 
         // Update / backup.
         out.put("hubHost", runCatching { svc()?.hub?.host }.getOrNull() ?: com.rusty.museecho.integrations.Hub.DEFAULT_HOST)
@@ -331,6 +370,8 @@ class MuseSettingsBridge(private val context: Context) {
         } else {
             out.put("actionMessage", "")
         }
+        // Result of the pairing-info export (one-shot, like actionMessage).
+        out.put("pairingExportMessage", PairingActions.takeExportMessage())
         return out.toString()
     }
 
@@ -353,6 +394,7 @@ class MuseSettingsBridge(private val context: Context) {
             // The slider (percent, 5-100). Writing a level switches the
             // mode to manual via the Prefs setter, like the panels do.
             "brightnessLevel" -> value.toIntOrNull()?.let { p.manualBrightness = it.coerceIn(5, 100) / 100f }
+            "autoUpdate" -> p.autoUpdateEnabled = b()
             "returnToFront" -> p.returnToFront = b()
             "followUp" -> p.followUp = b()
             "showMuseInitiated" -> p.showMuseInitiated = b()
@@ -566,6 +608,26 @@ class MuseSettingsBridge(private val context: Context) {
                 val s = svc() ?: return "サービスが動いていません"
                 return s.testSpeak() ?: ""
             }
+            "downloadWakeModel" -> return startWakeModelDownload()
+            "cancelWakeModel" -> { wakeDownloadControl?.cancel(); return "" }
+            // Pairing hand-off: the dialogs and the export's folder
+            // picker are native (PairingActions, hosted by
+            // IntegratedRoot); the guards are the native panel's own.
+            "exportPairing" -> {
+                if (PairingExport.stateFiles(appContext.filesDir).isEmpty()) {
+                    return "まだ書き出すペアリング情報がありません。先にこの端末でペアリングしてください。"
+                }
+                PairingActions.requestExport()
+                return "書き出し先のフォルダを選んでください"
+            }
+            "qrSendPairing" -> {
+                if (PairingExport.stateFiles(appContext.filesDir).isEmpty()) {
+                    return "まだ送るペアリング情報がありません。先にこの端末でペアリングしてください。"
+                }
+                PairingActions.openQrSend()
+                return ""
+            }
+            "qrReceivePairing" -> { PairingActions.openQrReceive(); return "" }
             "checkUpdate" -> return runBlocking { svc()?.checkForUpdate() ?: "動いていません" }
             "backupNow" -> {
                 val s = svc() ?: return "サービスが動いていません"
@@ -587,6 +649,32 @@ class MuseSettingsBridge(private val context: Context) {
             }
             else -> return ""
         }
+    }
+
+    /**
+     * Starts the wake-model download on a background scope and returns
+     * at once; progress and the result are polled back through
+     * getSettingsJson (wakeModelDownloading / wakeModelProgress /
+     * wakeModelDetail / wakeModelMessage). Same transfer the native
+     * SetupPanel row runs, including the service hand-off on success.
+     */
+    private fun startWakeModelDownload(): String {
+        if (wakeDownload.active) return "ダウンロード中です"
+        val control = DownloadControl()
+        wakeDownloadControl = control
+        wakeDownload.begin()
+        bridgeScope.launch {
+            val problem = runCatching {
+                WakeModel.download(
+                    appContext, control,
+                    onProgress = { p -> wakeDownload.onProgress(p) },
+                    onDetail = { d -> wakeDownload.onDetail(d) },
+                )
+            }.getOrElse { it.message ?: "ダウンロードに失敗しました" }
+            if (problem == null) svc()?.onWakeModelDownloaded()
+            wakeDownload.finish(problem)
+        }
+        return "ダウンロードを始めました"
     }
 
     /** Same behaviour as MainActivity's UiActions.pinToHomeScreen. */

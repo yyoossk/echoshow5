@@ -784,6 +784,28 @@ function loadWeather(){
 }
 loadWeather(); setInterval(loadWeather, 30*60*1000);
 
+/* ===== 天気の場所の共有（ミューズ側 Prefs と双方向） =====
+   正はミューズ側 (Prefs)。ダッシュボードで保存したらブリッジ経由で
+   ミューズ側へも書き、ミューズ側で保存済みの場所があればページの
+   ストアへ取り込む。どちらも値が違うときだけ書くので行き来はしない。 */
+function museWeatherPush(lat, lon){
+  if (!window.MuseBridge || !MuseBridge.setMuseSetting) return;
+  try { MuseBridge.setMuseSetting("weather", JSON.stringify({ lat: String(lat), lon: String(lon) })); } catch(e) {}
+}
+function museWeatherAdopt(){
+  if (!window.MuseBridge || !MuseBridge.getMuseSettings) return false;
+  var s; try { s = JSON.parse(MuseBridge.getMuseSettings()); } catch(e) { return false; }
+  if (!s || !s.weatherSet) return false;
+  var la = parseFloat(s.weatherLat), lo = parseFloat(s.weatherLon);
+  if (isNaN(la) || isNaN(lo)) return false;
+  var cla = parseFloat(store.lat), clo = parseFloat(store.lon);
+  if (!isNaN(cla) && !isNaN(clo) && Math.abs(cla - la) < 0.001 && Math.abs(clo - lo) < 0.001) return false;
+  var idx = prefIndexOf({ lat: la, lon: lo });
+  store.lat = String(la); store.lon = String(lo); store.pref = PREFS[idx][0];
+  save();
+  return true;
+}
+
 /* ===== ニュース (Yahoo!ニュース RSS) ===== */
 function parseNews(xmlText){
   var doc = new DOMParser().parseFromString(xmlText, "text/xml");
@@ -2595,6 +2617,7 @@ document.addEventListener("pointerdown", function(){
 /* ===== 設定パネル ===== */
 var panel = document.getElementById("panel");
 document.getElementById("gear").addEventListener("click", function(){
+  if (museWeatherAdopt()) loadWeather();
   document.getElementById("in-locname").value = store.locName || "";
   buildGarbageRows("in-garbage-rows", store.garbage || GARBAGE_DEFAULT);
   prefPickSet(document.getElementById("in-pref"), prefIndexOf(store));
@@ -2644,7 +2667,7 @@ document.getElementById("btn-save").addEventListener("click", function(){
     radio.push({label:(p[0]||"ラジオ").trim(), url:(p[1]||"").trim()});
   });
   if (radio.length) store.radio = radio;
-  save(); buildRadioInputs(); buildStations(); applyImages(); tick(); loadWeather(); fetchToday(); fetchCalendar(); panel.classList.remove("on"); stopWake(); startWake(); toast("保存しました");
+  save(); museWeatherPush(store.lat, store.lon); buildRadioInputs(); buildStations(); applyImages(); tick(); loadWeather(); fetchToday(); fetchCalendar(); panel.classList.remove("on"); stopWake(); startWake(); toast("保存しました");
 });
 
 /* ===== 初回設定ウィザード ===== */
@@ -2759,7 +2782,7 @@ document.getElementById("wz-save").addEventListener("click", function(){
   store.newsCats = kept.concat(picked);
   newsCat = picked.length ? picked[0].url : (kept.length ? kept[0].url : "");
   store.setupDone = "1";
-  save(); closeWizard();
+  save(); museWeatherPush(store.lat, store.lon); closeWizard();
   if (window.MuseBridge) MuseBridge.onDashboardConfigured();
   tick(); loadWeather(); buildNewsTabs(); loadNews(); stopWake(); startWake();
   toast("設定を保存しました");
@@ -2777,6 +2800,7 @@ document.getElementById("btn-wizard").addEventListener("click", function(){
 buildRadioInputs(); buildStations(); applyImages();
 if (store.musicVol != null) { npVol.value = store.musicVol; }
 player.volume = Number(npVol.value) / 100;
+if (museWeatherAdopt()) loadWeather();
 var hashMode = (location.hash || "").replace("#", "");
 show(MODES.indexOf(hashMode) >= 0 ? hashMode : (store.mode && MODES.indexOf(store.mode) >= 0 ? store.mode : "dash"));
 if (hashMode === "radar") openRadar();
@@ -2786,6 +2810,7 @@ if (!store.setupDone) openWizard();
    統合版では MuseBridge 経由でネイティブのミューズエコー設定を読み書きする。
    画面切り替えはせず、このパネルの他のタブと同じ部品・色で描く。 */
 var museState = null;
+var museWakeMsg = "";
 
 function mEsc(s){
   return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
@@ -2896,6 +2921,17 @@ function museBuildHtml(s){
       (s.hasToken ? '' : ' disabled style="opacity:.45"') + '>' + (s.paired ? "もう一度ペアリング" : "ペアリング開始") + '</button>';
   }
   h += '</div></div>';
+  /* ペアリング情報の受け渡し */
+  h += mSec("ペアリング情報の受け渡し");
+  h += mNote("Bluetooth でペアリングできない端末へ、ペアリング済みの端末から情報を移すための機能です。");
+  h += '<p class="note" id="ms-handoff-state">' + (s.pairingFiles && s.pairingFiles.length
+    ? "この端末にはペアリング情報があります（" + mEsc(s.pairingFiles.join("、")) + "）。"
+    : "この端末にはまだペアリング情報がありません。") + '</p>';
+  h += '<div class="row">' +
+    mAct("exportPairing", "ペアリング情報を書き出す", "ms-handoff-msg") +
+    mAct("qrSendPairing", "QRコードで送る", "ms-handoff-msg") + '</div>';
+  h += '<div class="row">' + mAct("qrReceivePairing", "QRコードでペアリング情報を受け取る") + '</div>';
+  h += '<p class="note" id="ms-handoff-msg"></p>';
   /* 画面での名前 */
   h += mSec("画面での名前");
   h += mNote("画面であなたの Muse を何と呼ぶか。Muse 自身も設定できます（display.set_profile）。");
@@ -2997,6 +3033,17 @@ function museBuildHtml(s){
   h += mNote(s.wakeModel
     ? "フレーズを言ってから話しかけてください。話し終わると送信されます。認識は Echo 上でオフラインで行います。"
     : "オフライン音声モデルがまだ Echo に入っていません。");
+  h += '<p class="note" id="ms-wakemodel-status">モデル：' + (s.wakeModel ? "あり" : "なし") + '</p>';
+  if (s.wakeModelDownloading) {
+    h += '<p class="note" id="ms-wakemodel-p1">ダウンロード中… ' + (s.wakeModelProgress || 0) + '%</p>';
+    h += '<p class="note" id="ms-wakemodel-p2">' + mEsc(s.wakeModelDetail || "") + '</p>';
+    h += '<div class="row"><button type="button" data-mact="cancelWakeModel">ダウンロードを中止</button></div>';
+  } else {
+    h += '<div class="row">' + mAct("downloadWakeModel",
+      s.wakeModel ? "モデルを入れ直す（約48MB）" : "モデルをダウンロード（約48MB）", "ms-wakemodel-msg") + '</div>';
+  }
+  h += '<p class="note" id="ms-wakemodel-msg"></p>';
+  h += '<p class="note" id="ms-wakelisten"' + (s.wakeListenText ? '' : ' style="display:none"') + '>' + mEsc(s.wakeListenText || "") + '</p>';
   h += mNote("フレーズは自由に変えられますが、Vosk日本語モデルの語彙に無い単語は検出できません。「ミューズ」だけでも使えますが、会話やテレビの音で誤作動しやすくなります。");
   h += mText("wakePhraseText", "フレーズ", s.wakePhrase);
   h += mToggle("wakeEnabled", "ウェイクワードを有効にする", "", s.wakeEnabled);
@@ -3051,7 +3098,8 @@ function museBuildHtml(s){
   h += mSaveRow("weather");
   /* アップデート */
   h += mSec("アップデート");
-  h += mNote("新しいビルドは Latitude の echo-hub から来ます。インストールのたびに Android が確認します。これはバージョン " + s.versionName + " です。");
+  h += mToggle("autoUpdate", "自動更新", "新しいミューズホームが公開されたら、起動時と6時間ごとに確認して知らせます。インストールのたびに Android が確認します", s.autoUpdate);
+  h += mNote("新しいビルドは GitHub のミューズホームのリリース、または Latitude の echo-hub から来ます。これはバージョン " + s.versionName + " です。");
   h += mText("hubHost", "echo-hub", s.hubHost);
   h += '<div class="row"><button type="button" data-msave="hubCheck">今すぐ確認</button>' +
     (s.pendingUpdate ? mAct("installUpdate", "インストール", "ms-update-msg") : '') + '</div>';
@@ -3265,6 +3313,8 @@ museBoxEl.addEventListener("click", function(ev){
       var _pv = PREFS[prefPickIndex(document.querySelector('[data-mtext="weatherPref"]'))] || PREFS[12];
       mMsg("weather", MuseBridge.setMuseSetting("weather", JSON.stringify({
         lat: String(_pv[1]), lon: String(_pv[2]) })));
+      /* ダッシュボード側のストアにも同じ場所を書く（天気ブロックと設定行が待たずに追いつく） */
+      store.lat = String(_pv[1]); store.lon = String(_pv[2]); store.pref = _pv[0]; save(); loadWeather();
     } else if (saveKey === "quietTimes") {
       mMsg("quietTimes", MuseBridge.setMuseSetting("quietTimes", JSON.stringify({
         start: mInput("quietStart").value, end: mInput("quietEnd").value,
@@ -3352,10 +3402,16 @@ function musePollOnce(){
   if (!museState) return;
   var s = museFetch();
   if (!s) return;
+  if (s.wakeModelMessage) museWakeMsg = s.wakeModelMessage;
   if (s.paired !== museState.paired || s.hasToken !== museState.hasToken ||
-      (s.pendingUpdate || "") !== (museState.pendingUpdate || "")) {
+      (s.pendingUpdate || "") !== (museState.pendingUpdate || "") ||
+      s.wakeModel !== museState.wakeModel ||
+      !!s.wakeModelDownloading !== !!museState.wakeModelDownloading) {
     var ae = document.activeElement;
-    if (!(ae && museBoxEl.contains(ae) && ae.tagName === "INPUT")) museRender();
+    if (!(ae && museBoxEl.contains(ae) && ae.tagName === "INPUT")) {
+      museRender();
+      if (museWakeMsg) { mSetText("ms-wakemodel-msg", museWakeMsg); museWakeMsg = ""; }
+    }
     return;
   }
   museState = s;
@@ -3363,6 +3419,17 @@ function musePollOnce(){
   mSetText("ms-ble-detail", s.bleDetail);
   mSetText("ms-voice-status", s.voiceStatus);
   if (s.actionMessage) mSetText("ms-action-msg", s.actionMessage);
+  if (s.pairingExportMessage) mSetText("ms-handoff-msg", s.pairingExportMessage);
+  if (document.getElementById("ms-wakemodel-p1")) {
+    mSetText("ms-wakemodel-p1", "ダウンロード中… " + (s.wakeModelProgress || 0) + "%");
+    mSetText("ms-wakemodel-p2", s.wakeModelDetail || "");
+  }
+  if (museWakeMsg) { mSetText("ms-wakemodel-msg", museWakeMsg); museWakeMsg = ""; }
+  var wl = document.getElementById("ms-wakelisten");
+  if (wl) {
+    wl.textContent = s.wakeListenText || "";
+    wl.style.display = s.wakeListenText ? "" : "none";
+  }
   var log = document.getElementById("ms-log");
   if (log) log.innerHTML = s.log.map(mEsc).join("<br>");
 }
