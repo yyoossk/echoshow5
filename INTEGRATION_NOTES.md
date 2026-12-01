@@ -1,10 +1,11 @@
 # 統合版「エコーショー5＋ミューズ」組み立てメモ
 
-ビルドタグ: **20261202-0220**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
+ビルドタグ: **20261202-0537**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
 成果物: `~/workspace/muse-echo-show/MuseHome.apk`（20261129-1647 のリリース途中から資産名は MuseHome.apk。旧名 EchoShow5Muse.apk のファイルが残っていても、それは旧版）
-- サイズ: 47,507,249 バイト
-- SHA-256: `d5f7967e52221004f1a8c4c3e1e7d4dc7aab18949db6f11100b8c91fc51e3982`
-- versionCode 33 / versionName 0.3.33
+- サイズ: 47,507,245 バイト
+- SHA-256: `27c1c2ccf5f508a6b37d80b9734ec08d9513606eace7b0c21b9ff7e956418c0f`
+- versionCode 34 / versionName 0.3.34
+- 前版 (20261202-0220): マイクは最初からオン＋無音は送信しない＋ダッシュボードのマイクボタン＋QRカメラ背面→前面フォールバック＋カメラ許可を初回に。サイズ 47,507,249 バイト / SHA-256 `d5f7967e52221004f1a8c4c3e1e7d4dc7aab18949db6f11100b8c91fc51e3982`（versionCode 33 / versionName 0.3.33）
 - 前版 (20261201-2345): アプリの自動送信を全削除＋ラジオ画面下部の点滅対策。サイズ 47,490,285 バイト / SHA-256 `d7ef79ab915995493a69a4e64c7dcebe3dc32f67f8cea8015e3a2cc5f6694077`（versionCode 32 / versionName 0.3.32）
 - 前版 (20261201-2249): ウェイクモデルの初回ダウンロード導線＋埋め込み設定への受け渡し追加＋おやすみ時間の既定オフ＋マイクオフ表示＋聞き取り理由の表示。サイズ 47,621,473 バイト / SHA-256 `44e8064587ec765f7e8ac986190a57191e2352689879193a228b5b4932b0e9bf`（versionCode 31 / versionName 0.3.31）
 - 前版 (20261201-1756): ペアリング情報の QR 送信を単体版 1309 から移植。サイズ 47,587,877 バイト / SHA-256 `4f75663fc652bb62b0382497ca007c96453df9e6521320f33a56a0c51d769f78`（versionCode 30 / versionName 0.3.30）
@@ -36,6 +37,15 @@
 - minSdk 26 / targetSdk 34 / native-code: arm64-v8a + armeabi-v7a（両対応）
 - 署名: デバッグ署名（muse-echo-ja と同じ扱い）
 - 元プロジェクト `~/workspace/muse-echo-ja/` と単体版 `~/workspace/echoshow5-app/` は無変更。本ツリーは work/ のコピー。
+
+## 20261202-0537 の変更（QR送信カメラ：全カメラ試行＋回復可能エラーの再試行＋解像度フォールバック＋エラー種別表示）
+- **実機診断の確定（タブレットで「QRコードで送る」のカメラが開けない件）**: 0220 を入れた実機で、ダイアログに CameraState 経由の「カメラを開けませんでした」が出た。つまり CameraX はカメラを見つけてバインドできたが、カメラ本体のオープンに失敗し、従来コードはその1台で諦めていた（ユーザーのタブレットにカメラがあることは事実として確定）。
+- **全カメラ試行**: バインド処理を `QrCameraBinder` に切り出し、候補（背面→前面、`hasCamera` で確認）を順に試す。バインド成功後のオープン失敗（CameraState のエラー）でも、オブザーバを外して unbind し、次の候補へ進む。バインド自体の例外も同様に次へ進み、全候補が失敗したときだけエラーを出す。
+- **回復可能エラーは1回再試行**: CameraState の CAMERA_IN_USE / MAX_CAMERAS_IN_USE / OTHER_RECOVERABLE_ERROR は一時的な可能性があるため、同じカメラを約800ms 後にもう一度だけ試してから次の候補へ進む。
+- **解像度フォールバック**: Preview と ImageAnalysis に ResolutionSelector（1280x720 を希望し、合わなければ近いサイズへ寄せる FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER）を付けた。既定のストリーム構成を断るタブレット HAL でも対応サイズで開けるようにする保険（ERROR_STREAM_CONFIG 対策）。
+- **エラー種別の表示**: 全候補が失敗した場合、従来の案内文の末尾に最後の CameraState エラーの種類を付けた（例: （エラーの種類： STREAM_CONFIG））。実機でまだ失敗する場合は、その種類で原因が特定できる。候補順は純粋関数 `qrCameraCandidates`、種別名への変換は `cameraErrorKindName`、再試行可否は `isRecoverableCameraError` に切り出し、`QrCameraAttemptTest`（6件）を追加した。
+- **無映像ウォッチドッグの整理**: 6秒の無映像判定は「最後のバインド成功からの経過」を見るようにし、候補の切り替え中や再試行の待ち時間には誤発火しない。既にエラーが表示済みの場合は上書きしない（最初の失敗が勝つ）。プロバイダの future が完了しない場合の上限（20秒）も残した。許可まわり（初回バッチ＋ダイアログ側フォールバック、拒否時の文案）は不変。
+- 検証: `runUnitTestsDirect` **OK (320 tests)**（従来 314 ＋ QrCameraAttemptTest 6）。aapt2: package com.yyoo.echoshow5muse / versionCode 34 / versionName 0.3.34 / minSdk 26 / targetSdk 34 / native-code arm64-v8a＋armeabi-v7a。dex 内に BUILD_TAG と「エラーの種類」の文言を確認。同梱ページは APK と md5 一致（ページは無変更）。**実機で要確認（未検証）**: タブレットで QR 送信のカメラが開くこと（開けない場合は画面に出るエラーの種類）。
 
 ## 20261202-0220 の変更（マイクは最初からオン＋無音は送信しない＋マイクボタン＋QRカメラ修正＋カメラ許可を初回に）
 - **マイクの既定（ユーザー仕様 2026-12-02「最初からマイクオンで、ウェイクワードを言わないと反応しないように」）**: `Prefs.wakeWordEnabled` の既定を false → true（`Prefs.WAKE_WORD_ENABLED_DEFAULT` として定数化）、`Prefs.micOff` の既定 false も `Prefs.MIC_OFF_DEFAULT` として明示した。どちらのキーも書くのはユーザーのトグル操作だけなので、触ったことのない既存インストールにも新しい既定がそのまま効く（意図的にオフにした人の保存値は不変）。既定を固定する `MicDefaultsTest`（2件）を追加。おやすみ時間の既定オフ（2345）と統合版の音声ゲート（VoiceGate）は不変。
