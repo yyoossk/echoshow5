@@ -662,6 +662,7 @@ function show(mode){
   if (window.MuseBridge) MuseBridge.onScreen(mode);
   if (mode === "radio") refreshSoma();
   if (mode === "music" && typeof libMergePhone === "function") libMergePhone();
+  if (mode === "music" && typeof libExtractMissingCovers === "function") libExtractMissingCovers();
   if (mode === "listen") { stopWake(); startListen(); } else { stopListen(); refreshWakeGate(); }
 }
 document.querySelectorAll("#pager button").forEach(function(b){
@@ -751,7 +752,7 @@ function schedRun() {
   }
   schedKick();
 }
-schedEvery("micbtn", 5000, refreshMicBtn);
+schedEvery("micbtn", 5000, refreshMicBtn, function(){ return dashActive && store.mode === "dash"; });
 /* 初回描画の段階化（軽量化第4弾）: 時計と天気を先に描き、重い初期取得
    （ニュース・予定・カレンダー）は最初の描画が終わってから始める。
    スケジューラへの登録自体は今までどおり即時で、周期実行は変わらない。 */
@@ -928,9 +929,12 @@ function xmlFieldOf(block, tag){
     .replace(/&#x([0-9a-fA-F]+);/g, function(m, n){ return String.fromCharCode(parseInt(n, 16)); })
     .replace(/&amp;/g, "&");
 }
+/* 表示する見出しの数（軽量化第5弾）: 画面に出るのは最大3件なので、
+   取得も3件までに絞る。rss2json には count で伝え、XML 経路は parseNews の上限で絞る。 */
+var NEWS_LIMIT = 3;
 function parseNews(xmlText){
   var out = [], pos = 0;
-  while (out.length < 60) {
+  while (out.length < NEWS_LIMIT) {
     var start = xmlText.indexOf("<item>", pos); if (start < 0) break;
     var end = xmlText.indexOf("</item>", start); if (end < 0) break;
     var block = xmlText.slice(start + 6, end);
@@ -942,6 +946,7 @@ function parseNews(xmlText){
   var doc = new DOMParser().parseFromString(xmlText, "text/xml");
   var items = doc.querySelectorAll("item");
   items.forEach(function(it){
+    if (out.length >= NEWS_LIMIT) return;
     var t = it.querySelector("title");
     var l = it.querySelector("link");
     if (t && t.textContent) out.push({ title: t.textContent.trim(), link: l ? l.textContent.trim() : "" });
@@ -1040,11 +1045,11 @@ function fetchWithTimeout(url, ms){
 }
 function fetchNewsList(cat){
   // 1) rss2json (JSON) — Yahoo/ITmedia both block direct CORS reads.
-  return fetchWithTimeout("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(cat.url), 9000)
+  return fetchWithTimeout("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(cat.url) + "&count=" + NEWS_LIMIT, 9000)
     .then(function(r){ return r.json(); })
     .then(function(j){
       var list = (j.items || []).map(function(it){ return { title: it.title, link: it.link || "" }; })
-        .filter(function(x){ return x.title; });
+        .filter(function(x){ return x.title; }).slice(0, NEWS_LIMIT);
       if (!list.length) throw new Error("empty");
       return list;
     })
@@ -1262,7 +1267,7 @@ function renderTodayBlock(){
 afterFirstPaint(function(){ fetchToday(); fetchCalendar(); });
 schedEvery("today", 15*60*1000, fetchToday, function(){ return dashActive; });
 schedEvery("calendar", 15*60*1000, fetchCalendar, function(){ return dashActive; });
-schedEvery("todayblock", 60*1000, renderTodayBlock);
+schedEvery("todayblock", 60*1000, renderTodayBlock, function(){ return dashActive; });
 
 /* ===== カレンダー直接読み（Google / Yahoo! の iCal） ===== */
 var calEvents = null;
@@ -1537,7 +1542,7 @@ function renderNowPlaying(){
   var tb = document.getElementById("np-toggle");
   if (tb) tb.textContent = playing ? "停止" : "再開";
 }
-schedEvery("nowplaying", 5000, renderNowPlaying);
+schedEvery("nowplaying", 5000, renderNowPlaying, function(){ return dashActive; });
 function npToggle(){
   var fp = (typeof fplayer !== "undefined") ? fplayer : null;
   var rp = (typeof player !== "undefined") ? player : null;
@@ -1551,8 +1556,9 @@ function npToggle(){
 document.getElementById("np-toggle").addEventListener("click", npToggle);
 
 /* ===== 雨雲レーダー (RainViewer) ===== */
-/* レーダーの定期更新はスケジューラのジョブ（開いている間だけ有効） */
-schedEvery("radar", 10*60*1000, function(){ loadRadar(); },
+/* レーダーの定期更新はスケジューラのジョブ（開いている間だけ有効）。
+   間隔は軽量化第5弾で10分→20分に延長（雨雲の動きは20分でも十分追える）。 */
+schedEvery("radar", 20*60*1000, function(){ loadRadar(); },
   function(){ return dashActive && document.getElementById("radar").classList.contains("on"); });
 function lonToTileX(lon, z){ return (lon + 180) / 360 * Math.pow(2, z); }
 function latToTileY(lat, z){
@@ -1736,7 +1742,7 @@ schedEvery("elapsed", 1000, function(){
     if (elEl.textContent !== elV) elEl.textContent = elV;
     refreshSoma();
   }
-});
+}, function(){ return dashActive && store.mode === "radio"; });
 
 /* ===== 音楽ファイルプレイヤー ===== */
 var fplayer = document.getElementById("fplayer");
@@ -2110,6 +2116,7 @@ function fpPlay(i){
   var img = document.getElementById("fp-coverimg");
   if (it.coverUrl) { img.src = it.coverUrl; img.style.display = "block"; }
   else { img.style.display = "none"; img.removeAttribute("src"); }
+  if (it.src === "srv" && !it.coverBlob) libFetchCover(it);
  
   fpRender();
 }
@@ -2241,20 +2248,9 @@ function libMergePhone(){
         });
         return;
       }
-      fetch(phoneTrackUrl(info, pt.id)).then(function(r){ return r.blob(); }).then(function(b){
-        return extractCover(b);
-      }).then(function(cover){
-        if (cover) {
-          t.coverBlob = cover;
-          try { t.coverUrl = safeUrl(cover); } catch(e){}
-          idbPut("covers", { id: pt.id, cover: cover });
-          fpRender();
-          if (fpCur === t && t.coverUrl) {
-            var img = document.getElementById("fp-coverimg");
-            img.src = t.coverUrl; img.style.display = "block";
-          }
-        }
-      }).catch(function(){});
+      /* カッシュに無いカバーは、ここでは取りに行かない（軽量化第5弾）:
+         以前は新しい曲のたびに曲ファイル全体をダウンロードして表紙を
+         抜いていた。今は再生時にだけ取りに行く（libFetchCover）。 */
     });
   });
   if (changed) {
@@ -2265,6 +2261,47 @@ function libMergePhone(){
       if (st) st.textContent = "新しい曲を追加しました";
     }
   }
+}
+/* 表紙が無い srv 曲のカバーを、再生されたときにだけ取りに行く（軽量化第5弾）。
+   曲ファイル全体の取得はこの1回だけで、抜いたカバーは covers に保存する。 */
+function libFetchCover(t){
+  if (t.src !== "srv" || t.coverBlob || t.coverFetching) return;
+  t.coverFetching = true;
+  fetch(t.url).then(function(r){ return r.blob(); }).then(function(b){
+    return extractCover(b);
+  }).then(function(cover){
+    t.coverFetching = false;
+    if (!cover) return;
+    t.coverBlob = cover;
+    try { t.coverUrl = safeUrl(cover); } catch(e){}
+    idbPut("covers", { id: t.id, cover: cover });
+    fpRender();
+    if (fpCur === t && t.coverUrl) {
+      var img = document.getElementById("fp-coverimg");
+      img.src = t.coverUrl; img.style.display = "block";
+    }
+  }).catch(function(){ t.coverFetching = false; });
+}
+/* 端末内蔵の曲の未抽出カバーは、音楽画面を開いたときに一度だけまとめて抜く
+   （軽量化第5弾）: 以前はページ読み込み時に全曲分を走らせていた。 */
+var libCoversDone = false;
+function libExtractMissingCovers(){
+  if (libCoversDone) return;
+  libCoversDone = true;
+  lib.forEach(function(t){
+    if (t.src !== "idb" || t.coverBlob || !t.blob) return;
+    extractCover(t.blob).then(function(cover){
+      if (!cover) return;
+      t.coverBlob = cover;
+      try { t.coverUrl = safeUrl(cover); } catch(e){}
+      idbPut("tracks", { id: t.id, name: t.name, blob: t.blob, cover: cover, fav: t.fav, lists: t.lists, addedAt: t.addedAt });
+      fpRender();
+      if (fpCur === t) {
+        var img = document.getElementById("fp-coverimg");
+        if (img && t.coverUrl) { img.src = t.coverUrl; img.style.display = "block"; }
+      }
+    });
+  });
 }
 function libLoad(){
   try { playlists = JSON.parse(store.fplists || "[]"); } catch(e){ playlists = []; }
@@ -2289,19 +2326,8 @@ function libLoad(){
           fpRender();
         });
       }
-      if (!r.cover && r.blob) {
-        extractCover(r.blob).then(function(cover){
-          if (!cover) return;
-          t.coverBlob = cover;
-          try { t.coverUrl = safeUrl(cover); } catch(e){}
-          idbPut("tracks", { id: t.id, name: t.name, blob: t.blob, cover: cover, fav: t.fav, lists: t.lists, addedAt: t.addedAt });
-          fpRender();
-          if (fpCur === t) {
-            var img = document.getElementById("fp-coverimg");
-            if (img && t.coverUrl) { img.src = t.coverUrl; img.style.display = "block"; }
-          }
-        });
-      }
+      /* カバー未抽出の曲はここでは抜かない（軽量化第5弾）:
+         音楽画面を開いたときの libExtractMissingCovers が引き受ける。 */
     });
     libMergePhone();
     fpRebuildView(); fpRender();

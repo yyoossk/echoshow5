@@ -10,6 +10,7 @@ import com.rusty.museecho.gadget.BlePairing
 import com.rusty.museecho.gadget.DownloadControl
 import com.rusty.museecho.gadget.GadgetService
 import com.rusty.museecho.gadget.GadgetState
+import com.rusty.museecho.gadget.WatchState
 import com.rusty.museecho.gadget.Link
 import com.rusty.museecho.gadget.PairingExport
 import com.rusty.museecho.gadget.Prefs
@@ -445,7 +446,7 @@ class MuseSettingsBridge(private val context: Context) {
             "quietEnabled" -> { p.quietEnabled = b(); svc()?.refreshQuiet() }
             "quietDim" -> p.quietDim = b()
             // Toggles that also poke live state, mirroring SetupPanel.
-            "showServerPill" -> { p.showServerPill = b(); GadgetState.setServerPill(b()) }
+            "showServerPill" -> { p.showServerPill = b(); WatchState.setServerPill(b()) }
             // The dashboard home's mic button: same write the native
             // panels make (Prefs + live wake-word re-apply via the
             // service's setMicOff).
