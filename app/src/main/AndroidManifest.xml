@@ -86,6 +86,13 @@
             android:exported="false"
             android:process=":stt" />
 
+        <!-- Scheduled settings export, run by the OS job scheduler
+             so its wakeups batch with the system's (see ExportJob). -->
+        <service
+            android:name=".integrations.ExportJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <receiver
             android:name=".integrations.InstallResultReceiver"
             android:exported="false" />

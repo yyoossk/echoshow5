@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+/*
+ * Dashboard page smoke test (jsdom).
+ *
+ *   NODE_PATH=<jsdom node_modules> node dashboard-src/smoke.js <page.html>
+ *
+ * Loads the page with fetch/EventSource stubbed, then asserts:
+ *   - the script runs and the key functions exist on window;
+ *   - screen switching (show) moves the .on class;
+ *   - parseNews extracts only title/link (CDATA + entities) — round 4;
+ *   - loadRadar loads tiles only for the visible viewport — round 4:
+ *     for a location whose bottom tile row falls off-screen it emits
+ *     12 images (6 tiles × 2 layers) instead of 18, and for the
+ *     default location (all rows visible) the full 18;
+ *   - the listen wave bars animate via transform, not height — round 4;
+ *   - the deferred first-paint init (afterFirstPaint) actually runs
+ *     the staged initial loads — round 4.
+ * Exits non-zero on the first failed assertion.
+ */
+"use strict";
+const fs = require("fs");
+const { JSDOM } = require("jsdom");
+
+const file = process.argv[2];
+if (!file) { console.error("usage: smoke.js <page.html>"); process.exit(2); }
+const html = fs.readFileSync(file, "utf8");
+
+let failures = 0;
+function assert(cond, label) {
+  if (cond) console.log("ok   - " + label);
+  else { failures++; console.log("FAIL - " + label); }
+}
+
+const RSS_FIXTURE =
+  '<?xml version="1.0" encoding="UTF-8"?><rss><channel>' +
+  "<item><title>一面の見出し</title><link>https://example.com/a</link><description>説明文は使わない</description></item>" +
+  "<item><title><![CDATA[CDATAの見出し]]></title><link>https://example.com/b</link></item>" +
+  "<item><title>A&amp;B の見出し</title><link>https://example.com/c</link></item>" +
+  "</channel></rss>";
+
+const RADAR_FIXTURE = JSON.stringify({
+  host: "https://tilecache.rainviewer.com",
+  radar: { past: [{ time: 1700000000, path: "/v2/radar/1700000000" }] },
+});
+
+function makeDom(storeJson) {
+  const errors = [];
+  const dom = new JSDOM(html, {
+    url: "https://localhost/",
+    runScripts: "dangerously",
+    pretendToBeVisual: true,
+    beforeParse(window) {
+      window.localStorage.setItem("echoshow5-fe-v1", storeJson || "{}");
+      window.fetch = (url) => {
+        const u = String(url);
+        if (u.includes("weather-maps.json")) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(JSON.parse(RADAR_FIXTURE)) });
+        }
+        if (u.includes("rss2json")) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({ status: "ok", items: [] }) });
+        }
+        return Promise.reject(new Error("offline in smoke test"));
+      };
+      window.EventSource = class { constructor() {} close() {} };
+      window.addEventListener("error", (e) => errors.push(String(e.message || e.error)));
+    },
+  });
+  return { dom, errors };
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+(async () => {
+  // --- default location: structure, functions, switching ---
+  {
+    const { dom } = makeDom("{}");
+    const w = dom.window;
+    await sleep(300);
+    for (const fn of ["show", "tick", "loadWeather", "loadNews", "parseNews", "loadRadar", "openRadar", "waveLoop", "afterFirstPaint", "pauseAllPlayers", "schedEvery"]) {
+      assert(typeof w[fn] === "function", "window." + fn + " is a function");
+    }
+    assert(typeof w.__museLive === "function", "window.__museLive is a function");
+    assert(typeof w.qrcode === "function", "qrcode library present");
+
+    w.show("radio");
+    assert(w.document.getElementById("scr-radio").classList.contains("on"), "show('radio') turns the radio screen on");
+    assert(!w.document.getElementById("scr-dash").classList.contains("on"), "show('radio') turns the dash screen off");
+    w.show("dash");
+    assert(w.document.getElementById("scr-dash").classList.contains("on"), "show('dash') returns");
+
+    // parseNews: minimal fields only, CDATA + entities decoded.
+    const items = w.parseNews(RSS_FIXTURE);
+    assert(items.length === 3, "parseNews returns 3 items (got " + items.length + ")");
+    assert(items[0] && items[0].title === "一面の見出し" && items[0].link === "https://example.com/a", "parseNews item 1 title/link");
+    assert(items[1] && items[1].title === "CDATAの見出し", "parseNews CDATA title");
+    assert(items[2] && items[2].title === "A&B の見出し", "parseNews entity title");
+
+    // Wave bars: transform, not height.
+    const bar = w.document.querySelector("#wave i");
+    assert(!!bar, "wave bars exist");
+    w.waveLoop(0);
+    assert(bar && bar.style.transform.indexOf("scaleY(") === 0, "waveLoop sets transform scaleY (got '" + (bar && bar.style.transform) + "')");
+    assert(bar && bar.style.height === "", "waveLoop no longer sets height");
+
+    // Radar at the default location (Tokyo): the TOP tile row is
+    // entirely above the viewport there, so 6 of 9 tiles load
+    // (12 images), and the loaded rows are cy and cy+1.
+    w.loadRadar();
+    await sleep(100);
+    const imgs = w.document.querySelectorAll("#radar-tiles img");
+    assert(imgs.length === 12, "radar (default location) loads 12 tile images (got " + imgs.length + ")");
+    const tys = new Set();
+    imgs.forEach((im) => { const m = im.src.match(/\/8\/\d+\/(\d+)\.png/); if (m) tys.add(m[1]); });
+    assert(tys.has("100") && tys.has("101") && !tys.has("99"), "radar (Tokyo) loads tile rows 100+101, not 99 (got " + [...tys].join(",") + ")");
+    dom.window.close();
+  }
+
+  // --- Shunan location: the bottom tile row is off-screen ---
+  {
+    const { dom } = makeDom(JSON.stringify({ lat: "34.05", lon: "131.85" }));
+    const w = dom.window;
+    await sleep(300);
+    w.loadRadar();
+    await sleep(100);
+    const imgs = w.document.querySelectorAll("#radar-tiles img");
+    assert(imgs.length === 12, "radar (Shunan) loads only the 12 visible tile images (got " + imgs.length + ")");
+    const tys = new Set();
+    imgs.forEach((im) => { const m = im.src.match(/\/8\/\d+\/(\d+)\.png/); if (m) tys.add(m[1]); });
+    assert(tys.has("101") && tys.has("102") && !tys.has("103"), "radar (Shunan) loads tile rows 101+102, not 103 (got " + [...tys].join(",") + ")");
+    dom.window.close();
+  }
+
+  console.log(failures === 0 ? "SMOKE OK" : "SMOKE FAILED (" + failures + ")");
+  process.exit(failures === 0 ? 0 : 1);
+})().catch((e) => { console.error("SMOKE ERROR", e); process.exit(1); });

@@ -96,7 +96,7 @@ fun IntegratedRoot(actions: UiActions) {
         DashboardNav.root.value = DashboardNav.Root.DASHBOARD
         true
     }
-    val root by DashboardNav.root.collectAsState()
+    val root by DashboardNav.root.collectAsStateWhileVisible()
 
     // Voice gate: which root is in front.
     LaunchedEffect(root) {
@@ -169,8 +169,8 @@ fun IntegratedRoot(actions: UiActions) {
     // caption overlay — fed by the push below — shows the exchange.
     // Turns started on the muse-echo screen are unaffected: this only
     // ever ran while the dashboard was in front.
-    val gadgetScreen by GadgetState.screen.collectAsState()
-    val ringing by GadgetState.ringing.collectAsState()
+    val gadgetScreen by GadgetState.screen.collectAsStateWhileVisible()
+    val ringing by GadgetState.ringing.collectAsStateWhileVisible()
     LaunchedEffect(gadgetScreen, ringing) {
         if (root != DashboardNav.Root.DASHBOARD) return@LaunchedEffect
         if (gadgetScreen !is Screen.Idle || ringing) DashboardNav.openMuse()
@@ -182,11 +182,11 @@ fun IntegratedRoot(actions: UiActions) {
     // runs. This is a push, not the settings poll — 3 s is far too
     // slow to follow a conversation. The page also pulls once on load
     // (MuseBridge.getLiveCaptions), so a missed push self-heals.
-    val capTalk by GadgetState.talk.collectAsState()
-    val capHeard by GadgetState.heard.collectAsState()
-    val capReply by GadgetState.reply.collectAsState()
-    val capSpeaking by GadgetState.speaking.collectAsState()
-    val capTranscribing by GadgetState.transcribing.collectAsState()
+    val capTalk by GadgetState.talk.collectAsStateWhileVisible()
+    val capHeard by GadgetState.heard.collectAsStateWhileVisible()
+    val capReply by GadgetState.reply.collectAsStateWhileVisible()
+    val capSpeaking by GadgetState.speaking.collectAsStateWhileVisible()
+    val capTranscribing by GadgetState.transcribing.collectAsStateWhileVisible()
     LaunchedEffect(root, capTalk, capHeard, capReply, capSpeaking, capTranscribing) {
         val wv = DashboardWebViewHolder.webView ?: return@LaunchedEffect
         val json = LiveCaptions.json()
@@ -247,9 +247,9 @@ fun IntegratedRoot(actions: UiActions) {
 private fun PairingActionHost(actions: UiActions) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val qrReceive by PairingActions.qrReceiveOpen.collectAsState()
-    val qrSend by PairingActions.qrSendOpen.collectAsState()
-    val exportRequested by PairingActions.exportRequested.collectAsState()
+    val qrReceive by PairingActions.qrReceiveOpen.collectAsStateWhileVisible()
+    val qrSend by PairingActions.qrSendOpen.collectAsStateWhileVisible()
+    val exportRequested by PairingActions.exportRequested.collectAsStateWhileVisible()
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree(),
     ) { uri ->

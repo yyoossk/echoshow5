@@ -573,7 +573,15 @@ class EchoCommands(
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
             var sample = 1
             while (bounds.outWidth / (sample * 2) >= SCREEN_W * 2 || bounds.outHeight / (sample * 2) >= SCREEN_H * 2) sample *= 2
-            return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+            // Hardware bitmap (round-4 lightweighting): everything
+            // decoded here is only ever drawn on screen, never
+            // pixel-read, so it can live on the GPU. A device that
+            // refuses the allocation falls back to a software decode.
+            val hw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = android.graphics.Bitmap.Config.HARDWARE
+            })
+            return hw ?: BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
         }
 
         /**
@@ -583,12 +591,28 @@ class EchoCommands(
          * bitmap is display-sized instead of camera-sized — and the
          * file's bytes are never held whole in memory either, unlike
          * a readBytes + [decodeScaled] pass.
+         *
+         * [hardware] (round-4 lightweighting): decode as a hardware
+         * bitmap when the caller only ever draws the result (the
+         * ImageCache path — slideshow, album thumbs, the dream
+         * crop's source); the GPU then holds and draws it, and the
+         * CPU never touches its pixels. Falls back to a software
+         * decode when the device refuses the allocation.
          */
-        fun decodeSampledFile(file: java.io.File, maxW: Int, maxH: Int): android.graphics.Bitmap? {
+        fun decodeSampledFile(file: java.io.File, maxW: Int, maxH: Int, hardware: Boolean = false): android.graphics.Bitmap? {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.path, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
             val sample = Downscale.sampleSize(bounds.outWidth, bounds.outHeight, maxW, maxH)
+            if (hardware) {
+                val hw = runCatching {
+                    BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply {
+                        inSampleSize = sample
+                        inPreferredConfig = android.graphics.Bitmap.Config.HARDWARE
+                    })
+                }.getOrNull()
+                if (hw != null) return hw
+            }
             return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
         }
 

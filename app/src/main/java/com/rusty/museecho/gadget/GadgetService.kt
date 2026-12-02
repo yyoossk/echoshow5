@@ -77,6 +77,7 @@ class GadgetService : Service() {
 
     /** Screen on/off watcher: while the display is off, UI-bound state updates pause (see GadgetState). */
     private var screenReceiver: android.content.BroadcastReceiver? = null
+    private var powerReceiver: android.content.BroadcastReceiver? = null
     lateinit var timers: com.rusty.museecho.integrations.Timers
         private set
     lateinit var laptop: com.rusty.museecho.integrations.Laptop
@@ -127,9 +128,35 @@ class GadgetService : Service() {
     lateinit var life: BlobLife
     private var chime: android.media.Ringtone? = null
 
+    /** Why this process came up (round-4 entry-point-aware init; see [pendingEntry]). */
+    private var startEntry: PreloadTiming.Entry = PreloadTiming.Entry.OTHER
+
+    /** When the recogniser preload was first asked for and deferred (0 = not deferred). */
+    @Volatile
+    private var preloadDeferredSince = 0L
+
+    /** A deferred preload is still waiting for its moment (see [requestPreload]). */
+    @Volatile
+    private var preloadPending = false
+
+    /**
+     * The last ~1 s the wake listener heard before a wake-started
+     * turn (round-4 pre-roll handoff): prepended to the note ONLY
+     * when the note is sent as audio — never to the on-device
+     * transcription, whose text must not contain the wake phrase.
+     * Consumed by the turn that captured it.
+     */
+    @Volatile
+    private var pendingPreRoll: ByteArray? = null
+
+    /** The foreground notification's last posted text (round-4: re-post only on change). */
+    @Volatile
+    private var lastNotificationText: String? = null
+
     override fun onCreate() {
         super.onCreate()
         instance = this
+        startEntry = pendingEntry
         // Go foreground FIRST, before the long init below: the service is
         // started with startForegroundService(), and Android kills the
         // process if startForeground() is not called within a few seconds.
@@ -159,6 +186,20 @@ class GadgetService : Service() {
         // Housekeeping: error entries older than 30 days go at startup (and
         // daily in the watchdog), so the log stays about what's wrong now.
         runCatching { errors.pruneOld(System.currentTimeMillis()) }
+        // Transcription staging files a crash left behind (round 4):
+        // the :stt process sweeps its own cache too; this covers the
+        // main process's staging names. Only stale files go (see
+        // SttFileSweep) — a live note's file is seconds old.
+        runCatching {
+            val now = System.currentTimeMillis()
+            cacheDir.listFiles()?.forEach { f ->
+                if (SttFileSweep.isStagingName(f.name) && SttFileSweep.isStale(f.lastModified(), now)) f.delete()
+            }
+        }
+        // The scheduled settings export belongs to the OS job
+        // scheduler now (round 4, see ExportJob); housekeeping keeps
+        // only a fallback for devices where scheduling failed.
+        runCatching { com.rusty.museecho.integrations.ExportJob.schedule(this) }
         store = Store(filesDir)
         importDroppedFiles()
         identity = store.loadOrCreateIdentity()
@@ -217,6 +258,24 @@ class GadgetService : Service() {
             }.getOrNull()?.let(GadgetState::setDesktopColors)
         }
         GadgetState.setDesktopWallpaper(java.io.File(filesDir, DESKTOP_WALLPAPER))
+        // The wake listener comes up BEFORE the command plumbing
+        // below (round-4 lightweighting): its Vosk model loads on
+        // the listener's own thread, in parallel with the rest of
+        // this init, instead of the load starting only once
+        // everything else has been built serially.
+        wakeWord = WakeWord(
+            modelDir = java.io.File(getExternalFilesDir(null), WakeWord.MODEL_DIR_NAME),
+            onWake = { scope.launch { onWake() } },
+            log = GadgetState::log,
+            onStopWord = { scope.launch { onStopWord() } },
+            strict = { GadgetState.speaking.value },
+            onLoud = ::onLoudNoise,
+            noisy = { GadgetState.tvPlaying.value || GadgetState.nowPlaying.value != null || GadgetState.laptopStatus.value?.playing == true },
+            onLevel = { rms -> GadgetState.pushMicLevel(MicWaveform.normalizeRms(rms)) },
+            preferredSource = { Prefs(this@GadgetService).micSource.takeIf { it >= 0 } },
+            onWorkingSource = { src -> Prefs(this@GadgetService).micSource = src },
+        )
+        applyWakeWord()
         val home = HomeCommands(this, roku, timers, laptop, ::bringToFront, notes, glance, frame, quickActions,
             showFrame = {
                 GadgetState.showFrame(true)
@@ -240,21 +299,11 @@ class GadgetService : Service() {
         startInForeground()
         runnerJob = scope.launch { runner.run() }
         scope.launch { tickTimers() }
-        scope.launch { watchTv() }
         GadgetState.setStyle(BlobStyles.load(this))
         scope.launch { watchdog() }
         scope.launch { housekeeping() }
         scope.launch { refreshWeather() }
-        scope.launch { watchServer() }
-        scope.launch { watchMuseElsewhere() }
-        scope.launch { watchLaptop() }
-        scope.launch { pickQuickActions() }
-        scope.launch { runRoutines() }
-        scope.launch { wellnessNudges() }
-        scope.launch { watchPresence() }
-        scope.launch { watchDesktop() }
-        life = BlobLife(this, scope, hub, ::isQuietNow, { frame.photos().size }).also { it.start() }
-        scope.launch { postJournal() }
+        life = BlobLife(this, scope, hub, ::isQuietNow, { frame.photos().size })
         chores = Chores(this, scope, hub, timers, frame, agenda, laptop, ::applySettings,
             say = { text -> if (Prefs(this).speakReplies) speaker.speak(text) },
             chime = ::softChime,
@@ -264,7 +313,44 @@ class GadgetService : Service() {
             it.quickActionsNow = { quickActions.value.value }
             it.quickSetsNow = { quickSets.value.value }
             it.routinesNow = { routines.value.value.items }
-            it.start()
+        }
+        // Stage two (round-4 lightweighting, two-stage startup):
+        // everything above is what the first screen and the
+        // connection need — foreground, the runner, timers, the
+        // watchdog, weather, and the state mirrors. The watchers and
+        // background lives below (TV / laptop / presence watchers,
+        // the LAN server, routines, the blob's life and chores
+        // loops) start a beat later, once onCreate has returned and
+        // the first frame is on its way, instead of all competing
+        // with it. Their objects are constructed above, so any early
+        // command still finds them; only their loops wait.
+        scope.launch {
+            delay(STAGE_TWO_DELAY_MS)
+            scope.launch { watchTv() }
+            scope.launch { watchServer() }
+            scope.launch { watchMuseElsewhere() }
+            scope.launch { watchLaptop() }
+            scope.launch { pickQuickActions() }
+            scope.launch { runRoutines() }
+            scope.launch { wellnessNudges() }
+            scope.launch { watchPresence() }
+            scope.launch { watchDesktop() }
+            runCatching { life.start() }
+            scope.launch { postJournal() }
+            runCatching { chores.start() }
+            scope.launch { watchAlerts() }
+            scope.launch { watchReminders() }
+            scope.launch { watchFrame() }
+            // A boot / keep-alive start defers the model checks to
+            // here too (entry-point-aware init): nobody is standing
+            // at the device, and the check's job — flagging a broken
+            // wake model — loses nothing by a few seconds.
+            if (startEntry == PreloadTiming.Entry.BOOT || startEntry == PreloadTiming.Entry.KEEPALIVE) {
+                runCatching { checkModelsAtStartup() }
+            }
+            // …and a deferred recogniser preload gets its first
+            // re-ask here (charging / screen-off may already hold).
+            if (preloadPending) requestPreload()
         }
         // The blob's little sounds: its reactions, and taps from the screen.
         scope.launch { GadgetState.reaction.collect { r -> r?.let { BlobSounds.forReaction(it.reaction)?.let(::playBlobSound) } } }
@@ -276,9 +362,6 @@ class GadgetService : Service() {
         GadgetState.setLooks(Prefs(this))
         GadgetState.setGuestWifi(Prefs(this).guestWifiSsid.isNotBlank())
         GadgetState.setFrameMarks(Prefs(this).frameFavs, Prefs(this).frameHidden)
-        scope.launch { watchAlerts() }
-        scope.launch { watchReminders() }
-        scope.launch { watchFrame() }
         watchVolume()
         watchLight()
         scope.launch {
@@ -293,31 +376,30 @@ class GadgetService : Service() {
             }
         }
         com.rusty.museecho.BootReceiver.scheduleKeepAlive(this)
-        wakeWord = WakeWord(
-            modelDir = java.io.File(getExternalFilesDir(null), WakeWord.MODEL_DIR_NAME),
-            onWake = { scope.launch { onWake() } },
-            log = GadgetState::log,
-            onStopWord = { scope.launch { onStopWord() } },
-            strict = { GadgetState.speaking.value },
-            onLoud = ::onLoudNoise,
-            noisy = { GadgetState.tvPlaying.value || GadgetState.nowPlaying.value != null || GadgetState.laptopStatus.value?.playing == true },
-            onLevel = { rms -> GadgetState.pushMicLevel(MicWaveform.normalizeRms(rms)) },
-            preferredSource = { Prefs(this@GadgetService).micSource.takeIf { it >= 0 } },
-            onWorkingSource = { src -> Prefs(this@GadgetService).micSource = src },
-        )
-        applyWakeWord()
-        checkModelsAtStartup()
+        // The wake listener was constructed and started earlier in
+        // this method (its model loads in parallel with the rest of
+        // init — see there). The startup model check runs now for a
+        // user-initiated start; a boot / keep-alive start defers it
+        // to stage two (entry-point-aware init).
+        if (startEntry != PreloadTiming.Entry.BOOT && startEntry != PreloadTiming.Entry.KEEPALIVE) {
+            checkModelsAtStartup()
+        }
         // A model that finishes its background SHA-256 check becomes
         // usable at that moment: follow it with the recogniser preload
         // the download used to be followed by (see SenseVoiceModel).
-        SenseVoiceModel.onVerified = { preloadSenseVoice() }
+        SenseVoiceModel.onVerified = { requestPreload() }
         // While the display is off, the waveform/status updates the UI
         // feeds on are paused (nothing is looking at them); the wake
         // listener and everything else keep running.
         screenReceiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(c: android.content.Context?, intent: Intent?) {
                 when (intent?.action) {
-                    Intent.ACTION_SCREEN_OFF -> GadgetState.setUiUpdatesPaused(true)
+                    Intent.ACTION_SCREEN_OFF -> {
+                        GadgetState.setUiUpdatesPaused(true)
+                        // Screen off is a free moment for a deferred
+                        // recogniser preload (round 4).
+                        if (preloadPending) requestPreload()
+                    }
                     Intent.ACTION_SCREEN_ON -> GadgetState.setUiUpdatesPaused(false)
                 }
             }
@@ -329,7 +411,23 @@ class GadgetService : Service() {
                 addAction(Intent.ACTION_SCREEN_ON)
             },
         )
-        preloadSenseVoice()
+        // Power changes re-ask a deferred preload (round 4): plugging
+        // in is the other free moment, and the battery saver lifting
+        // unlocks what it was holding back.
+        powerReceiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context?, intent: Intent?) {
+                if (preloadPending) requestPreload()
+            }
+        }
+        registerReceiver(
+            powerReceiver,
+            android.content.IntentFilter().apply {
+                addAction(Intent.ACTION_POWER_CONNECTED)
+                addAction(Intent.ACTION_POWER_DISCONNECTED)
+                addAction(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+            },
+        )
+        requestPreload()
         // A small cue while Muse is thinking (after listening, before
         // the reply starts). It is fired directly where the talk state
         // enters WAITING (see enterWaiting) so a brief wait can't be
@@ -390,6 +488,7 @@ class GadgetService : Service() {
 
     override fun onDestroy() {
         screenReceiver?.let { runCatching { unregisterReceiver(it) } }
+        powerReceiver?.let { runCatching { unregisterReceiver(it) } }
         volumeReceiver?.let { runCatching { unregisterReceiver(it) } }
         lightListener?.let { getSystemService(android.hardware.SensorManager::class.java)?.unregisterListener(it) }
         stopPairing(null)
@@ -517,10 +616,19 @@ class GadgetService : Service() {
                 runCatching { maybeWeeklyRestart(prefs, quiet) }
                 runCatching { maybeAutoSensitivity(prefs) }
                 runCatching { maybePruneErrors() }
-                // Scheduled settings export to the folder picked in Setup; a no-op unless due.
-                runCatching { com.rusty.museecho.integrations.AutoExport.runIfDue(this) }
+                // Scheduled settings export: the OS job owns it now
+                // (round 4, see ExportJob); this direct run remains
+                // only as the fallback for when scheduling failed.
+                runCatching {
+                    if (!com.rusty.museecho.integrations.ExportJob.isScheduled(this)) {
+                        com.rusty.museecho.integrations.AutoExport.runIfDue(this)
+                    }
+                }
             }
-            delay(HOUSEKEEPING_INTERVAL_MS)
+            // Battery saver stretches the cadence (round 4, see
+            // PowerSavePolicy); nothing user-visible rides this loop.
+            val powerSave = (getSystemService(android.os.PowerManager::class.java))?.isPowerSaveMode == true
+            delay(PowerSavePolicy.housekeepingDelayMs(HOUSEKEEPING_INTERVAL_MS, powerSave))
         }
     }
 
@@ -1372,6 +1480,10 @@ class GadgetService : Service() {
         GadgetState.setFollowUp(false)
         wakeWord.resume()
         if (pcm == null) {
+            // Nobody spoke: the pre-roll goes nowhere (the
+            // nothing-spoken gate is judged on the note alone, and a
+            // silent note is never sent — pre-roll included).
+            pendingPreRoll = null
             stream?.abort()
             // A hands-free wake nobody spoke after (and not an unanswered
             // follow-up — that one followed a real conversation): most
@@ -1408,6 +1520,11 @@ class GadgetService : Service() {
      * ([VoiceTurnRoute] decides.)
      */
     private fun sendVoiceTurn(pcm: ByteArray, stream: StreamSession? = null) {
+        // The wake pre-roll (round 4, see onWake) is consumed by
+        // this turn either way: prepended on the audio paths below,
+        // dropped when the note is transcribed on-device.
+        val preRoll = pendingPreRoll
+        pendingPreRoll = null
         val enabled = Prefs(this).transcribeOnDevice
         if (!enabled || !SenseVoiceModel.usable(this)) {
             // Not usable (yet): if the files are there but unverified,
@@ -1417,7 +1534,7 @@ class GadgetService : Service() {
             val whole = stream?.fullPcm(pcm) ?: pcm
             stream?.abort()
             if (enabled && SenseVoiceModel.present(this)) SenseVoiceModel.ensureVerification(this)
-            talk(null, VoiceRecorder.wav(whole))
+            talk(null, VoiceRecorder.wav(withPreRoll(preRoll, whole)))
             return
         }
         enterWaiting()
@@ -1448,7 +1565,7 @@ class GadgetService : Service() {
                     // A streamed note's fallback audio is the
                     // reassembled whole (segments + tail), not the
                     // tail the recorder handed back.
-                    VoiceTurnRoute.Send.AUDIO -> talk(null, VoiceRecorder.wav(stream?.fullPcm(pcm) ?: pcm))
+                    VoiceTurnRoute.Send.AUDIO -> talk(null, VoiceRecorder.wav(withPreRoll(preRoll, stream?.fullPcm(pcm) ?: pcm)))
                 }
             } finally {
                 // Safety net: if this job was superseded before it
@@ -1466,6 +1583,15 @@ class GadgetService : Service() {
                 }
             }
         }
+    }
+
+    /** [pcm] with the wake pre-roll in front of it, when this turn captured one (see onWake). */
+    private fun withPreRoll(preRoll: ByteArray?, pcm: ByteArray): ByteArray {
+        if (preRoll == null || preRoll.isEmpty()) return pcm
+        val out = ByteArray(preRoll.size + pcm.size)
+        System.arraycopy(preRoll, 0, out, 0, preRoll.size)
+        System.arraycopy(pcm, 0, out, preRoll.size, pcm.size)
+        return out
     }
 
     /**
@@ -1497,6 +1623,52 @@ class GadgetService : Service() {
                 runCatching { SenseVoice.preload(this@GadgetService) }
             }
         }
+    }
+
+    /**
+     * Ask for the recogniser preload, subject to the timing policy
+     * (round-4 lightweighting, see [PreloadTiming]): a user-caused
+     * start preloads at once, as before; a boot / keep-alive start —
+     * or the battery saver — defers it to a free moment (charging,
+     * screen off) or the defer cap, whichever comes first. The
+     * screen/power receivers and stage two re-ask while a preload is
+     * pending, and a fallback timer re-asks at the cap. Calling this
+     * when no preload is wanted (setting off, model absent) simply
+     * clears the pending state.
+     */
+    fun requestPreload() {
+        if (!Prefs(this).transcribeOnDevice || !SenseVoiceModel.present(this)) {
+            preloadPending = false
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (preloadDeferredSince == 0L) preloadDeferredSince = now
+        val pm = getSystemService(android.os.PowerManager::class.java)
+        val charging = isCharging()
+        val screenOff = pm?.isInteractive == false
+        val powerSave = pm?.isPowerSaveMode == true
+        val deferredMs = now - preloadDeferredSince
+        if (PreloadTiming.shouldPreloadNow(startEntry, charging, screenOff, powerSave, deferredMs)) {
+            preloadPending = false
+            preloadDeferredSince = 0L
+            preloadSenseVoice()
+        } else {
+            preloadPending = true
+            // The fallback: if no free moment ever arrives, the cap
+            // still gets the preload done.
+            scope.launch {
+                delay(PreloadTiming.MAX_DEFER_MS)
+                if (preloadPending) requestPreload()
+            }
+        }
+    }
+
+    /** Whether the device is currently charging (any source), for the preload policy. */
+    private fun isCharging(): Boolean {
+        val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val status = battery?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1
+        return status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == android.os.BatteryManager.BATTERY_STATUS_FULL
     }
 
     /**
@@ -2375,13 +2547,25 @@ class GadgetService : Service() {
         }
         GadgetState.log("ウェイクワードを聞き取りました")
         bringToFront(force = true)
+        // Pre-roll handoff (round 4): the last ~1 s the listener
+        // heard — the wake phrase and whatever was said right around
+        // it — rides along with this turn. sendVoiceTurn prepends it
+        // ONLY when the note goes out as audio (the server's
+        // transcription then hears the request's first syllables even
+        // if they overlapped the phrase's end); a note transcribed
+        // on-device never sees it, so the wake phrase can't end up
+        // in the note's text.
+        pendingPreRoll = wakeWord.recentAudio().takeIf { it.isNotEmpty() }
         val beep = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 60)
         beep.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 150)
         scope.launch {
             delay(400)
             beep.release()
         }
-        if (!startTalking(handsFree = true)) wakeWord.resume()
+        if (!startTalking(handsFree = true)) {
+            pendingPreRoll = null
+            wakeWord.resume()
+        }
     }
 
     /** Pause wake-word listening for [minutes] from Setup (0 = resume now). */
@@ -2727,22 +2911,39 @@ class GadgetService : Service() {
         }.isSuccess) || runCatching {
             startForeground(NOTIFICATION_ID, notification)
         }.isSuccess
-        if (started) foregroundStarted = true
-        else GadgetState.log("前面サービスの開始に失敗： ${typed.exceptionOrNull()?.message}")
+        if (started) {
+            foregroundStarted = true
+            lastNotificationText = notificationText()
+        } else {
+            GadgetState.log("前面サービスの開始に失敗： ${typed.exceptionOrNull()?.message}")
+        }
     }
 
+    /**
+     * Re-post the foreground notification — only when the text the
+     * user would see actually changed (round-4 lightweighting). The
+     * link collector that drives this can fire for state churn the
+     * notification doesn't show; re-posting the identical
+     * notification each time is pure wakeup cost.
+     */
     private fun updateNotification() {
+        val text = notificationText()
+        if (text == lastNotificationText) return
+        lastNotificationText = text
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
     }
 
+    /** The notification's visible text for the current link state. */
+    private fun notificationText(): String = when (GadgetState.link.value) {
+        Link.CONNECTED -> "${GadgetState.linkDetail.value} に接続"
+        Link.NOT_PAIRED -> "まだペアリングしていません"
+        Link.NO_TOKEN -> "SDKトークンが必要です"
+        Link.CONNECTING -> "接続中…"
+        Link.RECONNECTING -> GadgetState.linkDetail.value.ifEmpty { "再接続中…" }
+    }
+
     private fun buildNotification(): Notification {
-        val text = when (GadgetState.link.value) {
-            Link.CONNECTED -> "${GadgetState.linkDetail.value} に接続"
-            Link.NOT_PAIRED -> "まだペアリングしていません"
-            Link.NO_TOKEN -> "SDKトークンが必要です"
-            Link.CONNECTING -> "接続中…"
-            Link.RECONNECTING -> GadgetState.linkDetail.value.ifEmpty { "再接続中…" }
-        }
+        val text = notificationText()
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL)
@@ -2779,13 +2980,27 @@ class GadgetService : Service() {
         const val STARTUP_UPDATE_DELAY_MS = 15_000L
         /** Housekeeping cadence: the slow half of the old watchdog (see housekeeping()). */
         const val HOUSEKEEPING_INTERVAL_MS = 3 * 60_000L
+        /** Two-stage startup: stage two begins this long after onCreate (see onCreate). */
+        const val STAGE_TWO_DELAY_MS = 1_500L
         /** …and re-checks the room at most this often after that. */
         const val AUTO_SENS_INTERVAL_MS = 3600_000L
         @Volatile
         var instance: GadgetService? = null
             private set
 
-        fun start(context: Context, action: String? = null) {
+        /**
+         * Why the next cold start is happening (round-4
+         * lightweighting, entry-point-aware init): set by [start],
+         * consumed once by onCreate. A boot / keep-alive start means
+         * nobody is standing at the device, so the heavy machinery
+         * (recogniser preload, model checks) waits for a free moment
+         * instead of competing with the restore (see PreloadTiming).
+         */
+        @Volatile
+        var pendingEntry: PreloadTiming.Entry = PreloadTiming.Entry.OTHER
+
+        fun start(context: Context, action: String? = null, entry: PreloadTiming.Entry = PreloadTiming.Entry.OTHER) {
+            pendingEntry = entry
             val intent = Intent(context, GadgetService::class.java).setAction(action)
             context.startForegroundService(intent)
         }
