@@ -28,6 +28,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.rusty.museecho.gadget.VoiceGate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 
 /**
  * Navigation between the two root screens of the integrated app, plus the
@@ -172,9 +174,14 @@ class MuseBridge(context: Context) {
 }
 
 /**
- * Holds the single dashboard WebView for the whole process, so the page
- * (its localStorage, IndexedDB music library and JS state) survives root
- * screen switches; only the view's attachment changes.
+ * Holds the dashboard WebView while the dashboard is in front
+ * (round-2 lightweighting: it used to be held for the whole process,
+ * so the page — a full Chromium with its decoded images and JS heap —
+ * sat in memory behind the muse-echo screen too. Now [release]
+ * destroys it when the muse screen comes forward, and [get] builds
+ * a fresh one when the user returns; the page's localStorage and
+ * IndexedDB live on disk and survive, only its in-memory JS state
+ * restarts — the accepted trade for the memory back.)
  */
 object DashboardWebViewHolder {
     @Volatile
@@ -191,6 +198,33 @@ object DashboardWebViewHolder {
     fun deliverFileResult(uris: List<Uri>) {
         pendingFileCallback?.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray())
         pendingFileCallback = null
+    }
+
+    /**
+     * Destroy the dashboard WebView and hand its memory back (see the
+     * object doc). Called when the muse-echo screen comes forward;
+     * the next [get] recreates the view and reloads the page.
+     */
+    fun release() {
+        val wv: WebView?
+        synchronized(this) {
+            wv = webView
+            webView = null
+        }
+        VoiceGate.pausePlaybackHook = null
+        pendingFileCallback = null
+        wv ?: return
+        wv.post {
+            (wv.parent as? ViewGroup)?.removeView(wv)
+            runCatching { wv.stopLoading() }
+            runCatching { wv.destroy() }
+        }
+    }
+
+    /** Tell the page whether the dashboard is the visible screen (its periodic fetchers pause while it isn't). */
+    fun setPageActive(active: Boolean) {
+        val wv = webView ?: return
+        wv.post { runCatching { wv.evaluateJavascript("if (window.__setDashActive) __setDashActive($active)", null) } }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -354,7 +388,14 @@ fun DashboardScreen() {
                 true
             }.getOrDefault(false)
         }
+        // The dashboard is the visible screen: its page may run its
+        // periodic weather/news/today/calendar fetchers. When this
+        // screen leaves composition the page is told to pause them
+        // (and, the muse screen being in front, the holder is about
+        // to destroy the view entirely — see IntegratedRoot).
+        DashboardWebViewHolder.setPageActive(true)
         onDispose {
+            DashboardWebViewHolder.setPageActive(false)
             DashboardWebViewHolder.fileChooserStarter = null
             com.rusty.museecho.dashboard.PhoneUpload.folderPickerStarter = null
         }
@@ -367,14 +408,22 @@ fun DashboardScreen() {
     // wake word listening over music (or silent on the home screen).
     LaunchedEffect(webView) {
         // A pager tap on the muse-echo screen may have asked for a page
-        // mode before this screen (re)composed; apply it once the page is up.
+        // mode before this screen (re)composed; apply it once the page
+        // is up. After a WebView recreation (the holder destroys the
+        // view while the muse screen is in front) the page takes a
+        // while to come back, so the mode is only consumed once
+        // window.show exists — consuming it earlier would lose it.
         delay(600)
-        DashboardNav.consumePendingPageMode()?.let { m ->
-            webView.evaluateJavascript("if (window.show) show('$m')", null)
-        }
         while (true) {
-            DashboardNav.consumePendingPageMode()?.let { m ->
-                webView.evaluateJavascript("if (window.show) show('$m')", null)
+            val ready = suspendCancellableCoroutine<String?> { cont ->
+                webView.evaluateJavascript("String(typeof window.show)") { r ->
+                    if (cont.isActive) cont.resume(r)
+                }
+            }
+            if (ready == "\"function\"") {
+                DashboardNav.consumePendingPageMode()?.let { m ->
+                    webView.evaluateJavascript("show('$m')", null)
+                }
             }
             delay(2_500)
             webView.evaluateJavascript(

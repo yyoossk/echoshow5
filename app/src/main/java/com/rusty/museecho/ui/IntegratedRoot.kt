@@ -103,6 +103,12 @@ fun IntegratedRoot(actions: UiActions) {
         VoiceGate.dashboardForeground = root == DashboardNav.Root.DASHBOARD
         VoiceGate.museForeground = root == DashboardNav.Root.MUSE
         VoiceGate.refresh()
+        // Memory (round-2 lightweighting): while the muse-echo screen
+        // is in front, the dashboard's WebView is destroyed and its
+        // memory handed back; returning to the dashboard rebuilds it
+        // and reloads the page (its stored data is on disk and
+        // survives — see DashboardWebViewHolder).
+        if (root == DashboardNav.Root.MUSE) DashboardWebViewHolder.release()
     }
 
     // Phase 0: ask the dashboard page to open its settings panel in the

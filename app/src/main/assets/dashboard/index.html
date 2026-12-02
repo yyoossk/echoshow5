@@ -374,7 +374,7 @@ body.transcribing .eq i,body.transcribing .npeq i,body.transcribing .meq i{anima
 
   <!-- 音楽ファイル -->
   <section class="screen" id="scr-music">
-    <img class="bgimg" src="wp-player.jpg" alt="">
+    <img class="bgimg" data-bg="wp-player.jpg" alt="">
     <div class="shade"></div>
     <div class="mtitle">MUSIC PLAYER</div>
     <div class="fpanel">
@@ -401,7 +401,7 @@ body.transcribing .eq i,body.transcribing .npeq i,body.transcribing .meq i{anima
 
   <!-- ラジオ -->
   <section class="screen" id="scr-radio">
-    <img class="bgimg" src="wp-music.jpg" alt="">
+    <img class="bgimg" data-bg="wp-music.jpg" alt="">
     <div class="shade"></div>
     <div class="mtitle">RADIO</div>
     <div class="np">
@@ -606,6 +606,21 @@ try { store = JSON.parse(localStorage.getItem(LS) || "{}"); } catch(e) { store =
 function save(){ try { localStorage.setItem(LS, JSON.stringify(store)); } catch(e){} }
 function cfg(k){ return (store[k] !== undefined && store[k] !== "") ? store[k] : CONFIG[k]; }
 
+/* ===== 表示中だけ定期取得（ネイティブ側から __setDashActive で通知） =====
+   ダッシュボードが前面にない間は、天気・ニュース・予定・カレンダーの
+   定期取得を止める。戻ってきたら1回取り直す。 */
+var dashActive = true;
+window.__setDashActive = function(b){
+  var was = dashActive;
+  dashActive = !!b;
+  if (dashActive && !was) {
+    try { loadWeather(); } catch(e){}
+    try { loadNews(); } catch(e){}
+    try { fetchToday(); } catch(e){}
+    try { fetchCalendar(); } catch(e){}
+  }
+};
+
 /* ===== ステージを画面にフィット ===== */
 var stage = document.getElementById("stage");
 function fit(){
@@ -628,6 +643,15 @@ function show(mode){
   MODES.forEach(function(m){
     document.getElementById("scr-"+m).classList.toggle("on", m===mode);
   });
+  /* 背景画像は、その画面が初めて表示されるときに読み込む（遅延読み込み）。
+     表示していない画面の壁紙まで先にデコードして保持しない。 */
+  var sec = document.getElementById("scr-"+mode);
+  var bi = sec ? sec.querySelector(".bgimg") : null;
+  if (bi && !bi.getAttribute("src") && bi.getAttribute("data-bg")) bi.src = bi.getAttribute("data-bg");
+  if (mode === "listen") {
+    var face = document.getElementById("listen-face");
+    if (face && !face.getAttribute("src")) face.src = CONFIG.charaFile;
+  }
   store.mode = mode; save();
   document.querySelectorAll("#pager button").forEach(function(b){
     b.classList.toggle("sel", b.getAttribute("data-go")===mode);
@@ -822,7 +846,7 @@ function loadWeather(){
     document.getElementById("hourly").innerHTML = cards;
   }).catch(function(){ document.getElementById("wx-cond").textContent = "取得できませんでした"; });
 }
-loadWeather(); setInterval(loadWeather, 30*60*1000);
+loadWeather(); setInterval(function(){ if (dashActive) loadWeather(); }, 30*60*1000);
 
 /* ===== 天気の場所の共有（ミューズ側 Prefs と双方向） =====
    正はミューズ側 (Prefs)。ダッシュボードで保存したらブリッジ経由で
@@ -988,7 +1012,7 @@ function loadNews(){
   }).catch(function(){ if (curCat() && curCat().url === cat.url) renderNews([]); });
 }
 buildNewsTabs();
-loadNews(); setInterval(function(){ newsCache = {}; loadNews(); }, 15*60*1000);
+loadNews(); setInterval(function(){ if (!dashActive) return; newsCache = {}; loadNews(); }, 15*60*1000);
 
 /* ===== 今日の予定・タスク（Muse が作る today.json）＋リマインダー ===== */
 var DEFAULT_TODAY_URL = "https://raw.githubusercontent.com/yyoossk/echoshow5/main/data/today.json";
@@ -1168,8 +1192,8 @@ function renderTodayBlock(){
   if (typeof lastNews !== "undefined" && lastNews && lastNews.length) renderNews(lastNews);
   renderCal();
 }
-fetchToday(); setInterval(fetchToday, 15*60*1000);
-fetchCalendar(); setInterval(fetchCalendar, 15*60*1000);
+fetchToday(); setInterval(function(){ if (dashActive) fetchToday(); }, 15*60*1000);
+fetchCalendar(); setInterval(function(){ if (dashActive) fetchCalendar(); }, 15*60*1000);
 setInterval(renderTodayBlock, 60*1000);
 
 /* ===== カレンダー直接読み（Google / Yahoo! の iCal） ===== */
@@ -1502,7 +1526,7 @@ function openRadar(){
   document.getElementById("radar").classList.add("on");
   loadRadar();
   clearInterval(radarTimer);
-  radarTimer = setInterval(loadRadar, 10*60*1000);
+  radarTimer = setInterval(function(){ if (dashActive) loadRadar(); }, 10*60*1000);
 }
 function closeRadar(){
   document.getElementById("radar").classList.remove("on");
@@ -2401,7 +2425,6 @@ function dashWall(){ return "wp-dash-1.jpg"; }
 function applyImages(){
   /* キャラクター画像機能は廃止: 保存済みの利用者画像は使わず、掃除だけする */
   delete store.charaImg; delete store.charaImgs;
-  var chara = CONFIG.charaFile;
   var dbgi = document.getElementById("dash-bg");
   dbgi.onerror = function(){ dbgi.style.display = "none"; };
   dbgi.onload = function(){ dbgi.style.display = "block"; };
@@ -2409,7 +2432,8 @@ function applyImages(){
   var face = document.getElementById("listen-face");
   face.onerror = function(){ face.style.display = "none"; };
   face.onload = function(){ face.style.display = "block"; };
-  face.src = chara;
+  /* face.src はここでは入れない: 聞き取り画面が初めて表示されるときに
+     show() が遅延で読み込む（chara は CONFIG.charaFile と同じもの）。 */
   document.getElementById("listen-name").textContent = cfg("charName") || CONFIG.charName;
 }
 

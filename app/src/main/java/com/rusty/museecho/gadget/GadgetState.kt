@@ -219,12 +219,41 @@ object GadgetState {
     var micWaveAt = 0L
         private set
 
+    /**
+     * UI-bound updates are paused (the display is off — the service's
+     * screen receiver sets this): levels stop being published, so the
+     * waveform strip and everything recomposing from it rest. The
+     * levels themselves are not recorded either; when the screen
+     * comes back the strip simply starts fresh.
+     */
+    @Volatile
+    private var uiUpdatesPaused = false
+
+    fun setUiUpdatesPaused(paused: Boolean) {
+        uiUpdatesPaused = paused
+    }
+
+    /** When the waveform was last published to the UI (see [WAVE_PUBLISH_MS]). */
+    private var wavePublishedMs = 0L
+
     fun pushMicLevel(level: Float) {
+        if (uiUpdatesPaused || _screenOff.value) return
         val now = System.currentTimeMillis()
         micWaveform.push(level.coerceIn(0f, 1f), now)
         micWaveAt = now
-        _micWave.value = micWaveform.snapshot(now)
+        // Publish at most every WAVE_PUBLISH_MS (round-2
+        // lightweighting: the strip was republished — and the status
+        // row recomposed — with every 50–100 ms buffer). The slots
+        // keep the loudest level each, so publishing at half the rate
+        // loses nothing the eye could see.
+        if (now - wavePublishedMs >= WAVE_PUBLISH_MS) {
+            wavePublishedMs = now
+            _micWave.value = micWaveform.snapshot(now)
+        }
     }
+
+    /** Waveform publish cadence: ~200 ms (see [pushMicLevel]). */
+    private const val WAVE_PUBLISH_MS = 200L
 
     /** The screen is off (the offline 「画面を消して」 command): the UI is
      * covered in black until a tap or 「画面をつけて」 brings it back.
@@ -1032,7 +1061,10 @@ object GadgetState {
     fun log(line: String) {
         android.util.Log.i("MuseEcho", line)
         val stamped = "${timeFormat.format(Date())}  $line"
-        _log.update { (it + stamped).takeLast(200) }
+        // 120 lines (round-2 lightweighting: was 200) — the on-screen
+        // log is for what's happening now, and every line is a list
+        // copy on a state flow the UI collects.
+        _log.update { (it + stamped).takeLast(120) }
     }
 
     /** Empty the on-screen log (the Setup panel's 「ログを消す」 button). */
