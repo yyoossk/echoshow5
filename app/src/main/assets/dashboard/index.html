@@ -240,6 +240,13 @@ button{font-family:inherit;cursor:pointer}
 #micbtn{position:absolute;right:76px;top:20px;z-index:20;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(10,16,34,.35);color:#fff;font-size:20px;line-height:48px;text-align:center}
 #micbtn.off{opacity:.55;background:rgba(64,22,22,.45)}
 #micbtn.off::after{content:"";position:absolute;left:7px;right:7px;top:50%;height:2px;margin-top:-1px;border-radius:1px;background:#ff8a7a;transform:rotate(-45deg)}
+/* ---------- 会話の字幕（ダッシュボード） ---------- */
+#capbox{position:absolute;left:30px;bottom:64px;width:600px;z-index:15;background:rgba(10,14,30,.62);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:12px 18px;color:#fff;box-shadow:0 16px 40px rgba(0,0,0,.35);display:none}
+#capbox .cap-state{color:#8fb6ff;font-size:13px;margin-bottom:4px}
+#capbox .cap-heard{color:#b9c8e8;font-size:14.5px;margin-bottom:4px}
+#capbox .cap-reply{font-size:16.5px;line-height:1.45;max-height:118px;overflow:hidden}
+/* 文字起こし中はイコライザーなどのアニメーションを止めてCPUを認識に回す */
+body.transcribing .eq i,body.transcribing .npeq i,body.transcribing .meq i{animation-play-state:paused !important}
 /* ---------- 音楽ファイルプレイヤー ---------- */
 #scr-music{color:#fff;overflow:hidden;background:#0b0e1c}
 #scr-music .bgimg{position:absolute;inset:0;width:960px;height:480px;object-fit:cover}
@@ -350,6 +357,7 @@ button{font-family:inherit;cursor:pointer}
       <div class="calhead"><span id="cal-title">-年-月</span><span class="callegend"><i></i>予定あり</span></div>
       <div id="cal-grid"></div>
     </div>
+    <div id="capbox"><div class="cap-state" id="cap-state"></div><div class="cap-heard" id="cap-heard"></div><div class="cap-reply" id="cap-reply"></div></div>
   </section>
 
   <!-- 聞き取り -->
@@ -3106,6 +3114,7 @@ function museBuildHtml(s){
       s.senseVoiceModel ? "モデルを入れ直す（約239MB）" : "モデルをダウンロード（約239MB）", "ms-sensevoice-msg") + '</div>';
   }
   h += '<p class="note" id="ms-sensevoice-msg"></p>';
+  h += mToggle("transcribeOnDevice", "端末で文字起こしする", "オフにすると速さ優先になり、声は今まで通り音声のまま送ります。この端末だけの設定です", s.transcribeOnDevice);
   /* 動作 */
   h += mSec("動作");
   h += mToggle("speakReplies", "Muse の返事を読み上げる", "読み上げエンジンが必要です（例: F-Droid の RHVoice）", s.speakReplies);
@@ -3458,6 +3467,7 @@ function musePollOnce(){
       s.wakeModel !== museState.wakeModel ||
       !!s.wakeModelDownloading !== !!museState.wakeModelDownloading ||
       s.senseVoiceModel !== museState.senseVoiceModel ||
+      s.transcribeOnDevice !== museState.transcribeOnDevice ||
       !!s.senseVoiceDownloading !== !!museState.senseVoiceDownloading) {
     var ae = document.activeElement;
     if (!(ae && museBoxEl.contains(ae) && ae.tagName === "INPUT")) {
@@ -3598,6 +3608,43 @@ document.getElementById("panel").addEventListener("click", function(ev){
   ev.preventDefault();
   museFirstRunClose(id === "btn-save");
 }, true);
+/* ===== 会話の字幕と再生停止（ネイティブ連携） =====
+   ネイティブが会話の状態を window.__museLive に押し込んでくる
+   （聞き取り・文字起こし・返事の進行にそのまま追随する）。
+   ダッシュボードで話しかけても画面は切り替わらず、ここに字幕が出る。
+   文字起こし中は body.transcribing でイコライザー等のアニメーションを止める。 */
+window.__museLive = function(s){
+  if (!s) return;
+  document.body.classList.toggle("transcribing", !!s.transcribing);
+  var box = document.getElementById("capbox");
+  if (!box) return;
+  var heard = s.heard || "", reply = s.reply || "";
+  var active = !!heard || !!reply || !!s.speaking || !!s.transcribing ||
+    (s.talk && s.talk !== "IDLE");
+  box.style.display = active ? "" : "none";
+  if (!active) return;
+  var st = document.getElementById("cap-state");
+  var stText = s.transcribing ? "文字起こし中…" :
+    (s.talk === "LISTENING" ? "聞いています…" :
+    (s.talk === "WAITING" || s.talk === "SENDING") ? "考え中…" : "");
+  st.textContent = stText;
+  st.style.display = stText ? "" : "none";
+  var h = document.getElementById("cap-heard");
+  h.textContent = heard ? "“" + heard + "”" : "";
+  h.style.display = heard ? "" : "none";
+  var r = document.getElementById("cap-reply");
+  r.textContent = reply;
+  r.style.display = reply ? "" : "none";
+};
+/* 音楽とラジオの両方を止める（ネイティブの音声ターン開始から呼ばれる。再開はしない） */
+function pauseAllPlayers(){
+  try { if (typeof fplayer !== "undefined" && fplayer && !fplayer.paused) fplayer.pause(); } catch(e){}
+  try { if (typeof player !== "undefined" && player && !player.paused) player.pause(); } catch(e){}
+}
+/* 起動直後の字幕状態を1回だけ取りに行く（以降は押し込みで追随する） */
+if (window.MuseBridge && MuseBridge.getLiveCaptions) {
+  try { window.__museLive(JSON.parse(MuseBridge.getLiveCaptions())); } catch(e){}
+}
 </script>
 </body>
 </html>

@@ -1,10 +1,11 @@
 # 統合版「エコーショー5＋ミューズ」組み立てメモ
 
-ビルドタグ: **20261202-0753**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
+ビルドタグ: **20261202-1254**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
 成果物: `~/workspace/muse-echo-show/MuseHome.apk`（20261129-1647 のリリース途中から資産名は MuseHome.apk。旧名 EchoShow5Muse.apk のファイルが残っていても、それは旧版）
-- サイズ: 101,903,185 バイト
-- SHA-256: `2c6e4bb4e3bb351da6217bad121c4bfb021de419fa5ca2a70eb4dad0a6944772`
-- versionCode 36 / versionName 0.3.36
+- サイズ: 101,920,789 バイト
+- SHA-256: `37cc5e035baac2579746640f5a02da729882c0083b03806a4bbe39cf4bfe0fb0`
+- versionCode 37 / versionName 0.3.37
+- 前版 (20261202-0753): 音声の文字起こしを端末側（SenseVoice）に。サイズ 101,903,185 バイト / SHA-256 `2c6e4bb4e3bb351da6217bad121c4bfb021de419fa5ca2a70eb4dad0a6944772`（versionCode 36 / versionName 0.3.36）
 - 前版 (20261202-0634): QR送信カメラ：ダイアログ内で画面を見つけられず起動しなかった真因の修正。サイズ 47,507,249 バイト / SHA-256 `43b02029b04f90477fe113263f6578251c14be899c89abec15356c30a189f9c6`（versionCode 35 / versionName 0.3.35）
 - 前版 (20261202-0537): QR送信カメラの全カメラ試行＋回復可能エラーの再試行＋解像度フォールバック＋エラー種別表示。サイズ 47,507,245 バイト / SHA-256 `27c1c2ccf5f508a6b37d80b9734ec08d9513606eace7b0c21b9ff7e956418c0f`（versionCode 34 / versionName 0.3.34）
 - 前版 (20261202-0220): マイクは最初からオン＋無音は送信しない＋ダッシュボードのマイクボタン＋QRカメラ背面→前面フォールバック＋カメラ許可を初回に。サイズ 47,507,249 バイト / SHA-256 `d5f7967e52221004f1a8c4c3e1e7d4dc7aab18949db6f11100b8c91fc51e3982`（versionCode 33 / versionName 0.3.33）
@@ -39,6 +40,26 @@
 - minSdk 26 / targetSdk 34 / native-code: arm64-v8a + armeabi-v7a（両対応）
 - 署名: デバッグ署名（muse-echo-ja と同じ扱い）
 - 元プロジェクト `~/workspace/muse-echo-ja/` と単体版 `~/workspace/echoshow5-app/` は無変更。本ツリーは work/ のコピー。
+
+## 20261202-1254 の変更（SenseVoice の高速化12件＋ダッシュボードの会話まわり3件）
+
+- **背景（ユーザー報告・指示）**: 20261202-0753 の SenseVoice 文字起こしが実機で「処理が重い」。改良案18件からユーザーが 1・3・4・5・6・7・8・9・12・14・15・16 を選択。5 と 6 は競合するため「起動後に読み込んで常駐、メモリ圧迫時と長時間未使用時に解放」で両立。15 と 16 は実質同じスイッチなので設定1つに統合。加えてダッシュボードの会話まわり3件（画面遷移・字幕・再生停止）をユーザー指示で追加。
+- **1 無音の切り捨て**: `gadget/VoiceTrim.kt`（純粋）。50ms フレームの RMS（録音ループが録音中に計算済みのものを受け取る＝7 の一部）で発話区間を判定し、前後の無音を切り、0.8 秒超の内部無音は 0.3 秒に圧縮してから認識する。テスト8件。
+- **3 スレッド数**: 認識スレッドを固定2から「CPU コア数を 2〜4 に丸めた値」に変更（`SenseVoiceConfig.threadsFor`、テスト2件）。
+- **4 ウェイクワード一時停止**: 文字起こしの間は Vosk の聞き取りを止め、終了後に既存の applyWakeWord 経路で再開する。`GadgetState.transcribing` が状態を持つ。
+- **5＋6 常駐と解放**: サービス開始直後（モデルがある場合）とモデルダウンロード直後に認識器を先読みして常駐。解放は `GadgetService.onTrimMemory`（RUNNING_CRITICAL 以上）と、10 分間使われなかった場合（既存のウォッチドッグが判定、`SenseVoiceMemory` 純粋・テスト4件）。
+- **7 前処理の重ね合わせ**: 録音ループが読み取りバッファごとに RMS を計算し、停止時にまとめて保持する（`VoiceRecorder.lastFrameRms`）。無音解析は録音と同時に終わっている。PCM→float 変換は SenseVoice のオフライン API が完成した波形を要求するためデコード直前に残る（正直に記録）。
+- **8 分割デコード**: `gadget/VoiceChunks.kt`（純粋）。15 秒を超える音声は上限付近の最も静かなフレームで分割し、単一の認識器で順番にデコードして結果を連結する。並列インスタンスは 239MB モデルが二重に載るため不採用。テスト5件。
+- **9 話し終わりの無音**: `VoiceRecorder.SILENCE_MS` 1100 → 700ms。
+- **12 アニメーション停止（統合版のみ）**: 文字起こし中はブリッジ経由のライブ字幕チャンネルがページへ `transcribing` を伝え、ページは body のクラスでイコライザ等のアニメーションを止める。
+- **14 低メモリ時の音声フォールバック**: デコード前に ActivityManager の空きメモリが 256MB 未満（または lowMemory）なら認識器を解放して音声送信に切り替える（`SenseVoiceMemory.shouldFallback`）。
+- **15＋16 文字起こしのオン/オフ設定**: 「音声の文字起こし」の節にトグル「端末で文字起こしする」（既定オン、キー `transcribe_on_device`）を追加。オフ＝速度優先で常に音声を送る。端末ローカル設定として mic_source と同じ扱い（書き出し対象外＝ EchoBackup.KEEP_LOCAL に追加、Prefs のリセットでは消さない）。ネイティブ SetupPanel と埋め込みミューズ設定（MuseSettingsBridge の `transcribeOnDevice` ＋ページ側トグル）の両方に実装。判定は `VoiceTurnRoute.decide(..., enabled)` に入力（テスト1件追加）。
+- **A ダッシュボードから話しても画面が切り替わらない**: IntegratedRoot の自動遷移条件から会話状態（talk/speaking）を外し、ミューズ画面へ移るのはミューズ側の画面状態（聞き取り等）と着信のときだけにした。
+- **B ダッシュボードに字幕**: `LiveCaptions`（DashboardScreen.kt）が GadgetState の talk/heard/reply/speaking/transcribing を JSON 化し、IntegratedRoot が変化のたびに `window.__museLive(...)` でページへ push する（3 秒ポーリングではない）。ページはダッシュボードホームに既存の濃いカードと同じ見た目の字幕枠（#capbox）を表示し、聞いた文と返事を出す。初回表示時は `MuseBridge.getLiveCaptions()` で1回だけ現在値を引く。
+- **C 話しかけたら再生を止める**: 音声ターンの開始（`GadgetService.startTalking`、全入口共通）で `VoiceGate.pausePlayback()` を呼び、ダッシュボードのフックがページの `pauseAllPlayers()`（音楽プレイヤーとラジオの両方）で一時停止する。自動再開はしない。あわせて `VoiceGate.isOpen()` から「再生中は閉じる」条件を外し、ダッシュボード表示中は再生中でもウェイクワード聞き取りが働くようにした。
+- **テスト**: runUnitTestsDirect で **353件全て合格**（従来333件＋新規20件: VoiceTrim 8・VoiceChunks 5・SenseVoiceMemory 4・SenseVoiceConfig 2・VoiceTurnRoute 追加1）。ログ: test-svfix.log。ページのスクリプト2ブロックとも node --check 合格。
+- **ビルド・検証**: ビルドタグ 20261202-1254、versionName 0.3.37 / versionCode 37、package com.yyoo.echoshow5muse、label「ミューズホーム」、application-icon → mipmap-anydpi-v26/ic_launcher.xml、minSdk 26 / targetSdk 34、native-code arm64-v8a + armeabi-v7a。タグ文字列は classes5.dex / classes8.dex / classes9.dex に存在。同梱ダッシュボード index.html はソースと md5 一致（a0fc0a040e81fe9c1a8a5c10c26f52b3）。APK: MuseHome.apk 101,920,789 バイト、SHA-256 37cc5e035baac2579746640f5a02da729882c0083b03806a4bbe39cf4bfe0fb0。
+- **実機で要確認（未検証）**: 文字起こしの体感速度、ダッシュボードで話しかけても画面が切り替わらないこと、字幕がダッシュボードに出ること、音楽・ラジオ再生中に話しかけると止まること、設定オフで音声送信に戻ること。
 
 ## 20261202-0753 の変更（音声の文字起こしを端末側（SenseVoice）に：日本語が英語に化けなくなる）
 - **背景（ユーザー報告・指示）**: 話した日本語が Meta のサーバー側の文字起こしで英語に化ける（「天気」が "thank you" になる）。アカウント側に直せる言語設定は存在しないことが実機写真で確定済み。対策として、アプリ側で音声を送る前に端末で文字起こしし、文字として送るようユーザーが指示（「やって」）。

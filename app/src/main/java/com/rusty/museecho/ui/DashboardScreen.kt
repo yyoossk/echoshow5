@@ -97,6 +97,25 @@ object DashboardNav {
     }
 }
 
+/**
+ * The live conversation state as one JSON object, shared by the
+ * bridge pull ([MuseBridge.getLiveCaptions]) and the push from
+ * IntegratedRoot (window.__museLive in the page): the talk state, what
+ * was heard, Muse's reply so far, and whether on-device
+ * transcription is running. This is the same state the muse-echo
+ * screen's captions render from (GadgetState), so the dashboard's
+ * caption overlay shows the same exchange.
+ */
+object LiveCaptions {
+    fun json(): String = org.json.JSONObject()
+        .put("talk", com.rusty.museecho.gadget.GadgetState.talk.value.name)
+        .put("heard", com.rusty.museecho.gadget.GadgetState.heard.value)
+        .put("reply", com.rusty.museecho.gadget.GadgetState.reply.value)
+        .put("speaking", com.rusty.museecho.gadget.GadgetState.speaking.value)
+        .put("transcribing", com.rusty.museecho.gadget.GadgetState.transcribing.value)
+        .toString()
+}
+
 /** The page side of the bridge: window.MuseBridge in the dashboard page. */
 class MuseBridge(context: Context) {
     private val settings = MuseSettingsBridge(context)
@@ -119,6 +138,14 @@ class MuseBridge(context: Context) {
     /** Mic-off state only, for the dashboard home's mic toggle button. */
     @JavascriptInterface
     fun micOff(): Boolean = settings.micOff()
+
+    /**
+     * The live conversation captions as JSON (see [LiveCaptions]), for
+     * the page's initial sync; afterwards IntegratedRoot pushes every
+     * change through window.__museLive.
+     */
+    @JavascriptInterface
+    fun getLiveCaptions(): String = LiveCaptions.json()
 
     @JavascriptInterface
     fun onScreen(mode: String) {
@@ -279,6 +306,11 @@ object DashboardWebViewHolder {
             )
             wv.loadUrl("file:///android_asset/dashboard/index.html")
             webView = wv
+            // Voice turns starting over the dashboard's music/radio
+            // pause the page's players (see VoiceGate.pausePlayback).
+            VoiceGate.pausePlaybackHook = {
+                wv.post { wv.evaluateJavascript("if (window.pauseAllPlayers) pauseAllPlayers()", null) }
+            }
             return wv
         }
     }

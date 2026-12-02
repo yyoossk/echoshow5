@@ -39,7 +39,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.rusty.museecho.gadget.GadgetState
 import com.rusty.museecho.gadget.Screen
-import com.rusty.museecho.gadget.Talk
 import com.rusty.museecho.gadget.VoiceGate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
@@ -77,12 +76,13 @@ private object IntegratedSetup {
  *  4. from then on, launches go straight to the dashboard.
  *
  * The dashboard is the home screen. The muse-echo screen is one tap away
- * (the dashboard pager's muse button) and comes forward on its own when a
- * conversation starts or Muse shows something. It carries the same
+ * (the dashboard pager's muse button) and comes forward on its own when
+ * Muse shows a card/picture or a timer rings — but not for a
+ * conversation: talking from the dashboard stays on the dashboard, whose
+ * caption overlay shows the exchange. It carries the same
  * bottom-right pager as the dashboard (see MusePager), which is also the
  * way back. Voice gating is driven through VoiceGate: the wake word only
- * listens on the dashboard home (with no audio playing) or on the
- * muse-echo screen.
+ * listens on the dashboard home or on the muse-echo screen.
  */
 @Composable
 fun IntegratedRoot(actions: UiActions) {
@@ -156,18 +156,35 @@ fun IntegratedRoot(actions: UiActions) {
         }
     }
 
-    // A conversation starting, Muse showing a card/picture, or a timer
-    // ringing brings the muse-echo screen forward over the dashboard.
-    val talk by GadgetState.talk.collectAsState()
+    // Muse showing a card/picture, or a timer ringing, brings the
+    // muse-echo screen forward over the dashboard. A conversation no
+    // longer does: talking from the dashboard stays on the dashboard
+    // (the user asked for that explicitly), and the dashboard's own
+    // caption overlay — fed by the push below — shows the exchange.
+    // Turns started on the muse-echo screen are unaffected: this only
+    // ever ran while the dashboard was in front.
     val gadgetScreen by GadgetState.screen.collectAsState()
-    val speaking by GadgetState.speaking.collectAsState()
     val ringing by GadgetState.ringing.collectAsState()
-    LaunchedEffect(talk, gadgetScreen, speaking, ringing) {
+    LaunchedEffect(gadgetScreen, ringing) {
         if (root != DashboardNav.Root.DASHBOARD) return@LaunchedEffect
-        val active = gadgetScreen !is Screen.Idle ||
-            talk == Talk.LISTENING || talk == Talk.SENDING || talk == Talk.WAITING ||
-            speaking || ringing
-        if (active) DashboardNav.openMuse()
+        if (gadgetScreen !is Screen.Idle || ringing) DashboardNav.openMuse()
+    }
+
+    // Push the live conversation state to the dashboard page whenever
+    // it changes: its caption overlay follows the conversation, and
+    // the page pauses its animations while on-device transcription
+    // runs. This is a push, not the settings poll — 3 s is far too
+    // slow to follow a conversation. The page also pulls once on load
+    // (MuseBridge.getLiveCaptions), so a missed push self-heals.
+    val capTalk by GadgetState.talk.collectAsState()
+    val capHeard by GadgetState.heard.collectAsState()
+    val capReply by GadgetState.reply.collectAsState()
+    val capSpeaking by GadgetState.speaking.collectAsState()
+    val capTranscribing by GadgetState.transcribing.collectAsState()
+    LaunchedEffect(root, capTalk, capHeard, capReply, capSpeaking, capTranscribing) {
+        val wv = DashboardWebViewHolder.webView ?: return@LaunchedEffect
+        val json = LiveCaptions.json()
+        wv.post { wv.evaluateJavascript("if (window.__museLive) window.__museLive($json)", null) }
     }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF060A16))) {

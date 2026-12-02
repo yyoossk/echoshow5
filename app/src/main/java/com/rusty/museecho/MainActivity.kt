@@ -772,6 +772,9 @@ class MainActivity : ComponentActivity() {
                     com.rusty.museecho.gadget.DownloadNotify.clear(applicationContext)
                 else -> com.rusty.museecho.gadget.DownloadNotify.finished(applicationContext, label, ok = false)
             }
+            // A finished download leaves a ready recogniser behind, so
+            // the first note after it doesn't pay the model load.
+            if (problem == null) GadgetService.instance?.preloadSenseVoice()
             return problem
         }
 

@@ -149,6 +149,18 @@ object GadgetState {
         _speechProgress.value = null
     }
 
+    /**
+     * On-device transcription (SenseVoice) of a voice note is running
+     * right now. The dashboard page pauses its animations while this
+     * is true, and its caption overlay shows the transcription state.
+     */
+    private val _transcribing = MutableStateFlow(false)
+    val transcribing: StateFlow<Boolean> = _transcribing.asStateFlow()
+
+    fun setTranscribing(on: Boolean) {
+        _transcribing.value = on
+    }
+
     /** True while quiet hours are in effect. */
     private val _quiet = MutableStateFlow(false)
     val quiet: StateFlow<Boolean> = _quiet.asStateFlow()

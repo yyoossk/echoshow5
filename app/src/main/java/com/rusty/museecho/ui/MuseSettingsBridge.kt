@@ -253,6 +253,10 @@ class MuseSettingsBridge(private val context: Context) {
         out.put("senseVoiceProgress", senseVoiceDownload.progress)
         out.put("senseVoiceDetail", senseVoiceDownload.detail)
         out.put("senseVoiceMessage", senseVoiceDownload.takeMessage() ?: "")
+        // On-device transcription on/off (off = speed priority: notes
+        // go as audio). Same device-local Prefs the native SetupPanel
+        // writes; see Prefs.transcribeOnDevice.
+        out.put("transcribeOnDevice", p.transcribeOnDevice)
         // Why the wake listener is or isn't running ("" while listening),
         // for the status line next to the model controls above.
         val wakeStatus = GadgetState.wakeListener.value
@@ -445,6 +449,10 @@ class MuseSettingsBridge(private val context: Context) {
                 val s = svc()
                 if (s != null) s.setMicOff(b()) else { p.micOff = b(); GadgetState.setMicOff(b()) }
             }
+            // On-device transcription on/off for THIS device (off =
+            // speed priority). Plain Prefs write, like the native
+            // panel's toggle; the next voice turn reads it.
+            "transcribeOnDevice" -> p.transcribeOnDevice = b()
             "blobRoom" -> { p.blobRoom = b(); runCatching { svc()?.life?.loadRoom() } }
             "warmEvenings" -> { p.warmEvenings = b(); if (!b()) GadgetState.setWarmth(0f) }
             "dayNightLook" -> { p.dayNightLook = b(); GadgetState.setLooks(p); if (!b()) Palette.lift = 0.5f }
@@ -726,6 +734,9 @@ class MuseSettingsBridge(private val context: Context) {
                 )
             }.getOrElse { it.message ?: "ダウンロードに失敗しました" }
             senseVoiceDownload.finish(problem)
+            // A finished download leaves a ready recogniser behind, so
+            // the first note after it doesn't pay the model load.
+            if (problem == null) svc()?.preloadSenseVoice()
         }
         return "ダウンロードを始めました"
     }
