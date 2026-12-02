@@ -257,6 +257,10 @@ class MuseSettingsBridge(private val context: Context) {
         // go as audio). Same device-local Prefs the native SetupPanel
         // writes; see Prefs.transcribeOnDevice.
         out.put("transcribeOnDevice", p.transcribeOnDevice)
+        // Reduce screen-transition animations (round-3
+        // lightweighting): same device-local Prefs the native
+        // SetupPanel writes; see Prefs.reduceAnimations.
+        out.put("reduceAnimations", p.reduceAnimations)
         // Why the wake listener is or isn't running ("" while listening),
         // for the status line next to the model controls above.
         val wakeStatus = GadgetState.wakeListener.value
@@ -453,6 +457,9 @@ class MuseSettingsBridge(private val context: Context) {
             // speed priority). Plain Prefs write, like the native
             // panel's toggle; the next voice turn reads it.
             "transcribeOnDevice" -> p.transcribeOnDevice = b()
+            // Reduce animations: Prefs + the live state mirror the
+            // native screens read (same pair the native panel writes).
+            "reduceAnimations" -> { p.reduceAnimations = b(); GadgetState.setReduceAnimations(b()) }
             "blobRoom" -> { p.blobRoom = b(); runCatching { svc()?.life?.loadRoom() } }
             "warmEvenings" -> { p.warmEvenings = b(); if (!b()) GadgetState.setWarmth(0f) }
             "dayNightLook" -> { p.dayNightLook = b(); GadgetState.setLooks(p); if (!b()) Palette.lift = 0.5f }

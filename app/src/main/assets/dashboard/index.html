@@ -334,7 +334,7 @@ body.transcribing .eq i,body.transcribing .npeq i,body.transcribing .meq i{anima
 
   <!-- 画面1 ダッシュボード -->
   <section class="screen" id="scr-dash">
-    <img class="bgimg" id="dash-bg" alt="" src="wp-dash-1.jpg">
+    <img class="bgimg" id="dash-bg" alt="" src="wp-dash-1.webp">
     <div class="shade"></div>
     <div id="dash-col">
       <div class="head" id="nowplaying" style="display:none"><span class="npeq"><i></i><i></i><i></i></span><span id="np-title"></span><button id="np-toggle" type="button">停止</button></div>
@@ -374,7 +374,7 @@ body.transcribing .eq i,body.transcribing .npeq i,body.transcribing .meq i{anima
 
   <!-- 音楽ファイル -->
   <section class="screen" id="scr-music">
-    <img class="bgimg" data-bg="wp-player.jpg" alt="">
+    <img class="bgimg" data-bg="wp-player.webp" alt="">
     <div class="shade"></div>
     <div class="mtitle">MUSIC PLAYER</div>
     <div class="fpanel">
@@ -401,7 +401,7 @@ body.transcribing .eq i,body.transcribing .npeq i,body.transcribing .meq i{anima
 
   <!-- ラジオ -->
   <section class="screen" id="scr-radio">
-    <img class="bgimg" data-bg="wp-music.jpg" alt="">
+    <img class="bgimg" data-bg="wp-music.webp" alt="">
     <div class="shade"></div>
     <div class="mtitle">RADIO</div>
     <div class="np">
@@ -588,8 +588,8 @@ var CONFIG = {
   locName: "", lat: 35.68, lon: 139.69,   /* 空欄/既定は東京 */
   charName: "Sarah",
   wakeWord: "アレクサ",   /* Xの作例と同じ。設定で変更可（例：むぎ、ちょっと聞いて） */
-  charaFile: "chara.jpg",   /* index.html と同じ場所に置けば自動で出ます */
-  bgFile: "wp-home-1.jpg",  /* 待機画面の背景。同じ場所に置けば自動で出ます */
+  charaFile: "chara.webp",   /* index.html と同じ場所に置けば自動で出ます */
+  bgFile: "wp-home-1.webp",  /* 待機画面の背景。同じ場所に置けば自動で出ます */
   phrases: ["ねえ、何か用事ある？","おかえり。今日はどうだった？","天気、見ておく？","少し休んだら？"],
   radio: [
     {label:"アニソン・J-POP", url:"https://listen.moe/fallback"},
@@ -715,7 +715,43 @@ document.getElementById("micbtn").addEventListener("click", function(){
   } else { show("listen"); }
 });
 paintMicBtn(); refreshMicBtn();
-setInterval(refreshMicBtn, 5000);
+
+/* ===== 定期処理スケジューラ（軽量化 第3弾） =====
+   バラバラだった setInterval 群をこの1本のタイマーに集約した。
+   ジョブは名前・間隔・実行関数・有効判定を持ち、タイマーは
+   一番近い締切まで寝る（250ms〜5秒に制限）。締切を過ぎた
+   ジョブはまとめて回す。有効判定が false の回は読み飛ばす
+   （ダッシュボードが表示中だけ、レーダーを開いている間だけ等）。
+   間隔はコンテンツごとに変えてある（第3弾）: ニュースは
+   30分に伸ばし、天気は30分、予定とカレンダーは15分のまま。
+   時計は秒を表示しないので、分の境界に合わせて1分ごと。 */
+var schedJobs = {};
+var schedTimer = null;
+function schedEvery(name, ms, fn, active, firstIn) {
+  schedJobs[name] = { ms: ms, fn: fn, active: active || null,
+    next: Date.now() + (firstIn != null ? firstIn : ms) };
+  schedKick();
+}
+function schedKick() {
+  if (schedTimer) { clearTimeout(schedTimer); schedTimer = null; }
+  var now = Date.now(), wait = 5000;
+  for (var k in schedJobs) { var d = schedJobs[k].next - now; if (d < wait) wait = d; }
+  wait = Math.max(250, Math.min(5000, wait));
+  schedTimer = setTimeout(schedRun, wait);
+}
+function schedRun() {
+  schedTimer = null;
+  var now = Date.now();
+  for (var k in schedJobs) {
+    var j = schedJobs[k];
+    if (!j || j.next > now) continue;
+    j.next = now + j.ms;
+    if (j.active && !j.active()) continue;
+    try { j.fn(); } catch (e) {}
+  }
+  schedKick();
+}
+schedEvery("micbtn", 5000, refreshMicBtn);
 document.getElementById("listen-back").addEventListener("click", function(){ show("dash"); });
 document.querySelector("#scr-listen .lfoot").addEventListener("click", function(){ show("dash"); });
 
@@ -799,7 +835,7 @@ function garbageMap(){
   });
   return map;
 }
-setInterval(tick, 1000); tick();
+schedEvery("clock", 60*1000, tick, null, 60000 - (Date.now() % 60000)); tick();
 
 /* ===== 天気 (Open-Meteo, キー不要) ===== */
 var WCODE = {0:"晴れ",1:"晴れ",2:"晴れ時々くもり",3:"くもり",45:"霧",48:"霧",
@@ -846,7 +882,7 @@ function loadWeather(){
     document.getElementById("hourly").innerHTML = cards;
   }).catch(function(){ document.getElementById("wx-cond").textContent = "取得できませんでした"; });
 }
-loadWeather(); setInterval(function(){ if (dashActive) loadWeather(); }, 30*60*1000);
+loadWeather(); schedEvery("weather", 30*60*1000, loadWeather, function(){ return dashActive; });
 
 /* ===== 天気の場所の共有（ミューズ側 Prefs と双方向） =====
    正はミューズ側 (Prefs)。ダッシュボードで保存したらブリッジ経由で
@@ -1012,7 +1048,7 @@ function loadNews(){
   }).catch(function(){ if (curCat() && curCat().url === cat.url) renderNews([]); });
 }
 buildNewsTabs();
-loadNews(); setInterval(function(){ if (!dashActive) return; newsCache = {}; loadNews(); }, 15*60*1000);
+loadNews(); schedEvery("news", 30*60*1000, function(){ newsCache = {}; loadNews(); }, function(){ return dashActive; });
 
 /* ===== 今日の予定・タスク（Muse が作る today.json）＋リマインダー ===== */
 var DEFAULT_TODAY_URL = "https://raw.githubusercontent.com/yyoossk/echoshow5/main/data/today.json";
@@ -1192,9 +1228,9 @@ function renderTodayBlock(){
   if (typeof lastNews !== "undefined" && lastNews && lastNews.length) renderNews(lastNews);
   renderCal();
 }
-fetchToday(); setInterval(function(){ if (dashActive) fetchToday(); }, 15*60*1000);
-fetchCalendar(); setInterval(function(){ if (dashActive) fetchCalendar(); }, 15*60*1000);
-setInterval(renderTodayBlock, 60*1000);
+fetchToday(); schedEvery("today", 15*60*1000, fetchToday, function(){ return dashActive; });
+fetchCalendar(); schedEvery("calendar", 15*60*1000, fetchCalendar, function(){ return dashActive; });
+schedEvery("todayblock", 60*1000, renderTodayBlock);
 
 /* ===== カレンダー直接読み（Google / Yahoo! の iCal） ===== */
 var calEvents = null;
@@ -1469,7 +1505,7 @@ function renderNowPlaying(){
   var tb = document.getElementById("np-toggle");
   if (tb) tb.textContent = playing ? "停止" : "再開";
 }
-setInterval(renderNowPlaying, 5000);
+schedEvery("nowplaying", 5000, renderNowPlaying);
 function npToggle(){
   var fp = (typeof fplayer !== "undefined") ? fplayer : null;
   var rp = (typeof player !== "undefined") ? player : null;
@@ -1483,7 +1519,9 @@ function npToggle(){
 document.getElementById("np-toggle").addEventListener("click", npToggle);
 
 /* ===== 雨雲レーダー (RainViewer) ===== */
-var radarTimer = null;
+/* レーダーの定期更新はスケジューラのジョブ（開いている間だけ有効） */
+schedEvery("radar", 10*60*1000, function(){ loadRadar(); },
+  function(){ return dashActive && document.getElementById("radar").classList.contains("on"); });
 function lonToTileX(lon, z){ return (lon + 180) / 360 * Math.pow(2, z); }
 function latToTileY(lat, z){
   var rad = lat * Math.PI / 180;
@@ -1525,12 +1563,9 @@ function loadRadar(){
 function openRadar(){
   document.getElementById("radar").classList.add("on");
   loadRadar();
-  clearInterval(radarTimer);
-  radarTimer = setInterval(function(){ if (dashActive) loadRadar(); }, 10*60*1000);
 }
 function closeRadar(){
   document.getElementById("radar").classList.remove("on");
-  clearInterval(radarTimer); radarTimer = null;
 }
 document.getElementById("btn-radar").addEventListener("click", openRadar);
 document.getElementById("radar-close").addEventListener("click", closeRadar);
@@ -1657,7 +1692,7 @@ npVol.addEventListener("input", function(){
   player.volume = Number(npVol.value) / 100;
   store.musicVol = npVol.value; save();
 });
-setInterval(function(){
+schedEvery("elapsed", 1000, function(){
   if (!player.paused && curPlay.url && playStartedAt) {
     var s = Math.floor((Date.now() - playStartedAt) / 1000);
     var elEl = document.getElementById("np-elapsed");
@@ -1665,7 +1700,7 @@ setInterval(function(){
     if (elEl.textContent !== elV) elEl.textContent = elV;
     refreshSoma();
   }
-}, 1000);
+});
 
 /* ===== 音楽ファイルプレイヤー ===== */
 var fplayer = document.getElementById("fplayer");
@@ -2421,7 +2456,7 @@ fpRender();
 
 /* ===== 画像（同梱ファイル or 設定で保存した画像） ===== */
 /* 壁紙は同梱プリセット固定（設定では変えません） */
-function dashWall(){ return "wp-dash-1.jpg"; }
+function dashWall(){ return "wp-dash-1.webp"; }
 function applyImages(){
   /* キャラクター画像機能は廃止: 保存済みの利用者画像は使わず、掃除だけする */
   delete store.charaImg; delete store.charaImgs;
@@ -3139,6 +3174,7 @@ function museBuildHtml(s){
   }
   h += '<p class="note" id="ms-sensevoice-msg"></p>';
   h += mToggle("transcribeOnDevice", "端末で文字起こしする", "オフにすると速さ優先になり、声は今まで通り音声のまま送ります。この端末だけの設定です", s.transcribeOnDevice);
+  h += mToggle("reduceAnimations", "画面の切り替えアニメーションを減らす", "オンにすると画面の切り替えがアニメーションなしになります。動きが重いときにどうぞ。この端末だけの設定です", s.reduceAnimations);
   /* 動作 */
   h += mSec("動作");
   h += mToggle("speakReplies", "Muse の返事を読み上げる", "読み上げエンジンが必要です（例: F-Droid の RHVoice）", s.speakReplies);
@@ -3492,6 +3528,7 @@ function musePollOnce(){
       !!s.wakeModelDownloading !== !!museState.wakeModelDownloading ||
       s.senseVoiceModel !== museState.senseVoiceModel ||
       s.transcribeOnDevice !== museState.transcribeOnDevice ||
+      s.reduceAnimations !== museState.reduceAnimations ||
       !!s.senseVoiceDownloading !== !!museState.senseVoiceDownloading) {
     var ae = document.activeElement;
     if (!(ae && museBoxEl.contains(ae) && ae.tagName === "INPUT")) {
@@ -3525,12 +3562,12 @@ function musePollOnce(){
   var log = document.getElementById("ms-log");
   if (log) log.innerHTML = s.log.map(mEsc).join("<br>");
 }
-setInterval(function(){
+schedEvery("musepoll", 3000, function(){
   var tab = document.getElementById("tab-muse");
   if (!tab || tab.style.display === "none") return;
   if (!document.getElementById("panel").classList.contains("on")) return;
   musePollOnce();
-}, 3000);
+});
 /* ===== 初回設定（統合版の初回起動フェーズ0） =====
    ネイティブが window.__openMuseFirstRun() を呼ぶと、設定パネルを
    ミューズエコー設定だけの初回モードで開く。見出しは「ミューズエコーの設定」、
