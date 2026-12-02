@@ -13,7 +13,9 @@ package com.rusty.museecho.gadget
  * message is one-shot: [takeMessage] hands it out exactly once, so a
  * page that polls every few seconds shows it a single time.
  */
-class WakeModelDownloadState {
+class WakeModelDownloadState(
+    private val successMessage: String = SUCCESS_MESSAGE,
+) {
 
     @Volatile
     var active: Boolean = false
@@ -52,7 +54,7 @@ class WakeModelDownloadState {
         active = false
         progress = -1
         detail = ""
-        message = problem ?: SUCCESS_MESSAGE
+        message = problem ?: successMessage
     }
 
     /** The finished download's message, once; null when there is none. */

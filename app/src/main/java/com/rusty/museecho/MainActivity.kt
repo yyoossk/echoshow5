@@ -739,6 +739,42 @@ class MainActivity : ComponentActivity() {
             return problem
         }
 
+        override fun senseVoiceModelPresent(): Boolean =
+            GadgetService.instance?.senseVoiceModelPresent()
+                ?: com.rusty.museecho.gadget.SenseVoiceModel.present(this@MainActivity)
+
+        override suspend fun downloadSenseVoiceModel(
+            control: com.rusty.museecho.gadget.DownloadControl,
+            onProgress: (Int) -> Unit,
+            onDetail: (String) -> Unit,
+        ): String? {
+            // Mirror the progress into a notification, like the wake
+            // model's download: at ~239 MB this one takes a while.
+            val label = "音声の文字起こしモデル"
+            var lastPct = 0
+            var lastDetail: String? = null
+            val problem = com.rusty.museecho.gadget.SenseVoiceModel.download(
+                applicationContext, control,
+                onProgress = { p ->
+                    lastPct = p
+                    com.rusty.museecho.gadget.DownloadNotify.progress(applicationContext, label, p, lastDetail)
+                    onProgress(p)
+                },
+                onDetail = { d ->
+                    lastDetail = d
+                    com.rusty.museecho.gadget.DownloadNotify.progress(applicationContext, label, lastPct, d)
+                    onDetail(d)
+                },
+            )
+            when {
+                problem == null -> com.rusty.museecho.gadget.DownloadNotify.finished(applicationContext, label, ok = true)
+                problem == com.rusty.museecho.gadget.DownloadControl.CANCELLED_MESSAGE ->
+                    com.rusty.museecho.gadget.DownloadNotify.clear(applicationContext)
+                else -> com.rusty.museecho.gadget.DownloadNotify.finished(applicationContext, label, ok = false)
+            }
+            return problem
+        }
+
         override fun systemJapaneseAvailable(): Boolean =
             GadgetService.instance?.speakerJapanese() ?: false
 

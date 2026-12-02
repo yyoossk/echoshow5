@@ -194,6 +194,13 @@ interface UiActions {
     /** Download the wake-word model; null on success, else what went wrong. Progress is 0..100.
      * Cancelling [control] aborts the download and returns the cancelled message. */
     suspend fun downloadWakeModel(control: DownloadControl, onProgress: (Int) -> Unit, onDetail: (String) -> Unit = {}): String?
+    /** Whether the SenseVoice model for on-device transcription is on the device. */
+    fun senseVoiceModelPresent(): Boolean
+    /** Download the SenseVoice transcription model (~239 MB); null on success, else what
+     * went wrong. Progress is 0..100. Cancelling [control] aborts the download and
+     * returns the cancelled message. Until it is downloaded, voice notes are sent
+     * as audio exactly as before. */
+    suspend fun downloadSenseVoiceModel(control: DownloadControl, onProgress: (Int) -> Unit, onDetail: (String) -> Unit = {}): String?
     /** The system TTS voices for the voice picker: (name, label) pairs; empty until the engine is ready. */
     fun ttsVoices(): List<Pair<String, String>>
     /** Apply the saved TTS voice choice to the running engine. */

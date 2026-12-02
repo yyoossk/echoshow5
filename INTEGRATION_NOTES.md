@@ -1,10 +1,11 @@
 # 統合版「エコーショー5＋ミューズ」組み立てメモ
 
-ビルドタグ: **20261202-0634**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
+ビルドタグ: **20261202-0753**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
 成果物: `~/workspace/muse-echo-show/MuseHome.apk`（20261129-1647 のリリース途中から資産名は MuseHome.apk。旧名 EchoShow5Muse.apk のファイルが残っていても、それは旧版）
-- サイズ: 47,507,249 バイト
-- SHA-256: `43b02029b04f90477fe113263f6578251c14be899c89abec15356c30a189f9c6`
-- versionCode 35 / versionName 0.3.35
+- サイズ: 101,903,185 バイト
+- SHA-256: `2c6e4bb4e3bb351da6217bad121c4bfb021de419fa5ca2a70eb4dad0a6944772`
+- versionCode 36 / versionName 0.3.36
+- 前版 (20261202-0634): QR送信カメラ：ダイアログ内で画面を見つけられず起動しなかった真因の修正。サイズ 47,507,249 バイト / SHA-256 `43b02029b04f90477fe113263f6578251c14be899c89abec15356c30a189f9c6`（versionCode 35 / versionName 0.3.35）
 - 前版 (20261202-0537): QR送信カメラの全カメラ試行＋回復可能エラーの再試行＋解像度フォールバック＋エラー種別表示。サイズ 47,507,245 バイト / SHA-256 `27c1c2ccf5f508a6b37d80b9734ec08d9513606eace7b0c21b9ff7e956418c0f`（versionCode 34 / versionName 0.3.34）
 - 前版 (20261202-0220): マイクは最初からオン＋無音は送信しない＋ダッシュボードのマイクボタン＋QRカメラ背面→前面フォールバック＋カメラ許可を初回に。サイズ 47,507,249 バイト / SHA-256 `d5f7967e52221004f1a8c4c3e1e7d4dc7aab18949db6f11100b8c91fc51e3982`（versionCode 33 / versionName 0.3.33）
 - 前版 (20261201-2345): アプリの自動送信を全削除＋ラジオ画面下部の点滅対策。サイズ 47,490,285 バイト / SHA-256 `d7ef79ab915995493a69a4e64c7dcebe3dc32f67f8cea8015e3a2cc5f6694077`（versionCode 32 / versionName 0.3.32）
@@ -38,6 +39,16 @@
 - minSdk 26 / targetSdk 34 / native-code: arm64-v8a + armeabi-v7a（両対応）
 - 署名: デバッグ署名（muse-echo-ja と同じ扱い）
 - 元プロジェクト `~/workspace/muse-echo-ja/` と単体版 `~/workspace/echoshow5-app/` は無変更。本ツリーは work/ のコピー。
+
+## 20261202-0753 の変更（音声の文字起こしを端末側（SenseVoice）に：日本語が英語に化けなくなる）
+- **背景（ユーザー報告・指示）**: 話した日本語が Meta のサーバー側の文字起こしで英語に化ける（「天気」が "thank you" になる）。アカウント側に直せる言語設定は存在しないことが実機写真で確定済み。対策として、アプリ側で音声を送る前に端末で文字起こしし、文字として送るようユーザーが指示（「やって」）。
+- **方式**: 音声ターンの送信は全て `GadgetService.sendVoiceTurn` に集約されている。SenseVoice モデル（sherpa-onnx の OfflineRecognizer、多言語 2024-07-17 int8、言語 "ja" 固定、逆テキスト正規化 ON）がある場合は、録音 PCM（16kHz モノラル）を待ち状態（WAITING）の間にバックグラウンド（Dispatchers.Default）で文字起こしし、結果を通常のテキストターン（`talk(text, null)`）で送る。音声は送らない。モデルが無い／認識が例外／空の場合は従来どおり音声を送る（`VoiceTurnRoute.decide` が純粋関数として判定し、`VoiceTurnRouteTest` 5件で固定）。何も話していない場合は従来の `VoiceRecorder.shouldSend` ゲートで何も送らない（不変）。
+- **ウェイクワードとの関係**: 認識器は Vosk とは完全に別のインスタンスで、モデルも別。ウェイクワードの聞き取り（Vosk）は無変更で、共有状態は無い。認識器はモデルファイルのスタンプ（サイズ＋更新時刻）が変わったら作り直す。
+- **sherpa-onnx の復帰**: 内蔵TTS 削除（0806）で外した sherpa-onnx 1.13.8 を、文字起こし専用として復帰させた。依存の経路は当時と同一（`fetchSherpaOnnx` タスクが GitHub リリースから AAR を取得し SHA-256 `633c2432…` を検証、`app/libs/` へ配置）。この環境では Gradle 側の Java ダウンロードが接続リセットされるため、curl で取得し同じ SHA を確認して配置した（タスクはファイルがあれば取得を省略する）。APK は約60MB 増えた（両 ABI のネイティブライブラリ分）。
+- **モデルはダウンロード式（APK に入れない）**: `gadget/SenseVoiceModel.kt` が WakeModel と同じ型で保持する。置き場は外部ファイル置き場の `sense-voice/`（model.int8.onnx 239,233,841 バイト＋tokens.txt 315,894 バイト、Hugging Face の csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17 から取得）。ダウンロードは再開対応・進捗（％と残り時間の2行表示）・中止つきで、完了後にサイズと SHA-256（モデル `c71f0ce0…`／tokens `f449eb28…`）を検証する。空き容量の目安として `StorageSpace.SENSE_VOICE_NEEDED_BYTES`（520MB）を追加。
+- **ダウンロード導線（両方）**: ネイティブ SetupPanel に「音声の文字起こし」の節を追加（状態・説明・ダウンロード／入れ直し・2行進捗・中止）。加えて埋め込みミューズ設定にも同じ節を追加した（ブリッジに `downloadSenseVoice` / `cancelSenseVoice` アクションと設定 JSON の `senseVoiceModel` / `senseVoiceDownloading` / `senseVoiceProgress` / `senseVoiceDetail` / `senseVoiceMessage` キーを追加し、ウェイクモデルと同じポーリング方式。成功文言は WakeModelDownloadState の引数で差し替え）。ページのスクリプト2ブロックとも node --check 合格、同梱ページは APK と md5 一致。
+- **テスト**: `SenseVoiceModelTest`（5件、両ファイルが揃ったときだけ「あり」）と `VoiceTurnRouteTest`（5件）を追加。sherpa の呼び出し自体は Android 側の処理で単体テスト対象外（判定と在席確認の純粋ロジックのみテスト）。
+- 検証: `runUnitTestsDirect` **OK (333 tests)**（従来 323 ＋ 10）。aapt2: package com.yyoo.echoshow5muse / versionCode 36 / versionName 0.3.36 / minSdk 26 / targetSdk 34 / native-code arm64-v8a＋armeabi-v7a。dex 内に BUILD_TAG `20261202-0753` を確認。**実機で要確認（未検証）**: モデル（約239MB）のダウンロードが完了すること、ダウンロード後に日本語の音声ターンが文字として届くこと、Echo（32bit）で認識が実用速度で動くこと。
 
 ## 20261202-0634 の変更（QR送信カメラ：ダイアログ内で画面を見つけられず起動しなかった真因の修正）
 - **真因の確定**: タブレット実機で「QRコードで送る」を開くと「カメラを起動できませんでした」（接尾辞なし）と出た。この文言を出すのはコード中 `QrCameraPreview` の `activity == null` 分岐だけで、`LocalContext.current as? ComponentActivity` が、ダイアログ内の合成ではテーマ付き ContextWrapper を返すため null になっていた。つまりカメラは一度も試されておらず、QR 機能を追加した当初からのバグで、タブレットが初の実機テストだった。

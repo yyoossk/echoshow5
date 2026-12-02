@@ -2847,6 +2847,7 @@ if (!store.setupDone) openWizard();
    画面切り替えはせず、このパネルの他のタブと同じ部品・色で描く。 */
 var museState = null;
 var museWakeMsg = "";
+var museSenseMsg = "";
 
 function mEsc(s){
   return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
@@ -3090,6 +3091,21 @@ function museBuildHtml(s){
   h += '<div class="row"><button type="button" data-msave="wakePhrase2">フレーズ2を使う</button></div>';
   h += mToggle("wakeAutoSensitivity", "感度を自動で合わせる", "起動してしばらく経つと、部屋の静かさに合わせて感度を自動で選びます（静かな部屋では敏感に、騒がしい部屋では厳しめに）", s.wakeAutoSensitivity);
   h += mToggle("wakeLowMemory", "省メモリモード", "メモリの少ない端末向けに、聞き取りのメモリ使用を抑えます。再開した直後の反応が少し遅くなります", s.wakeLowMemory);
+  /* 音声の文字起こし */
+  h += mSec("音声の文字起こし");
+  h += mNote(s.senseVoiceModel
+    ? "話した声は、この端末の中で日本語の文字に変えてから送ります。Meta のサーバーでの文字起こしは通らないので、日本語が英語に化けません。"
+    : "音声モデル（SenseVoice）がまだ入っていません。入れるまでは、話した声は今まで通り音声のまま送られます。");
+  h += '<p class="note" id="ms-sensevoice-status">モデル：' + (s.senseVoiceModel ? "あり" : "なし") + '</p>';
+  if (s.senseVoiceDownloading) {
+    h += '<p class="note" id="ms-sensevoice-p1">ダウンロード中… ' + (s.senseVoiceProgress || 0) + '%</p>';
+    h += '<p class="note" id="ms-sensevoice-p2">' + mEsc(s.senseVoiceDetail || "") + '</p>';
+    h += '<div class="row"><button type="button" data-mact="cancelSenseVoice">ダウンロードを中止</button></div>';
+  } else {
+    h += '<div class="row">' + mAct("downloadSenseVoice",
+      s.senseVoiceModel ? "モデルを入れ直す（約239MB）" : "モデルをダウンロード（約239MB）", "ms-sensevoice-msg") + '</div>';
+  }
+  h += '<p class="note" id="ms-sensevoice-msg"></p>';
   /* 動作 */
   h += mSec("動作");
   h += mToggle("speakReplies", "Muse の返事を読み上げる", "読み上げエンジンが必要です（例: F-Droid の RHVoice）", s.speakReplies);
@@ -3436,14 +3452,18 @@ function musePollOnce(){
   var s = museFetch();
   if (!s) return;
   if (s.wakeModelMessage) museWakeMsg = s.wakeModelMessage;
+  if (s.senseVoiceMessage) museSenseMsg = s.senseVoiceMessage;
   if (s.paired !== museState.paired || s.hasToken !== museState.hasToken ||
       (s.pendingUpdate || "") !== (museState.pendingUpdate || "") ||
       s.wakeModel !== museState.wakeModel ||
-      !!s.wakeModelDownloading !== !!museState.wakeModelDownloading) {
+      !!s.wakeModelDownloading !== !!museState.wakeModelDownloading ||
+      s.senseVoiceModel !== museState.senseVoiceModel ||
+      !!s.senseVoiceDownloading !== !!museState.senseVoiceDownloading) {
     var ae = document.activeElement;
     if (!(ae && museBoxEl.contains(ae) && ae.tagName === "INPUT")) {
       museRender();
       if (museWakeMsg) { mSetText("ms-wakemodel-msg", museWakeMsg); museWakeMsg = ""; }
+      if (museSenseMsg) { mSetText("ms-sensevoice-msg", museSenseMsg); museSenseMsg = ""; }
     }
     return;
   }
@@ -3458,6 +3478,11 @@ function musePollOnce(){
     mSetText("ms-wakemodel-p2", s.wakeModelDetail || "");
   }
   if (museWakeMsg) { mSetText("ms-wakemodel-msg", museWakeMsg); museWakeMsg = ""; }
+  if (document.getElementById("ms-sensevoice-p1")) {
+    mSetText("ms-sensevoice-p1", "ダウンロード中… " + (s.senseVoiceProgress || 0) + "%");
+    mSetText("ms-sensevoice-p2", s.senseVoiceDetail || "");
+  }
+  if (museSenseMsg) { mSetText("ms-sensevoice-msg", museSenseMsg); museSenseMsg = ""; }
   var wl = document.getElementById("ms-wakelisten");
   if (wl) {
     wl.textContent = s.wakeListenText || "";

@@ -1265,7 +1265,37 @@ class GadgetService : Service() {
         // Somebody actually spoke: the streak of empty wakes is broken.
         val prefs = Prefs(this)
         if (prefs.falseWakeEvents.isNotEmpty()) prefs.falseWakeEvents = ""
-        talk(null, wav)
+        sendVoiceTurn(wav)
+    }
+
+    /**
+     * Send a finished voice note. When the SenseVoice model is on the
+     * device, the note is first transcribed here, on the device, and
+     * sent as a text turn: Muse's server-side transcription hears the
+     * user's Japanese as English, and the on-device model's Japanese
+     * text never goes through it. The transcription runs on a
+     * background thread behind the usual WAITING state, on SenseVoice's
+     * own recogniser — nothing is shared with the Vosk wake listener,
+     * whose model and recognisers are separate. Any failure — no
+     * model, a transcription error, an empty transcript — falls back
+     * to sending the audio exactly as before, so a turn is never lost
+     * to the transcription attempt. ([VoiceTurnRoute] decides.)
+     */
+    private fun sendVoiceTurn(wav: ByteArray) {
+        if (!SenseVoiceModel.present(this)) {
+            talk(null, wav)
+            return
+        }
+        enterWaiting()
+        scope.launch {
+            val heard = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching { SenseVoice.transcribe(this@GadgetService, wav.copyOfRange(44, wav.size)) }.getOrNull()
+            }
+            when (VoiceTurnRoute.decide(modelPresent = true, transcript = heard)) {
+                VoiceTurnRoute.Send.TEXT -> talk(VoiceTurnRoute.textToSend(heard), null)
+                VoiceTurnRoute.Send.AUDIO -> talk(null, wav)
+            }
+        }
     }
 
     /**
@@ -2198,6 +2228,9 @@ class GadgetService : Service() {
     }
 
     fun wakeModelPresent() = wakeWord.modelPresent
+
+    /** Whether the SenseVoice transcription model is on the device. */
+    fun senseVoiceModelPresent() = SenseVoiceModel.present(this)
 
     /** The system TTS voices for the Setup picker: (name, label) pairs; empty until the engine is ready. */
     fun speakerVoices(): List<Pair<String, String>> = speaker.voiceChoices()

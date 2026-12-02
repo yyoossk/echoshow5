@@ -18,6 +18,14 @@ object StorageSpace {
     const val WAKE_MODEL_NEEDED_BYTES = 140_000_000L
 
     /**
+     * What the SenseVoice transcription model needs at the peak: the
+     * staged download (~239 MB) and the installed copy beside it
+     * (~239 MB) when the install has to copy rather than rename,
+     * plus headroom.
+     */
+    const val SENSE_VOICE_NEEDED_BYTES = 520_000_000L
+
+    /**
      * True when [freeBytes] can't cover what is still needed; bytes an
      * earlier interrupted attempt already downloaded count towards it.
      */

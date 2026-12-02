@@ -17,6 +17,7 @@ import com.rusty.museecho.gadget.QuietHours
 import com.rusty.museecho.gadget.TtsEngineChoice
 import com.rusty.museecho.gadget.VoiceMood
 import com.rusty.museecho.gadget.WakeModel
+import com.rusty.museecho.gadget.SenseVoiceModel
 import com.rusty.museecho.gadget.WakeModelDownloadState
 import com.rusty.museecho.gadget.WakeListenerState
 import com.rusty.museecho.gadget.WakeWord
@@ -61,6 +62,15 @@ class MuseSettingsBridge(private val context: Context) {
 
     @Volatile
     private var wakeDownloadControl: DownloadControl? = null
+
+    // SenseVoice-model download started from the page: same polling
+    // contract as the wake model's, its own success wording.
+    private val senseVoiceDownload = WakeModelDownloadState(
+        successMessage = "モデルをダウンロードしました。音声が日本語の文字で送られます。",
+    )
+
+    @Volatile
+    private var senseVoiceDownloadControl: DownloadControl? = null
     private val bridgeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private fun prefs() = Prefs(appContext)
@@ -236,6 +246,13 @@ class MuseSettingsBridge(private val context: Context) {
         out.put("wakeModelProgress", wakeDownload.progress)
         out.put("wakeModelDetail", wakeDownload.detail)
         out.put("wakeModelMessage", wakeDownload.takeMessage() ?: "")
+        out.put("senseVoiceModel", svc()?.senseVoiceModelPresent() == true)
+        // SenseVoice-model download started from this page (see
+        // runAction): the page polls these for its two-line progress.
+        out.put("senseVoiceDownloading", senseVoiceDownload.active)
+        out.put("senseVoiceProgress", senseVoiceDownload.progress)
+        out.put("senseVoiceDetail", senseVoiceDownload.detail)
+        out.put("senseVoiceMessage", senseVoiceDownload.takeMessage() ?: "")
         // Why the wake listener is or isn't running ("" while listening),
         // for the status line next to the model controls above.
         val wakeStatus = GadgetState.wakeListener.value
@@ -619,6 +636,8 @@ class MuseSettingsBridge(private val context: Context) {
             }
             "downloadWakeModel" -> return startWakeModelDownload()
             "cancelWakeModel" -> { wakeDownloadControl?.cancel(); return "" }
+            "downloadSenseVoice" -> return startSenseVoiceDownload()
+            "cancelSenseVoice" -> { senseVoiceDownloadControl?.cancel(); return "" }
             // Pairing hand-off: the dialogs and the export's folder
             // picker are native (PairingActions, hosted by
             // IntegratedRoot); the guards are the native panel's own.
@@ -682,6 +701,31 @@ class MuseSettingsBridge(private val context: Context) {
             }.getOrElse { it.message ?: "ダウンロードに失敗しました" }
             if (problem == null) svc()?.onWakeModelDownloaded()
             wakeDownload.finish(problem)
+        }
+        return "ダウンロードを始めました"
+    }
+
+    /**
+     * Starts the SenseVoice-model download on the bridge scope and
+     * returns at once; progress and the result are polled back through
+     * getSettingsJson (senseVoiceDownloading / senseVoiceProgress /
+     * senseVoiceDetail / senseVoiceMessage). Same transfer the native
+     * SetupPanel row runs.
+     */
+    private fun startSenseVoiceDownload(): String {
+        if (senseVoiceDownload.active) return "ダウンロード中です"
+        val control = DownloadControl()
+        senseVoiceDownloadControl = control
+        senseVoiceDownload.begin()
+        bridgeScope.launch {
+            val problem = runCatching {
+                SenseVoiceModel.download(
+                    appContext, control,
+                    onProgress = { p -> senseVoiceDownload.onProgress(p) },
+                    onDetail = { d -> senseVoiceDownload.onDetail(d) },
+                )
+            }.getOrElse { it.message ?: "ダウンロードに失敗しました" }
+            senseVoiceDownload.finish(problem)
         }
         return "ダウンロードを始めました"
     }
