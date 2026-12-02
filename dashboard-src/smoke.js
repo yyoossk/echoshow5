@@ -14,7 +14,12 @@
  *     default location (all rows visible) the full 18;
  *   - the listen wave bars animate via transform, not height — round 4;
  *   - the deferred first-paint init (afterFirstPaint) actually runs
- *     the staged initial loads — round 4.
+ *     the staged initial loads — round 4;
+ *   - the first-run model-download step (__openModelsFirstRun) opens
+ *     the settings panel in its models-only mode with both model
+ *     download buttons wired to the bridge, and closing it through
+ *     the panel's bottom buttons reports onFirstRunModelsClosed and
+ *     restores the panel — first-run models step.
  * Exits non-zero on the first failed assertion.
  */
 "use strict";
@@ -43,7 +48,14 @@ const RADAR_FIXTURE = JSON.stringify({
   radar: { past: [{ time: 1700000000, path: "/v2/radar/1700000000" }] },
 });
 
-function makeDom(storeJson) {
+const MUSE_FIXTURE = {
+  wakePhrase: "ねえ ミューズ",
+  wakeModel: false, wakeModelDownloading: false, wakeModelProgress: 0, wakeModelDetail: "",
+  senseVoiceModel: false, senseVoiceDownloading: false, senseVoiceProgress: 0, senseVoiceDetail: "",
+  micOff: false,
+};
+
+function makeDom(storeJson, withBridge) {
   const errors = [];
   const dom = new JSDOM(html, {
     url: "https://localhost/",
@@ -51,6 +63,23 @@ function makeDom(storeJson) {
     pretendToBeVisual: true,
     beforeParse(window) {
       window.localStorage.setItem("echoshow5-fe-v1", storeJson || "{}");
+      if (withBridge) {
+        window.__smokeActions = [];
+        window.__smokeModelsClosed = false;
+        window.MuseBridge = {
+          getMuseSettings: () => JSON.stringify(MUSE_FIXTURE),
+          setMuseSetting: () => "",
+          museAction: (a) => { window.__smokeActions.push(a); return ""; },
+          micOff: () => false,
+          getLiveCaptions: () => "{}",
+          onScreen: () => {},
+          onAudioPlaying: () => {},
+          onDashboardConfigured: () => {},
+          onFirstRunMuseClosed: () => {},
+          onFirstRunModelsClosed: () => { window.__smokeModelsClosed = true; },
+          openMuse: () => {},
+        };
+      }
       window.fetch = (url) => {
         const u = String(url);
         if (u.includes("weather-maps.json")) {
@@ -127,6 +156,36 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const tys = new Set();
     imgs.forEach((im) => { const m = im.src.match(/\/8\/\d+\/(\d+)\.png/); if (m) tys.add(m[1]); });
     assert(tys.has("101") && tys.has("102") && !tys.has("103"), "radar (Shunan) loads tile rows 101+102, not 103 (got " + [...tys].join(",") + ")");
+    dom.window.close();
+  }
+
+  // --- first-run model-download step (bridge stubbed) ---
+  {
+    const { dom } = makeDom("{}", true);
+    const w = dom.window;
+    await sleep(300);
+    assert(typeof w.__openModelsFirstRun === "function", "window.__openModelsFirstRun is a function");
+    assert(w.__openModelsFirstRun() === "done", "__openModelsFirstRun returns done");
+    const panel = w.document.getElementById("panel");
+    assert(panel.classList.contains("on"), "models step opens the settings panel");
+    const h2 = panel.getElementsByTagName("h2")[0];
+    assert(h2 && h2.textContent === "モデルのダウンロード", "models step heading is モデルのダウンロード (got '" + (h2 && h2.textContent) + "')");
+    assert(w.document.getElementById("set-tabs").style.display === "none", "models step hides the tab row");
+    const box = w.document.getElementById("muse-settings");
+    assert(box.innerHTML.includes('data-mact="downloadWakeModel"'), "models step shows the wake-model download button");
+    assert(box.innerHTML.includes('data-mact="downloadSenseVoice"'), "models step shows the SenseVoice download button");
+    assert((box.innerHTML.match(/モデル：なし/g) || []).length === 2, "models step shows both models as not downloaded");
+    const saveBtn = w.document.getElementById("btn-save");
+    assert(saveBtn.textContent === "次へ", "models step relabels the primary button to 次へ (got '" + saveBtn.textContent + "')");
+    box.querySelector('[data-mact="downloadWakeModel"]').click();
+    box.querySelector('[data-mact="downloadSenseVoice"]').click();
+    assert(w.__smokeActions.includes("downloadWakeModel"), "wake download button reaches the bridge");
+    assert(w.__smokeActions.includes("downloadSenseVoice"), "SenseVoice download button reaches the bridge");
+    saveBtn.click();
+    assert(w.__smokeModelsClosed === true, "closing the models step reports onFirstRunModelsClosed");
+    assert(!panel.classList.contains("on"), "models step close closes the panel");
+    assert(h2.textContent === "設定", "models step close restores the panel heading");
+    assert(saveBtn.textContent === "保存して閉じる", "models step close restores the primary button label");
     dom.window.close();
   }
 

@@ -48,9 +48,10 @@ import kotlin.coroutines.resume
 
 /** First-launch setup phases of the integrated app, kept across launches. */
 private object IntegratedSetup {
-    const val PAIRING = 0
-    const val DASHBOARD_SETTINGS = 1
-    const val DONE = 2
+    const val PAIRING = SetupPhase.PAIRING
+    const val MODELS = SetupPhase.MODELS
+    const val DASHBOARD_SETTINGS = SetupPhase.DASHBOARD_SETTINGS
+    const val DONE = SetupPhase.DONE
 
     private const val PREFS = "integrated"
     private const val KEY = "setup_phase"
@@ -72,8 +73,13 @@ private object IntegratedSetup {
  *     panel in its first-run mode (heading 「ミューズエコーの設定」, no tab
  *     row) — the same page-rendered settings as the panel's
  *     「ミューズエコー」 tab, so pairing happens there,
- *  3. the dashboard, with its settings panel opened,
- *  4. from then on, launches go straight to the dashboard.
+ *  3. the model downloads (the wake-word model and the SenseVoice
+ *     transcription model), offered in the same panel in its first-run
+ *     models mode (heading 「モデルのダウンロード」, no tab row) —
+ *     optional: either bottom button moves on, and a download already
+ *     running keeps running in the background,
+ *  4. the dashboard, with its settings panel opened,
+ *  5. from then on, launches go straight to the dashboard.
  *
  * The dashboard is the home screen. The muse-echo screen is one tap away
  * (the dashboard pager's muse button) and comes forward on its own when
@@ -127,22 +133,55 @@ fun IntegratedRoot(actions: UiActions) {
         }
     }
 
-    // Phase 0 → 1: the first-run muse settings were closed (either button)
-    // — advance the phase only. Assigning `phase` cancels this very effect
-    // (it is keyed on phase), so any follow-up placed after the assignment
-    // would silently never run; opening the dashboard's settings therefore
-    // lives in the phase-1 entry effect below, not here.
+    // Phase PAIRING → MODELS: the first-run muse settings were closed
+    // (either button) — advance the phase only. Assigning `phase`
+    // cancels this very effect (it is keyed on phase), so any follow-up
+    // placed after the assignment would silently never run; opening
+    // the model step therefore lives in the MODELS entry effect below,
+    // not here.
     LaunchedEffect(phase) {
         if (phase != IntegratedSetup.PAIRING) return@LaunchedEffect
         DashboardNav.firstRunClosedEvents.drop(1).collect {
-            IntegratedSetup.set(context, IntegratedSetup.DASHBOARD_SETTINGS)
-            phase = IntegratedSetup.DASHBOARD_SETTINGS
+            val next = SetupPhase.next(IntegratedSetup.PAIRING)
+            IntegratedSetup.set(context, next)
+            phase = next
         }
     }
 
-    // Phase 1 entry: show the dashboard with its own settings opened on
-    // its normal tabs. Also resumes here if the app was restarted in the
+    // Phase MODELS entry: ask the dashboard page to open its settings
+    // panel in the first-run models mode, retrying until the page
+    // acknowledges (it may still be loading). The page function is
+    // idempotent. Also resumes here if the app was restarted in the
     // middle of the first launch.
+    LaunchedEffect(phase) {
+        if (phase != IntegratedSetup.MODELS) return@LaunchedEffect
+        while (true) {
+            val wv = DashboardWebViewHolder.webView
+            if (wv != null) {
+                val r = evalJs(wv, "(window.__openModelsFirstRun ? window.__openModelsFirstRun() : 'no')")
+                if (r == "\"done\"") break
+            }
+            delay(400)
+        }
+    }
+
+    // Phase MODELS → DASHBOARD_SETTINGS: the model step was closed
+    // (either button — downloading is offered, not forced, and a
+    // download in progress keeps running on the bridge's scope) —
+    // advance the phase only; opening the dashboard's settings lives
+    // in the next phase's entry effect, not here.
+    LaunchedEffect(phase) {
+        if (phase != IntegratedSetup.MODELS) return@LaunchedEffect
+        DashboardNav.modelsClosedEvents.drop(1).collect {
+            val next = SetupPhase.next(IntegratedSetup.MODELS)
+            IntegratedSetup.set(context, next)
+            phase = next
+        }
+    }
+
+    // Phase DASHBOARD_SETTINGS entry: show the dashboard with its own
+    // settings opened on its normal tabs. Also resumes here if the app
+    // was restarted in the middle of the first launch.
     LaunchedEffect(phase) {
         if (phase != IntegratedSetup.DASHBOARD_SETTINGS) return@LaunchedEffect
         DashboardNav.openDashboard()
@@ -152,12 +191,13 @@ fun IntegratedRoot(actions: UiActions) {
         DashboardNav.openDashboardSettings()
     }
 
-    // Phase 1 → 2: the dashboard's settings (panel close/save, or its own
-    // first-run wizard) reported done through the bridge.
+    // Phase DASHBOARD_SETTINGS → DONE: the dashboard's settings (panel
+    // close/save, or its own first-run wizard) reported done through
+    // the bridge.
     LaunchedEffect(phase) {
         if (phase != IntegratedSetup.DASHBOARD_SETTINGS) return@LaunchedEffect
         DashboardNav.configuredEvents.drop(1).collect {
-            phase = IntegratedSetup.DONE
+            phase = SetupPhase.next(IntegratedSetup.DASHBOARD_SETTINGS)
             IntegratedSetup.set(context, phase)
         }
     }

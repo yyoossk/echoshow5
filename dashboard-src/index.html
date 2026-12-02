@@ -3174,16 +3174,7 @@ function museBuildHtml(s){
   h += mNote(s.wakeModel
     ? "フレーズを言ってから話しかけてください。話し終わると送信されます。認識は Echo 上でオフラインで行います。"
     : "オフライン音声モデルがまだ Echo に入っていません。");
-  h += '<p class="note" id="ms-wakemodel-status">モデル：' + (s.wakeModel ? "あり" : "なし") + '</p>';
-  if (s.wakeModelDownloading) {
-    h += '<p class="note" id="ms-wakemodel-p1">ダウンロード中… ' + (s.wakeModelProgress || 0) + '%</p>';
-    h += '<p class="note" id="ms-wakemodel-p2">' + mEsc(s.wakeModelDetail || "") + '</p>';
-    h += '<div class="row"><button type="button" data-mact="cancelWakeModel">ダウンロードを中止</button></div>';
-  } else {
-    h += '<div class="row">' + mAct("downloadWakeModel",
-      s.wakeModel ? "モデルを入れ直す（約48MB）" : "モデルをダウンロード（約48MB）", "ms-wakemodel-msg") + '</div>';
-  }
-  h += '<p class="note" id="ms-wakemodel-msg"></p>';
+  h += mWakeModelHtml(s);
   h += '<p class="note" id="ms-wakelisten"' + (s.wakeListenText ? '' : ' style="display:none"') + '>' + mEsc(s.wakeListenText || "") + '</p>';
   h += mNote("フレーズは自由に変えられますが、Vosk日本語モデルの語彙に無い単語は検出できません。「ミューズ」だけでも使えますが、会話やテレビの音で誤作動しやすくなります。");
   h += mText("wakePhraseText", "フレーズ", s.wakePhrase);
@@ -3200,16 +3191,7 @@ function museBuildHtml(s){
   h += mNote(s.senseVoiceModel
     ? "話した声は、この端末の中で日本語の文字に変えてから送ります。Meta のサーバーでの文字起こしは通らないので、日本語が英語に化けません。"
     : "音声モデル（SenseVoice）がまだ入っていません。入れるまでは、話した声は今まで通り音声のまま送られます。");
-  h += '<p class="note" id="ms-sensevoice-status">モデル：' + (s.senseVoiceModel ? "あり" : "なし") + '</p>';
-  if (s.senseVoiceDownloading) {
-    h += '<p class="note" id="ms-sensevoice-p1">ダウンロード中… ' + (s.senseVoiceProgress || 0) + '%</p>';
-    h += '<p class="note" id="ms-sensevoice-p2">' + mEsc(s.senseVoiceDetail || "") + '</p>';
-    h += '<div class="row"><button type="button" data-mact="cancelSenseVoice">ダウンロードを中止</button></div>';
-  } else {
-    h += '<div class="row">' + mAct("downloadSenseVoice",
-      s.senseVoiceModel ? "モデルを入れ直す（約239MB）" : "モデルをダウンロード（約239MB）", "ms-sensevoice-msg") + '</div>';
-  }
-  h += '<p class="note" id="ms-sensevoice-msg"></p>';
+  h += mSenseVoiceHtml(s);
   h += mToggle("transcribeOnDevice", "端末で文字起こしする", "オフにすると速さ優先になり、声は今まで通り音声のまま送ります。この端末だけの設定です", s.transcribeOnDevice);
   h += mToggle("reduceAnimations", "画面の切り替えアニメーションを減らす", "オンにすると画面の切り替えがアニメーションなしになります。動きが重いときにどうぞ。この端末だけの設定です", s.reduceAnimations);
   /* 動作 */
@@ -3366,6 +3348,53 @@ function museBuildHtml(s){
   return h;
 }
 
+/* ウェイクワードモデルのブロック（状態・進み具合・ダウンロードボタン）。
+   ミューズ設定の「ウェイクワード」節と、初回設定のモデルステップで共用する。
+   要素の id と data-mact は両方で同じで、ポーリングとクリック処理も共用。 */
+function mWakeModelHtml(s){
+  var h = '<p class="note" id="ms-wakemodel-status">モデル：' + (s.wakeModel ? "あり" : "なし") + '</p>';
+  if (s.wakeModelDownloading) {
+    h += '<p class="note" id="ms-wakemodel-p1">ダウンロード中… ' + (s.wakeModelProgress || 0) + '%</p>';
+    h += '<p class="note" id="ms-wakemodel-p2">' + mEsc(s.wakeModelDetail || "") + '</p>';
+    h += '<div class="row"><button type="button" data-mact="cancelWakeModel">ダウンロードを中止</button></div>';
+  } else {
+    h += '<div class="row">' + mAct("downloadWakeModel",
+      s.wakeModel ? "モデルを入れ直す（約48MB）" : "モデルをダウンロード（約48MB）", "ms-wakemodel-msg") + '</div>';
+  }
+  h += '<p class="note" id="ms-wakemodel-msg"></p>';
+  return h;
+}
+/* 音声の文字起こしモデル（SenseVoice）のブロック。mWakeModelHtml と同じ共用。 */
+function mSenseVoiceHtml(s){
+  var h = '<p class="note" id="ms-sensevoice-status">モデル：' + (s.senseVoiceModel ? "あり" : "なし") + '</p>';
+  if (s.senseVoiceDownloading) {
+    h += '<p class="note" id="ms-sensevoice-p1">ダウンロード中… ' + (s.senseVoiceProgress || 0) + '%</p>';
+    h += '<p class="note" id="ms-sensevoice-p2">' + mEsc(s.senseVoiceDetail || "") + '</p>';
+    h += '<div class="row"><button type="button" data-mact="cancelSenseVoice">ダウンロードを中止</button></div>';
+  } else {
+    h += '<div class="row">' + mAct("downloadSenseVoice",
+      s.senseVoiceModel ? "モデルを入れ直す（約239MB）" : "モデルをダウンロード（約239MB）", "ms-sensevoice-msg") + '</div>';
+  }
+  h += '<p class="note" id="ms-sensevoice-msg"></p>';
+  return h;
+}
+/* 初回設定のモデルステップの内容（モデル2件だけ）。描き方は "models" の間だけ
+   museRender がこちらを使う。ダウンロードは任意で、「次へ」で進んでも裏で続く
+   （ダウンロード自体はネイティブ側のスコープで走るため、この画面を閉じても止まらない）。 */
+var museRenderMode = "full";
+function museModelsBuildHtml(s){
+  var h = "";
+  h += mNote("この端末で使う音声モデルです。今のうちにダウンロードしておくと、設定が終わってすぐ使えます。あとからミューズエコーの設定でもダウンロードできます。");
+  h += mSec("ウェイクワードモデル");
+  h += mNote("「" + (s.wakePhrase || "") + "」などの呼びかけを聞き取るためのモデル（約48MB）です。これがないと呼びかけでは反応できません。認識は端末の中でオフラインで行います。");
+  h += mWakeModelHtml(s);
+  h += mSec("音声の文字起こしモデル");
+  h += mNote("話した声を、この端末の中で日本語の文字に変えるためのモデル（SenseVoice、約239MB）です。入れるまでは、話した声は音声のまま送られます。");
+  h += mSenseVoiceHtml(s);
+  h += mNote("ダウンロードの途中で「次へ」を押しても、ダウンロードは止まらず裏で続きます。");
+  return h;
+}
+
 function museRender(){
   var box = document.getElementById("muse-settings");
   if (!box) return;
@@ -3379,7 +3408,7 @@ function museRender(){
     return;
   }
   museState = s;
-  box.innerHTML = museBuildHtml(s);
+  box.innerHTML = museRenderMode === "models" ? museModelsBuildHtml(s) : museBuildHtml(s);
 }
 
 function mInput(key){
@@ -3697,11 +3726,71 @@ function museFirstRunClose(save){
   startWake();
   if (window.MuseBridge && MuseBridge.onFirstRunMuseClosed) MuseBridge.onFirstRunMuseClosed();
 }
+/* ===== 初回設定（統合版の初回起動フェーズ1: モデルのダウンロード） =====
+   ペアリング設定の次、ダッシュボード設定の前に、ネイティブが
+   window.__openModelsFirstRun() を呼ぶと、同じ設定パネルを
+   モデル2件だけのステップとして開く。見出しは「モデルのダウンロード」、
+   タブ列は出さない。下のボタンは「次へ」（旧「保存して閉じる」）と
+   「閉じる」で、どちらでも次へ進む（ダウンロードは任意）。
+   閉じたら MuseBridge.onFirstRunModelsClosed() でネイティブへ知らせる
+   （ネイティブは次にダッシュボードの設定を開く）。
+   ダウンロードはネイティブ側のスコープで走るので、このステップを
+   閉じても止まらない。状態はミューズ設定と同じポーリングで追える。 */
+var modelsFirstRun = false;
+window.__openModelsFirstRun = function(){
+  if (modelsFirstRun || window.__modelsFirstRunDone) return "done";
+  var panel = document.getElementById("panel");
+  var gear = document.getElementById("gear");
+  if (!panel || !gear || typeof showSetTab !== "function") return "wait";
+  /* ページ自身の初回ウィザードが前面に出ていたら退ける（順番はモデルのステップが先） */
+  var wiz = document.getElementById("wizard");
+  if (wiz && wiz.classList.contains("on")) closeWizard();
+  museRenderMode = "models";
+  gear.click();
+  modelsFirstRun = true;
+  window.__modelsFirstRunDone = true;
+  var h2 = panel.getElementsByTagName("h2")[0];
+  if (h2) h2.textContent = "モデルのダウンロード";
+  var tabs = document.getElementById("set-tabs");
+  if (tabs) tabs.style.display = "none";
+  var wz = document.getElementById("btn-wizard");
+  if (wz) wz.style.display = "none";
+  var sv = document.getElementById("btn-save");
+  if (sv) { sv.setAttribute("data-models-label", sv.textContent); sv.textContent = "次へ"; }
+  showSetTab("muse");
+  return "done";
+};
+function modelsFirstRunClose(){
+  modelsFirstRun = false;
+  museRenderMode = "full";
+  var panel = document.getElementById("panel");
+  var h2 = panel.getElementsByTagName("h2")[0];
+  if (h2) h2.textContent = "設定";
+  var tabs = document.getElementById("set-tabs");
+  if (tabs) tabs.style.display = "";
+  var wz = document.getElementById("btn-wizard");
+  if (wz) wz.style.display = "";
+  var sv = document.getElementById("btn-save");
+  if (sv && sv.getAttribute("data-models-label")) {
+    sv.textContent = sv.getAttribute("data-models-label");
+    sv.removeAttribute("data-models-label");
+  }
+  showSetTab("home");
+  panel.classList.remove("on");
+  startWake();
+  if (window.MuseBridge && MuseBridge.onFirstRunModelsClosed) MuseBridge.onFirstRunModelsClosed();
+}
 /* 初回モードの間だけ、パネル下の2ボタンを本来の処理より先に横取りする */
 document.getElementById("panel").addEventListener("click", function(ev){
-  if (!museFirstRun) return;
   var id = ev.target && ev.target.id;
   if (id !== "btn-save" && id !== "btn-close") return;
+  if (modelsFirstRun) {
+    ev.stopPropagation();
+    ev.preventDefault();
+    modelsFirstRunClose();
+    return;
+  }
+  if (!museFirstRun) return;
   ev.stopPropagation();
   ev.preventDefault();
   museFirstRunClose(id === "btn-save");

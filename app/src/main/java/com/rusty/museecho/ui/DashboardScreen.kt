@@ -48,6 +48,9 @@ object DashboardNav {
     /** Incremented when the first-run muse settings panel is closed (either button). */
     val firstRunClosedEvents = MutableStateFlow(0)
 
+    /** Incremented when the first-run model-download step is closed (either button). */
+    val modelsClosedEvents = MutableStateFlow(0)
+
     /** A dashboard page mode ("dash"/"music"/"radio") waiting to be shown. */
     @Volatile
     private var pendingPageMode: String? = null
@@ -85,6 +88,10 @@ object DashboardNav {
 
     fun firstRunMuseClosed() {
         firstRunClosedEvents.value += 1
+    }
+
+    fun firstRunModelsClosed() {
+        modelsClosedEvents.value += 1
     }
 
     /** Ask the dashboard page to open its settings panel (the gear button). */
@@ -171,6 +178,10 @@ class MuseBridge(context: Context) {
     /** The first-run muse settings panel was closed; advance the first-launch flow. */
     @JavascriptInterface
     fun onFirstRunMuseClosed() = DashboardNav.firstRunMuseClosed()
+
+    /** The first-run model-download step was closed; advance the first-launch flow. */
+    @JavascriptInterface
+    fun onFirstRunModelsClosed() = DashboardNav.firstRunModelsClosed()
 }
 
 /**
