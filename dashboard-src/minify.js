@@ -1,13 +1,25 @@
 #!/usr/bin/env node
 /*
- * Dashboard page minifier (round-4 lightweighting).
+ * Dashboard page minifier (round-4 lightweighting; round-12 split).
  *
  *   node dashboard-src/minify.js [src.html] [dst.html]
  *
  * Reads the readable page source (dashboard-src/index.html), minifies
- * its <style> and <script> blocks in place, and writes the shipped
- * asset (app/src/main/assets/dashboard/index.html). The HTML structure
- * itself is untouched.
+ * its <style> and <script> blocks, and writes the shipped assets:
+ *   - dst.html (app/src/main/assets/dashboard/index.html): the page
+ *     with the CORE script only;
+ *   - part-radar.js / part-radio.js / part-music.js /
+ *     part-settings.js next to it: the per-screen scripts the core
+ *     loads (and thereby parses) only on first open (round 12-1).
+ * The HTML structure itself is untouched.
+ *
+ * How the split is declared in the source: inside the main <script>,
+ * regions between marker comments
+ *     /*__PART__:<name>__*\/ ... /*__ENDPART__*\/
+ * become that part's file; everything else is the core. The separate
+ * qrcode <script> block belongs to the music part (its only user is
+ * the music add page): it is prepended to part-music.js and removed
+ * from the generated page.
  *
  * The JS minifier is deliberately conservative — it is a tokenizer,
  * not a parser:
@@ -19,11 +31,12 @@
  *     next to a word all keep their separator);
  *   - strings, template literals and regex literals are emitted
  *     verbatim.
- * Safety net: after minifying, the output is re-tokenized and the
- * token stream must equal the source's token stream exactly (types
- * and values, ignoring whitespace and comments). If it doesn't, the
- * build FAILS and nothing is written — a minifier bug can never
- * silently ship a changed page.
+ * Safety net: after minifying, EVERY output script (core and each
+ * part) is re-tokenized and its token stream must equal its source
+ * segment's token stream exactly (types and values, ignoring
+ * whitespace and comments). If any check fails, the build FAILS and
+ * nothing is written — a minifier bug can never silently ship a
+ * changed page.
  *
  * The CSS minifier strips comments and collapses whitespace, removing
  * spaces only around { } : ; , (never inside calc(), strings or
@@ -31,6 +44,7 @@
  */
 "use strict";
 const fs = require("fs");
+const path = require("path");
 
 /* ---------------- JS tokenizer ---------------- */
 
@@ -185,16 +199,18 @@ function minifyJs(src) {
   return out.trim() + "\n";
 }
 
-function verifyJs(src, minified) {
+function verifyJs(src, minified, label) {
   const a = tokenize(src), b = tokenize(minified);
-  if (a.length !== b.length) return "token count " + a.length + " vs " + b.length;
+  if (a.length !== b.length) {
+    throw new Error("JS token verification failed (" + label + "): token count " + a.length + " vs " + b.length);
+  }
   for (let k = 0; k < a.length; k++) {
     if (a[k].t !== b[k].t || a[k].v !== b[k].v) {
-      return "token " + k + ": " + a[k].t + " " + JSON.stringify(a[k].v.slice(0, 60)) +
-        " vs " + b[k].t + " " + JSON.stringify(b[k].v.slice(0, 60));
+      throw new Error("JS token verification failed (" + label + "): token " + k + ": " +
+        a[k].t + " " + JSON.stringify(a[k].v.slice(0, 60)) +
+        " vs " + b[k].t + " " + JSON.stringify(b[k].v.slice(0, 60)));
     }
   }
-  return null;
 }
 
 /* ---------------- CSS minifier ---------------- */
@@ -247,36 +263,74 @@ function extractBlocks(html, tag) {
     if (s < 0) break;
     const e = html.indexOf(close, s + open.length);
     if (e < 0) break;
-    blocks.push({ start: s + open.length, end: e });
+    blocks.push({ start: s + open.length, end: e, tagStart: s, tagEnd: e + close.length });
     pos = e + close.length;
   }
   return blocks;
+}
+
+const PART_NAMES = ["radar", "radio", "music", "settings"];
+
+/* Split the main script source into the core and the named parts.
+   Marker comments are comments, so they never reach the token
+   streams; the core is the concatenation of the unmarked segments. */
+function splitMainScript(src) {
+  const re = /\/\*__PART__:(\w+)__\*\/([\s\S]*?)\/\*__ENDPART__\*\//g;
+  const parts = {};
+  let core = "", last = 0, m;
+  while ((m = re.exec(src)) !== null) {
+    core += src.slice(last, m.index);
+    const name = m[1];
+    if (!PART_NAMES.includes(name)) throw new Error("unknown part name: " + name);
+    if (parts[name] !== undefined) throw new Error("duplicate part: " + name);
+    parts[name] = m[2];
+    last = m.index + m[0].length;
+  }
+  core += src.slice(last);
+  for (const name of PART_NAMES) {
+    if (parts[name] === undefined) throw new Error("missing part region: " + name);
+  }
+  return { core, parts };
 }
 
 function main() {
   const srcPath = process.argv[2] || "dashboard-src/index.html";
   const dstPath = process.argv[3] || "app/src/main/assets/dashboard/index.html";
   const html = fs.readFileSync(srcPath, "utf8");
+  const dstDir = path.dirname(dstPath);
 
   const styleBlocks = extractBlocks(html, "style");
   const scriptBlocks = extractBlocks(html, "script");
   if (styleBlocks.length !== 1) throw new Error("expected 1 style block, got " + styleBlocks.length);
-  if (scriptBlocks.length < 1) throw new Error("no script blocks found");
+  if (scriptBlocks.length !== 2) throw new Error("expected 2 script blocks (qrcode + main), got " + scriptBlocks.length);
 
-  // Verify every script block before touching anything.
-  const minScripts = scriptBlocks.map((b) => {
-    const src = html.slice(b.start, b.end);
-    const min = minifyJs(src);
-    const err = verifyJs(src, min);
-    if (err) throw new Error("JS token verification failed: " + err);
-    return min;
-  });
+  const qrBlock = scriptBlocks.find((b) => html.slice(b.start, b.end).includes("var qrcode="));
+  const mainBlock = scriptBlocks.find((b) => b !== qrBlock);
+  if (!qrBlock || !mainBlock) throw new Error("could not identify the qrcode / main script blocks");
+  const qrSrc = html.slice(qrBlock.start, qrBlock.end);
+  const mainSrc = html.slice(mainBlock.start, mainBlock.end);
+
+  const { core, parts } = splitMainScript(mainSrc);
+
+  // Verify every output script BEFORE writing anything.
+  const minCore = minifyJs(core);
+  verifyJs(core, minCore, "core");
+  const minQr = minifyJs(qrSrc);
+  verifyJs(qrSrc, minQr, "qrcode (music part)");
+  const minParts = {};
+  for (const name of PART_NAMES) {
+    minParts[name] = minifyJs(parts[name]);
+    verifyJs(parts[name], minParts[name], "part-" + name);
+  }
   const minStyle = minifyCss(html.slice(styleBlocks[0].start, styleBlocks[0].end));
 
-  // Rebuild from the end backwards so offsets stay valid.
+  // Rebuild the page: minified style, the qrcode block removed
+  // (it ships inside part-music.js), the main script replaced by
+  // the minified core.
   const edits = [
     { ...styleBlocks[0], text: "\n" + minStyle + "\n" },
-    ...scriptBlocks.map((b, k) => ({ ...b, text: "\n" + minScripts[k] })),
+    { start: mainBlock.start, end: mainBlock.end, text: "\n" + minCore },
+    { start: qrBlock.tagStart, end: qrBlock.tagEnd, text: "" },
   ].sort((a, b) => b.start - a.start);
   let out = html;
   for (const e of edits) out = out.slice(0, e.start) + e.text + out.slice(e.end);
@@ -285,9 +339,21 @@ function main() {
   const doctypeEnd = out.indexOf("\n") + 1;
   out = out.slice(0, doctypeEnd) + banner + out.slice(doctypeEnd);
 
+  const partBanner = "/* GENERATED from dashboard-src/index.html by dashboard-src/minify.js — do not edit this file directly. */\n\"use strict\";\n";
+  const partContents = {
+    radar: partBanner + minParts.radar,
+    radio: partBanner + minParts.radio,
+    music: partBanner + minQr + minParts.music,
+    settings: partBanner + minParts.settings,
+  };
+
   fs.writeFileSync(dstPath, out);
-  const pct = Math.round((1 - out.length / html.length) * 100);
-  console.log("minified: " + html.length + " -> " + out.length + " bytes (-" + pct + "%) -> " + dstPath);
+  console.log("minified core: " + core.length + " -> " + out.length + " bytes (page, incl. HTML/CSS) -> " + dstPath);
+  for (const name of PART_NAMES) {
+    const p = path.join(dstDir, "part-" + name + ".js");
+    fs.writeFileSync(p, partContents[name]);
+    console.log("part-" + name + ".js: " + partContents[name].length + " bytes -> " + p);
+  }
 }
 
 main();

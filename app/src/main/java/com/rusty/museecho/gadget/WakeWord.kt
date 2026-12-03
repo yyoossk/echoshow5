@@ -258,10 +258,7 @@ class WakeWord(
             // land, instead of being squeezed into the closest thing to a phrase — except while
             // music/radio plays, when the grammar narrows to the phrases alone, and during
             // quiet hours, when it narrows to the stop family alone (see above).
-            val entries = when (mode) {
-                2 -> (STOP_FAMILY + "[unk]").distinct()
-                else -> grammarEntriesMulti(phrases, sensitivity, includeDistractors = mode == 0)
-            }
+            val entries = entriesForMode(mode, phrases, sensitivity)
             // The compiled grammar is cached on disk (round-7,
             // item 1, see WakeGrammarCache): same inputs, same
             // grammar string, no rebuild. The fingerprint covers
@@ -276,6 +273,20 @@ class WakeWord(
             rec = r
             recNarrow = mode
             return r
+        }
+        // Compile every grammar variant up front (round-12
+        // lightweighting, item 9, see WakeGrammarCache.precompile):
+        // this listen() start is the moment the word set / model
+        // (re)builds its grammars, so the playback and quiet-hours
+        // variants are built here too — a later flip is then a
+        // cache swap in currentRec(), not a rebuild.
+        grammarCacheDir?.let { dir ->
+            val stamp = WakeGrammarCache.modelStampOf(modelDir)
+            WakeGrammarCache.precompile(dir, (0..2).map { mode ->
+                val entries = entriesForMode(mode, phrases, sensitivity)
+                WakeGrammarCache.fingerprint(entries, stamp) to
+                    { JsonArray(entries.map { JsonPrimitive(it) }).toString() }
+            })
         }
         val bufBytes = WakeMemory.audioBufferBytes(
             AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), lowMemory)
@@ -680,6 +691,22 @@ class WakeWord(
             val last = words.lastOrNull() ?: return null
             return last.takeIf { sensitivity.lastWordAlone && words.size > 1 && it.length >= 3 }
         }
+
+        /**
+         * The grammar entries for a narrow [mode] (round-12
+         * lightweighting, item 9): 0 = normal (full, distractors
+         * included), 1 = playback-narrowed (phrases alone),
+         * 2 = quiet-hours stop-only. Pure and shared by the
+         * recognizer rebuild and the all-variant precompile, so
+         * the two can never disagree about a variant's shape.
+         * Grammar semantics are unchanged from the inline `when`
+         * this replaced.
+         */
+        fun entriesForMode(mode: Int, phrases: List<List<String>>, sensitivity: Sensitivity): List<String> =
+            when (mode) {
+                2 -> (STOP_FAMILY + "[unk]").distinct()
+                else -> grammarEntriesMulti(phrases, sensitivity, includeDistractors = mode == 0)
+            }
 
         /** The Vosk grammar for the listener: the phrase, its short target, the stop word, distractors, [unk]. */
         fun grammarEntries(words: List<String>, sensitivity: Sensitivity): List<String> =

@@ -3060,7 +3060,6 @@ class GadgetService : Service() {
             return
         }
         GadgetState.log("ウェイクワードを聞き取りました")
-        bringToFront(force = true)
         // Pre-roll handoff (round 4): the last ~1 s the listener
         // heard — the wake phrase and whatever was said right around
         // it — rides along with this turn. sendVoiceTurn prepends it
@@ -3071,7 +3070,21 @@ class GadgetService : Service() {
         // in the note's text.
         pendingPreRoll = wakeWord.recentAudio().takeIf { it.isNotEmpty() }
         CueTones.beep(android.media.AudioManager.STREAM_MUSIC, android.media.ToneGenerator.TONE_PROP_BEEP2, 150, 60)
-        if (!startTalking(handsFree = true)) {
+        val started = startTalking(handsFree = true)
+        // Bringing the app to the front moved OFF the wake-accept
+        // critical path (round-12 lightweighting, item 10): it is a
+        // wake-lock acquire plus a startActivity IPC, and nothing
+        // about the first recorded frame needs it — the recorder
+        // (which startTalking just started, adopting the parked
+        // microphone) captures from here regardless of which screen
+        // is front. It still happens on every accepted wake,
+        // immediately after recording starts, success or failure
+        // (a failed start's error reply needs the screen too). The
+        // cue beep stays BEFORE recording, deliberately: played
+        // after the start it would be recorded into the note
+        // itself, changing what is transcribed / sent.
+        bringToFront(force = true)
+        if (!started) {
             pendingPreRoll = null
             wakeWord.resume()
         }

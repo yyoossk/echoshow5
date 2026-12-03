@@ -51,21 +51,51 @@
  *     is retained for native-originated changes (12); and the clock
  *     job's deadline always lands on a minute boundary, including
  *     after a run (13).
- * Exits non-zero on the first failed assertion.
+ *   - round 12: the per-screen scripts (part-radar/radio/music/
+ *     settings.js, sitting next to the page) are NOT loaded or parsed
+ *     at page load — part-resident functions are absent and no part
+ *     <script> exists — and are fetched and parsed only on first open
+ *     of their screen, including a cold start straight into a
+ *     deferred screen (store.mode = radio / music) without visiting
+ *     home first; loading is idempotent (one script element per part,
+ *     opening twice does not reload or break) (1). The last news and
+ *     the built station list are persisted: a persisted copy renders
+ *     before any fetch resolves, fresh data replaces it wholesale,
+ *     and corrupt persisted data is ignored (2). Weather icons are
+ *     defined once as SVG <symbol>s in a sprite and referenced with
+ *     <use> per forecast row, in the main renderer and the worker
+ *     alike (3).
+ * The part files are served to jsdom by a request interceptor that
+ * maps part-*.js URLs to the files next to the page (in the app they
+ * are sibling assets loaded by relative URL from the same folder).
+ * Exits non-zero on the first failed assertion count > 0.
  */
 "use strict";
 const fs = require("fs");
-const { JSDOM } = require("jsdom");
+const path = require("path");
+const { JSDOM, requestInterceptor } = require("jsdom");
 
 const file = process.argv[2];
 if (!file) { console.error("usage: smoke.js <page.html>"); process.exit(2); }
 const html = fs.readFileSync(file, "utf8");
+const pageDir = path.dirname(path.resolve(file));
 
 let failures = 0;
 function assert(cond, label) {
   if (cond) console.log("ok   - " + label);
   else { failures++; console.log("FAIL - " + label); }
 }
+
+/* Serve the deferred part scripts from the page's own directory;
+   every other subresource gets an empty body (wallpapers etc.). */
+const partInterceptor = requestInterceptor(async (request) => {
+  const m = /\/(part-(?:radar|radio|music|settings)\.js)$/.exec(request.url);
+  if (m) {
+    return new Response(fs.readFileSync(path.join(pageDir, m[1])),
+      { headers: { "Content-Type": "application/javascript" } });
+  }
+  return new Response("", { headers: { "Content-Type": "application/octet-stream" } });
+});
 
 const RSS_FIXTURE =
   '<?xml version="1.0" encoding="UTF-8"?><rss><channel>' +
@@ -86,14 +116,18 @@ const MUSE_FIXTURE = {
   micOff: false,
 };
 
-function makeDom(storeJson, withBridge) {
+function makeDom(storeJson, withBridge, extraStore) {
   const errors = [];
   const dom = new JSDOM(html, {
     url: "https://localhost/",
     runScripts: "dangerously",
+    resources: { interceptors: [partInterceptor] },
     pretendToBeVisual: true,
     beforeParse(window) {
       window.localStorage.setItem("echoshow5-fe-v1", storeJson || "{}");
+      if (extraStore) {
+        for (const k of Object.keys(extraStore)) window.localStorage.setItem(k, extraStore[k]);
+      }
       if (withBridge) {
         window.__smokeActions = [];
         window.__smokeModelsClosed = false;
@@ -131,22 +165,95 @@ function makeDom(storeJson, withBridge) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/* Poll until fn() is truthy (used to await deferred part loads and
+   their knock-on effects); returns false on timeout. */
+async function until(fn, timeoutMs) {
+  const t0 = Date.now();
+  for (;;) {
+    let v = false;
+    try { v = !!fn(); } catch (e) {}
+    if (v) return true;
+    if (Date.now() - t0 > (timeoutMs || 5000)) return false;
+    await sleep(50);
+  }
+}
 
 (async () => {
+  // --- round 12 (1): nothing deferred is parsed at page load ---
+  {
+    const { dom } = makeDom(JSON.stringify({ setupDone: "1" }));
+    const w = dom.window;
+    await sleep(300);
+    for (const name of ["radar", "radio", "music", "settings"]) {
+      assert(w.partDone(name) === false, "part-" + name + ".js is not loaded at page load (round 12-1)");
+      assert(w.document.querySelector('script[src="part-' + name + '.js"]') === null,
+        "no <script> for part-" + name + " exists at page load (round 12-1)");
+    }
+    assert(typeof w.buildStations === "undefined", "radio-resident buildStations is absent at page load (round 12-1)");
+    assert(typeof w.fpRender === "undefined", "music-resident fpRender is absent at page load (round 12-1)");
+    assert(typeof w.museBuildHtml === "undefined", "settings-resident museBuildHtml is absent at page load (round 12-1)");
+    assert(typeof w.qrcode === "undefined", "qrcode library is deferred with the music part (round 12-1)");
+    assert(typeof w.show === "function" && typeof w.__museLive === "function" &&
+      typeof w.pauseAllPlayers === "function" && typeof w.__setDashActive === "function",
+      "native bridge entry points stay in the core (round 12-1)");
+    for (const name of ["radar", "radio", "music", "settings"]) {
+      const p = path.join(pageDir, "part-" + name + ".js");
+      assert(fs.existsSync(p) && fs.statSync(p).size > 0, "part-" + name + ".js exists next to the page (round 12-1)");
+    }
+    assert(!html.includes("function buildStations"), "the generated page itself does not contain the radio part (round 12-1)");
+    assert(!html.includes("function fpRenderRow"), "the generated page itself does not contain the music part (round 12-1)");
+    dom.window.close();
+  }
+
+  // --- round 12 (1): cold start straight into the radio screen ---
+  {
+    const { dom } = makeDom(JSON.stringify({ setupDone: "1", mode: "radio" }));
+    const w = dom.window;
+    const ready = await until(() => w.radioInitDone === true &&
+      w.document.getElementById("mgrid").children.length > 0);
+    assert(ready, "cold start into radio loads the radio part and builds the grid (round 12-1)");
+    assert(w.document.getElementById("scr-radio").classList.contains("on"), "cold start shows the radio screen (round 12-1)");
+    assert(!w.document.getElementById("scr-dash").classList.contains("on"), "cold start never showed home first (round 12-1)");
+    assert(w.partDone("radio") === true && w.partDone("music") === false && w.partDone("radar") === false,
+      "cold start loads only the needed part (round 12-1)");
+    // Idempotency: open again + explicit reload attempts change nothing.
+    const gridCount = w.document.getElementById("mgrid").children.length;
+    w.show("dash"); w.show("radio"); w.loadPart("radio"); w.radioEnsureInit();
+    await sleep(200);
+    assert(w.document.querySelectorAll('script[src="part-radio.js"]').length === 1,
+      "the radio part is injected exactly once (round 12-1 idempotent)");
+    assert(w.document.getElementById("mgrid").children.length === gridCount && w.radioInitDone === true,
+      "reopening radio does not rebuild or break the grid (round 12-1 idempotent)");
+    dom.window.close();
+  }
+
+  // --- round 12 (1): cold start straight into the music screen ---
+  {
+    const { dom } = makeDom(JSON.stringify({ setupDone: "1", mode: "music" }));
+    const w = dom.window;
+    const ready = await until(() => w.musicInitDone === true);
+    assert(ready, "cold start into music loads the music part and initialises (round 12-1)");
+    assert(w.document.getElementById("scr-music").classList.contains("on"), "cold start shows the music screen (round 12-1)");
+    await until(() => w.document.querySelector("#fp-list .fempty") !== null);
+    assert(w.document.querySelector("#fp-list .fempty") !== null, "cold-started music renders its empty state (round 12-1)");
+    assert(typeof w.qrcode === "function", "qrcode library arrives with the music part (round 12-1)");
+    dom.window.close();
+  }
+
   // --- default location: structure, functions, switching ---
   {
     const { dom } = makeDom("{}");
     const w = dom.window;
     await sleep(300);
-    for (const fn of ["show", "tick", "loadWeather", "loadNews", "parseNews", "parseNewsAsync", "newsWorkerMain", "setScreenOff", "loadRadar", "openRadar", "waveLoop", "afterFirstPaint", "pauseAllPlayers", "schedEvery", "eqSync", "shapeWeather", "shapeWeatherAsync", "weatherWorkerMain", "radarTileKeep", "fit", "addPreconnects", "condHeadersFor", "condStore", "condFetch", "radarEnsureInit"]) {
+    for (const fn of ["show", "tick", "loadWeather", "loadNews", "parseNews", "parseNewsAsync", "newsWorkerMain", "setScreenOff", "loadRadar", "openRadar", "waveLoop", "afterFirstPaint", "pauseAllPlayers", "schedEvery", "eqSync", "shapeWeather", "shapeWeatherAsync", "weatherWorkerMain", "fit", "addPreconnects", "condHeadersFor", "condStore", "condFetch", "radarEnsureInit"]) {
       assert(typeof w[fn] === "function", "window." + fn + " is a function");
     }
     assert(typeof w.__museLive === "function", "window.__museLive is a function");
-    assert(typeof w.qrcode === "function", "qrcode library present");
 
     // Round 6: the station grid is not built at page load.
     assert(w.document.getElementById("mgrid").children.length === 0, "station grid is empty at page load (lazy)");
     w.show("radio");
+    await until(() => w.radioInitDone === true && w.document.getElementById("mgrid").children.length > 0);
     assert(w.document.getElementById("scr-radio").classList.contains("on"), "show('radio') turns the radio screen on");
     assert(!w.document.getElementById("scr-dash").classList.contains("on"), "show('radio') turns the dash screen off");
     assert(w.document.getElementById("mgrid").children.length > 0, "station grid is built on first radio open");
@@ -185,8 +292,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // Radar at the default location (Tokyo): the TOP tile row is
     // entirely above the viewport there, so 6 of 9 tiles load
     // (12 images), and the loaded rows are cy and cy+1.
+    // (Round 12: the first loadRadar call loads the radar part first.)
     w.loadRadar();
+    await until(() => w.document.querySelectorAll("#radar-tiles img").length > 0);
     await sleep(100);
+    assert(typeof w.radarTileKeep === "function", "window.radarTileKeep is a function (after the radar part loads)");
     const imgs = w.document.querySelectorAll("#radar-tiles img");
     assert(imgs.length === 12, "radar (default location) loads 12 tile images (got " + imgs.length + ")");
     const tys = new Set();
@@ -250,6 +360,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       "weather icon carries no emoji (round 8-18)");
     assert(shaped.cards.includes("<svg"), "hour cards carry inline SVG icons (round 8-18)");
     assert(!html.includes("WICON = {"), "the old emoji icon map is gone (round 8-18)");
+    // Round 12 (3): icons are <use> references into one sprite; each
+    // kind is defined exactly once as a <symbol>.
+    assert(shaped.icon.includes('<use href="#wx-sun"'),
+      "weather icon references the sun symbol with <use> (round 12-3)");
+    assert((shaped.cards.match(/<use href="#wx-/g) || []).length === 4,
+      "every hour card references its icon with <use> (round 12-3)");
+    assert((html.match(/<symbol id="wx-/g) || []).length === 7,
+      "the sprite defines exactly 7 weather symbols (round 12-3)");
+    for (const kind of ["sun", "partly", "cloud", "fog", "rain", "snow", "thunder"]) {
+      assert((html.match(new RegExp('id="wx-' + kind + '"', "g")) || []).length === 1,
+        "symbol wx-" + kind + " is defined exactly once (round 12-3)");
+    }
+    assert(w.weatherWorkerMain.toString().includes('<use href="#wx-'),
+      "the weather worker emits the same <use> references (round 12-3)");
     const shapedAsync = await w.shapeWeatherAsync(wxFixture);
     // (The hour cards depend on the wall clock the async path reads
     // for itself, so only the time-independent fields are compared.)
@@ -265,6 +389,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const w = dom.window;
     await sleep(300);
     w.loadRadar();
+    await until(() => w.document.querySelectorAll("#radar-tiles img").length > 0);
     await sleep(100);
     const imgs = w.document.querySelectorAll("#radar-tiles img");
     assert(imgs.length === 12, "radar (Shunan) loads only the 12 visible tile images (got " + imgs.length + ")");
@@ -280,7 +405,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const w = dom.window;
     await sleep(300);
     assert(typeof w.__openModelsFirstRun === "function", "window.__openModelsFirstRun is a function");
-    assert(w.__openModelsFirstRun() === "done", "__openModelsFirstRun returns done");
+    // Round 12: the core stub loads the settings part first and the
+    // native side retries until "done" — mirror that contract here.
+    let modelsRet = "";
+    for (let i = 0; i < 50 && modelsRet !== "done"; i++) { modelsRet = w.__openModelsFirstRun(); if (modelsRet !== "done") await sleep(100); }
+    assert(modelsRet === "done", "__openModelsFirstRun returns done (after the settings part loads)");
     const panel = w.document.getElementById("panel");
     assert(panel.classList.contains("on"), "models step opens the settings panel");
     const h2 = panel.getElementsByTagName("h2")[0];
@@ -346,6 +475,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const w = dom.window;
     await sleep(300);
     w.show("music"); // round 11-11: the list (and its scroll listener) initialise on first open
+    await until(() => w.musicInitDone === true);
     const tracks = [];
     for (let i = 0; i < 80; i++) {
       tracks.push({ id: "smoke" + i, name: "曲" + String(i).padStart(2, "0"), src: "srv", url: "",
@@ -374,6 +504,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const { dom } = makeDom("{}", true);
     const w = dom.window;
     await sleep(300);
+    w.loadPart("settings"); // round 12: museRender & friends live in the settings part
+    await until(() => w.partDone("settings"));
     assert(w.MuseBridge.__cacheWrapped === true, "bridge write methods are wrapped for cache invalidation");
     w.museRenderMode = "models"; // the bridge fixture only carries the model fields
     const r0 = w.__smokeSettingsReads;
@@ -386,9 +518,32 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     w.museRender();
     assert(w.__smokeSettingsReads === r0 + 2, "a setMuseSetting write invalidates the cache (re-read on next render)");
     w.document.getElementById("gear").click();
+    await sleep(100);
     const rGear = w.__smokeSettingsReads;
     w.museRender();
     assert(w.__smokeSettingsReads === rGear + 1, "reopening the panel invalidates the cache (re-read on next render)");
+    dom.window.close();
+  }
+
+  // --- round 12 (1): first gear click loads the settings part and
+  // opens the panel; saving preloads the radio/music parts and the
+  // save completes exactly as before (panel closes, toast shows) ---
+  {
+    const { dom } = makeDom(JSON.stringify({ setupDone: "1" }), true);
+    const w = dom.window;
+    await sleep(300);
+    assert(w.partDone("settings") === false, "settings part is not loaded before the first gear click (round 12-1)");
+    w.document.getElementById("gear").click();
+    const opened = await until(() => w.document.getElementById("panel").classList.contains("on"));
+    assert(opened, "first gear click loads the settings part and opens the panel (round 12-1)");
+    assert(w.partDone("radio") === false && w.partDone("music") === false,
+      "opening settings alone does not load the radio/music parts (round 12-1)");
+    w.document.getElementById("btn-save").click();
+    const saved = await until(() => !w.document.getElementById("panel").classList.contains("on") &&
+      w.document.getElementById("toast").textContent.includes("保存しました"));
+    assert(saved, "settings save preloads the player parts and completes (round 12-1)");
+    assert(w.partDone("radio") === true && w.partDone("music") === true,
+      "settings save loaded the radio and music parts it reads (round 12-1)");
     dom.window.close();
   }
 
@@ -433,9 +588,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const { dom } = makeDom("{}");
     const w = dom.window;
     await sleep(300);
-    assert(w.radarInitDone === false, "radar is not initialised at page load (round 10-13)");
+    assert(!w.radarInitDone, "radar is not initialised at page load (round 10-13)");
     assert(!w.schedJobs.radar, "radar scheduler job is not registered at page load (round 10-13)");
     w.openRadar();
+    await until(() => w.radarInitDone === true);
     assert(w.radarInitDone === true, "openRadar runs the lazy radar init (round 10-13)");
     assert(!!w.schedJobs.radar, "radar scheduler job is registered on first open (round 10-13)");
     assert(w.document.getElementById("radar").classList.contains("on"), "openRadar still shows the radar screen");
@@ -516,6 +672,92 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     dom.window.close();
   }
 
+  // --- round 12 (2): persisted news renders before any fetch resolves,
+  // fresh data replaces it wholesale, and the fresh copy is persisted ---
+  {
+    const catUrl = "https://news.yahoo.co.jp/rss/topics/top-picks.xml";
+    const persisted = JSON.stringify({ url: catUrl, list: [{ title: "保存済みの見出し", link: "https://example.com/old" }] });
+    const { dom } = makeDom(
+      JSON.stringify({ setupDone: "1", newsCats: [{ label: "全体", src: "Yahoo!ニュース", url: catUrl }] }),
+      false,
+      { "echoshow5-news-v1": persisted });
+    const w = dom.window;
+    let resolveFetch = null;
+    w.fetch = (url) => {
+      const u = String(url);
+      if (u.includes("rss2json")) return new Promise((res) => { resolveFetch = res; });
+      return Promise.reject(new Error("offline in smoke test"));
+    };
+    await sleep(400);
+    assert(w.document.getElementById("news-list").textContent.includes("保存済みの見出し"),
+      "persisted news renders before any fetch resolves (round 12-2)");
+    // Trigger the background refresh explicitly (the scheduler's route:
+    // clear the in-page cache, then loadNews) with a fetch that stays
+    // pending until this test resolves it.
+    w.newsCache = {};
+    w.loadNews();
+    await sleep(100);
+    assert(typeof resolveFetch === "function", "a background news fetch is in flight behind the persisted copy (round 12-2)");
+    assert(w.document.getElementById("news-list").textContent.includes("保存済みの見出し"),
+      "the persisted copy stays on screen while the refresh is pending (round 12-2)");
+    resolveFetch({ ok: true, status: 200, headers: { get: () => null },
+      json: () => Promise.resolve({ status: "ok", items: [{ title: "新しい見出し", link: "https://example.com/new" }] }) });
+    await sleep(200);
+    const nl = w.document.getElementById("news-list").textContent;
+    assert(nl.includes("新しい見出し"), "fresh news renders when it arrives (round 12-2)");
+    assert(!nl.includes("保存済みの見出し"), "fresh news replaces the persisted copy wholesale, never mixes (round 12-2)");
+    const saved = JSON.parse(w.localStorage.getItem("echoshow5-news-v1") || "null");
+    assert(saved && saved.list && saved.list[0] && saved.list[0].title === "新しい見出し",
+      "the fresh news is persisted for the next launch (round 12-2)");
+    dom.window.close();
+  }
+
+  // --- round 12 (2): corrupt persisted data is ignored ---
+  {
+    const { dom } = makeDom(
+      JSON.stringify({ setupDone: "1", newsCats: [{ label: "全体", src: "Yahoo!ニュース", url: "https://news.yahoo.co.jp/rss/topics/top-picks.xml" }] }),
+      false,
+      { "echoshow5-news-v1": "{壊れたJSON", "echoshow5-stations-v1": "not json at all" });
+    const w = dom.window;
+    await sleep(400);
+    assert(!w.document.getElementById("news-list").textContent.includes("保存済み"),
+      "corrupt persisted news is ignored (round 12-2)");
+    assert(typeof w.loadNews === "function" && typeof w.parseNews === "function",
+      "the page still works with corrupt persisted data (round 12-2)");
+    w.show("radio");
+    const ready = await until(() => w.radioInitDone === true && w.document.getElementById("mgrid").children.length > 0);
+    assert(ready, "corrupt persisted stations are ignored and the grid builds normally (round 12-2)");
+    dom.window.close();
+  }
+
+  // --- round 12 (2): the built station list survives a relaunch ---
+  {
+    const first = makeDom(JSON.stringify({ setupDone: "1" }));
+    const w1 = first.dom.window;
+    await sleep(300);
+    w1.show("radio");
+    await until(() => w1.radioInitDone === true && w1.document.getElementById("mgrid").children.length > 0);
+    const gridCount = w1.document.getElementById("mgrid").children.length;
+    const savedRaw = w1.localStorage.getItem("echoshow5-stations-v1");
+    const saved = JSON.parse(savedRaw || "null");
+    assert(!!saved && typeof saved.fp === "string" && typeof saved.html === "string" && saved.html.includes("mcard"),
+      "building the station grid persists its markup cache (round 12-2)");
+    first.dom.window.close();
+
+    const second = makeDom(JSON.stringify({ setupDone: "1" }), false,
+      { "echoshow5-stations-v1": savedRaw });
+    const w = second.dom.window;
+    await sleep(300);
+    assert(w.partDone("radio") === false, "the radio part is not loaded on the relaunch yet (round 12-2)");
+    assert(w.document.getElementById("mgrid").children.length === gridCount,
+      "persisted station cards are rendered at launch, before the radio part loads (round 12-2)");
+    w.show("radio");
+    await until(() => w.radioInitDone === true);
+    assert(w.document.getElementById("mgrid").children.length === gridCount,
+      "the persisted grid is reused (not rebuilt differently) on first radio open (round 12-2)");
+    second.dom.window.close();
+  }
+
   // --- round 10 (14): the equalizer stops on screens that do not show it ---
   {
     const { dom } = makeDom("{}");
@@ -550,11 +792,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await sleep(300);
     assert(typeof w.radioEnsureInit === "function", "window.radioEnsureInit is a function (round 11-11)");
     assert(typeof w.musicEnsureInit === "function", "window.musicEnsureInit is a function (round 11-11)");
-    assert(w.radioInitDone === false, "radio is not initialised at page load (round 11-11)");
-    assert(w.musicInitDone === false, "music is not initialised at page load (round 11-11)");
+    assert(!w.radioInitDone, "radio is not initialised at page load (round 11-11)");
+    assert(!w.musicInitDone, "music is not initialised at page load (round 11-11)");
     assert(!w.schedJobs.elapsed, "elapsed job is not registered at page load (round 11-11)");
     assert(w.document.getElementById("fp-list").children.length === 0, "music list is not rendered at page load (round 11-11)");
     w.show("radio");
+    await until(() => w.radioInitDone === true);
     assert(w.radioInitDone === true, "first radio open runs radioEnsureInit (round 11-11)");
     assert(!!w.schedJobs.elapsed, "elapsed job is registered on first radio open (round 11-11)");
     assert(w.document.getElementById("mgrid").children.length > 0, "station grid is built on first radio open after deferred init (round 11-11)");
@@ -566,6 +809,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     w.radioEnsureInit();
     assert(w.schedJobs.elapsed === elapsedJob, "radioEnsureInit is idempotent (round 11-11)");
     w.show("music");
+    await until(() => w.musicInitDone === true);
     assert(w.musicInitDone === true, "first music open runs musicEnsureInit (round 11-11)");
     await sleep(100);
     assert(w.document.querySelector("#fp-list .fempty") !== null, "music library renders its empty state on first open (round 11-11)");

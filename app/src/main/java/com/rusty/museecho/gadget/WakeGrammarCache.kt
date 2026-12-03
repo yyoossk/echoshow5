@@ -85,6 +85,46 @@ object WakeGrammarCache {
         runCatching { File(cacheDir, "$FILE_NAME.tmp").delete() }
     }
 
+    /**
+     * The cached grammar for [fingerprint], building and storing
+     * it on a miss (round-12 lightweighting, item 9). Returns the
+     * grammar and whether it had to be built — the flag is the
+     * policy layer's compile counter, so tests can pin that a
+     * variant switch after [precompile] builds nothing.
+     */
+    fun getOrBuild(cacheDir: File, fingerprint: String, build: () -> String): Pair<String, Boolean> {
+        load(cacheDir, fingerprint)?.let { return it to false }
+        val built = build()
+        store(cacheDir, fingerprint, built)
+        return built to true
+    }
+
+    /**
+     * Build every variant in [variants] NOW (round-12
+     * lightweighting, item 9): when the wake word set (or model)
+     * changes and the listener (re)builds its grammars, all
+     * existing variants — normal, playback-narrowed and
+     * quiet-hours stop-only — are compiled at that moment and put
+     * in the in-memory cache (and, through [store], the on-disk
+     * cache), so a later playback start/stop or quiet-hours flip
+     * is a cache swap, never a rebuild. Fingerprint keying and
+     * invalidation are exactly as before: a changed input simply
+     * produces different fingerprints, whose variants the next
+     * [precompile] builds. Returns how many variants had to be
+     * built (0 when every one was already cached). Note the
+     * on-disk layer keeps its single-file shape (the most recent
+     * store wins the file); the in-memory layer is the one that
+     * holds all variants for the process's life, which is where
+     * variant switches happen.
+     */
+    fun precompile(cacheDir: File, variants: List<Pair<String, () -> String>>): Int {
+        var built = 0
+        for ((fingerprint, build) in variants) {
+            if (getOrBuild(cacheDir, fingerprint, build).second) built++
+        }
+        return built
+    }
+
     /** Store [grammar] under [fingerprint]; best-effort, failures are silent misses next time. */
     fun store(cacheDir: File, fingerprint: String, grammar: String) {
         memory[fingerprint] = grammar

@@ -357,6 +357,17 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
 </style>
 </head>
 <body>
+<!-- 天気アイコンのスプライト（軽量化第12弾3）: 各アイコンは symbol として
+     1回だけ定義し、表示側は <use href="#wx-…"> で参照する。 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="wx-sun" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"/></g></symbol>
+<symbol id="wx-partly" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="7" r="2.6"/><path d="M8 1.8v1M2.8 7h1M4.3 3.3l.8.8M11.7 3.3l-.8.8"/><path d="M8 21h9.5a3.8 3.8 0 0 0 .7-7.5A5.6 5.6 0 0 0 7.4 12 4.3 4.3 0 0 0 8 21z"/></g></symbol>
+<symbol id="wx-cloud" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 19h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 8.9 4.6 4.6 0 0 0 6.5 19z"/></g></symbol>
+<symbol id="wx-fog" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 15h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 4.9 4.6 4.6 0 0 0 6.5 15z"/><path d="M5 18.5h14M7 21.5h10"/></g></symbol>
+<symbol id="wx-rain" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 15h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 4.9 4.6 4.6 0 0 0 6.5 15z"/><path d="M8.5 18l-1 3M13 18l-1 3M17.5 18l-1 3"/></g></symbol>
+<symbol id="wx-snow" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 15h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 4.9 4.6 4.6 0 0 0 6.5 15z"/><path d="M8 18.5v.2M12.5 18.5v.2M17 18.5v.2M10.2 21.5v.2M14.7 21.5v.2"/></g></symbol>
+<symbol id="wx-thunder" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 3.9 4.6 4.6 0 0 0 6.5 14z"/><path d="M12.6 13.5 9.4 19h2.8l-1.4 4 4-5.7h-3l1.6-3.8z" fill="currentColor" stroke="none"/></g></symbol>
+</defs></svg>
 <div id="viewport"><div id="stage">
 
   <!-- 画面1 ダッシュボード -->
@@ -376,7 +387,7 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
     </div>
     <div class="wxnow">
       <div class="whead">📍 天気</div>
-      <div class="wrow"><span class="wicon" id="wx-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="7" r="2.6"/><path d="M8 1.8v1M2.8 7h1M4.3 3.3l.8.8M11.7 3.3l-.8.8"/><path d="M8 21h9.5a3.8 3.8 0 0 0 .7-7.5A5.6 5.6 0 0 0 7.4 12 4.3 4.3 0 0 0 8 21z"/></svg></span><span class="temp" id="wx-temp">--°</span><span class="cond" id="wx-cond">取得中…</span></div>
+      <div class="wrow"><span class="wicon" id="wx-icon"><svg viewBox="0 0 24 24"><use href="#wx-partly"></use></svg></span><span class="temp" id="wx-temp">--°</span><span class="cond" id="wx-cond">取得中…</span></div>
       <div class="hilo"><b>↑ <span id="wx-hi">--°</span></b>　<span style="color:#8fb6ff">↓ <span id="wx-lo">--°</span></span><button id="btn-radar" type="button">☔ レーダー</button></div>
       <div class="sub2"><span id="wx-hum">湿度 --%</span>　<span id="wx-upd">--:-- 更新</span>　<span id="wx-loc"></span></div>
     </div>
@@ -633,6 +644,83 @@ try { store = JSON.parse(localStorage.getItem(LS) || "{}"); } catch(e) { store =
 function save(){ try { localStorage.setItem(LS, JSON.stringify(store)); } catch(e){} }
 function cfg(k){ return (store[k] !== undefined && store[k] !== "") ? store[k] : CONFIG[k]; }
 
+/* ===== 画面別スクリプトの遅延パース（軽量化第12弾1） =====
+   ページのスクリプトは、起動時にパースする「コア」と、画面を初めて
+   開くときにだけ読み込んでパースする「画面別パート」（レーダー/
+   ラジオ/音楽/設定）に分かれている。パートは index.html と同じ
+   アセットフォルダの part-*.js で、コアが <script> を差し込んで
+   読み込む（ページは file:///android_asset/dashboard/index.html で
+   開かれるので相対指定で同フォルダを指す）。読み込みは一度だけ
+   （partState が done になったら二度と差し込まない）。
+   コア側の呼び出し口（show() やネイティブの evaluateJavascript）が
+   使う入口は、ここにスタブとして置く: スタブはパートを読み込み、
+   読み終わったら同名の本物（パート側の関数宣言がグローバルを
+   上書きする）を呼び直す。ネイティブ連携の入口（show /
+   __setDashActive / __setScreenOff / __museLive / pauseAllPlayers /
+   audioPlayingNow / store）は全てコアに残す。初回設定の入口
+   __openMuseFirstRun / __openModelsFirstRun もコアにスタブを置き、
+   読み込み中は "loading" を返す（ネイティブは "done" が返るまで
+   400ms ごとに呼び直す設計なので、それで本物に届く）。 */
+var PART_FILES = { radar: "part-radar.js", radio: "part-radio.js", music: "part-music.js", settings: "part-settings.js" };
+var partState = {}, partWaiters = {};
+function partDone(name){ return partState[name] === "done"; }
+function loadPart(name, cb){
+  if (partState[name] === "done") { if (cb) cb(); return; }
+  if (cb) (partWaiters[name] = partWaiters[name] || []).push(cb);
+  if (partState[name] === "loading") return;
+  partState[name] = "loading";
+  var s = document.createElement("script");
+  s.src = PART_FILES[name];
+  s.onload = function(){
+    partState[name] = "done";
+    var ws = partWaiters[name] || []; partWaiters[name] = [];
+    ws.forEach(function(f){ try { f(); } catch(e){} });
+  };
+  s.onerror = function(){
+    partState[name] = ""; partWaiters[name] = [];
+  };
+  document.head.appendChild(s);
+}
+function loadParts(names, cb){
+  var left = names.length;
+  if (!left) { if (cb) cb(); return; }
+  names.forEach(function(n){ loadPart(n, function(){ if (--left === 0 && cb) cb(); }); });
+}
+/* --- パート入口のスタブ（パートが読まれると本物に置き換わる） --- */
+function radarEnsureInit(){ loadPart("radar", function(){ radarEnsureInit(); }); }
+function loadRadar(){ loadPart("radar", function(){ loadRadar(); }); }
+function openRadar(){ loadPart("radar", function(){ openRadar(); }); }
+function radioEnsureInit(){ loadPart("radio", function(){ radioEnsureInit(); }); }
+function ensureStations(){ loadPart("radio", function(){ ensureStations(); }); }
+function refreshSoma(){ loadPart("radio", function(){ refreshSoma(); }); }
+function musicEnsureInit(){ loadPart("music", function(){ musicEnsureInit(); }); }
+function libMergePhone(){ loadPart("music", function(){ libMergePhone(); }); }
+function libExtractMissingCovers(){ loadPart("music", function(){ libExtractMissingCovers(); }); }
+function museRender(){ loadPart("settings", function(){ museRender(); }); }
+window.__openMuseFirstRun = function(){
+  if (window.__museFirstRunDone) return "done";
+  loadPart("settings", function(){ window.__openMuseFirstRun(); });
+  return "loading";
+};
+window.__openModelsFirstRun = function(){
+  if (window.__modelsFirstRunDone) return "done";
+  loadPart("settings", function(){ window.__openModelsFirstRun(); });
+  return "loading";
+};
+/* ⚙とレーダーボタンの最初のクリックはコアが受ける（パート読み込み
+   後に本物のハンドラへ渡す）。パート側のハンドラが付いた後は、
+   コア側は done を見て何もしない。 */
+document.getElementById("gear").addEventListener("click", function(){
+  if (partDone("settings")) return;
+  loadPart("settings", function(){ document.getElementById("gear").click(); });
+});
+document.getElementById("btn-radar").addEventListener("click", function(){ openRadar(); });
+document.getElementById("radar-close").addEventListener("click", function(){
+  document.getElementById("radar").classList.remove("on");
+});
+/* 第11弾12の musepoll の登録は起動処理（コア末尾）で行う
+   （スケジューラの定義より後でないと登録できないため）。 */
+
 /* ===== 表示中だけ定期取得（ネイティブ側から __setDashActive で通知） =====
    ダッシュボードが前面にない間は、天気・ニュース・予定・カレンダーの
    定期取得を止める。戻ってきたら1回取り直す。 */
@@ -749,6 +837,12 @@ function buildSetTab(name){
 }
 function ensureSetTab(name){
   if (setTabBuilt[name]) return;
+  /* 第12弾1: ラジオタブの入力欄はラジオパート側の関数が作る。
+     未読み込みならパートを読み、読み終わってから作り直す。 */
+  if (name === "radio" && typeof buildRadioInputs !== "function") {
+    loadPart("radio", function(){ ensureSetTab(name); });
+    return;
+  }
   setTabBuilt[name] = true;
   buildSetTab(name);
 }
@@ -1050,15 +1144,18 @@ var WCODE = {0:"晴れ",1:"晴れ",2:"晴れ時々くもり",3:"くもり",45:"�
  71:"雪",73:"雪",75:"大雪",77:"雪",80:"にわか雨",81:"にわか雨",82:"激しい雨",
  85:"雪",86:"雪",95:"雷雨",96:"雷雨",99:"雷雨"};
 /* 軽量化第8弾18: 天気アイコンは絵文字ではなくインラインSVG。
-   外部アイコン画像の取得は一切なく、ページ内に完結する。 */
+   外部アイコン画像の取得は一切なく、ページ内に完結する。
+   軽量化第12弾3: 実体のパスは HTML 冒頭のスプライトに symbol として
+   1回だけ定義し、ここでは <use> 参照だけを返す（行ごとに実体を
+   繰り返さない）。 */
 var WSVG = {
- sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"/></svg>',
- partly:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="7" r="2.6"/><path d="M8 1.8v1M2.8 7h1M4.3 3.3l.8.8M11.7 3.3l-.8.8"/><path d="M8 21h9.5a3.8 3.8 0 0 0 .7-7.5A5.6 5.6 0 0 0 7.4 12 4.3 4.3 0 0 0 8 21z"/></svg>',
- cloud:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 19h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 8.9 4.6 4.6 0 0 0 6.5 19z"/></svg>',
- fog:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 15h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 4.9 4.6 4.6 0 0 0 6.5 15z"/><path d="M5 18.5h14M7 21.5h10"/></svg>',
- rain:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 15h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 4.9 4.6 4.6 0 0 0 6.5 15z"/><path d="M8.5 18l-1 3M13 18l-1 3M17.5 18l-1 3"/></svg>',
- snow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 15h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 4.9 4.6 4.6 0 0 0 6.5 15z"/><path d="M8 18.5v.2M12.5 18.5v.2M17 18.5v.2M10.2 21.5v.2M14.7 21.5v.2"/></svg>',
- thunder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 3.9 4.6 4.6 0 0 0 6.5 14z"/><path d="M12.6 13.5 9.4 19h2.8l-1.4 4 4-5.7h-3l1.6-3.8z" fill="currentColor" stroke="none"/></svg>'
+ sun:'<svg viewBox="0 0 24 24"><use href="#wx-sun"></use></svg>',
+ partly:'<svg viewBox="0 0 24 24"><use href="#wx-partly"></use></svg>',
+ cloud:'<svg viewBox="0 0 24 24"><use href="#wx-cloud"></use></svg>',
+ fog:'<svg viewBox="0 0 24 24"><use href="#wx-fog"></use></svg>',
+ rain:'<svg viewBox="0 0 24 24"><use href="#wx-rain"></use></svg>',
+ snow:'<svg viewBox="0 0 24 24"><use href="#wx-snow"></use></svg>',
+ thunder:'<svg viewBox="0 0 24 24"><use href="#wx-thunder"></use></svg>'
 };
 var WICONK = {0:"sun",1:"sun",2:"partly",3:"cloud",45:"fog",48:"fog",51:"rain",53:"rain",55:"rain",
  56:"rain",57:"rain",61:"rain",63:"rain",65:"rain",66:"rain",67:"rain",71:"snow",73:"snow",75:"snow",
@@ -1119,15 +1216,18 @@ function weatherWorkerMain(){
    71:"雪",73:"雪",75:"大雪",77:"雪",80:"にわか雨",81:"にわか雨",82:"激しい雨",
    85:"雪",86:"雪",95:"雷雨",96:"雷雨",99:"雷雨"};
   /* 軽量化第8弾18: 天気アイコンは絵文字ではなくインラインSVG。
-     外部アイコン画像の取得は一切なく、ページ内に完結する。 */
+     外部アイコン画像の取得は一切なく、ページ内に完結する。
+     軽量化第12弾3: ワーカー側もメインと同じ <use> 参照を返す。
+     参照先の symbol はメイン文書のスプライトにあり、ワーカーの
+     出力がメイン文書へ差し込まれた時点で解決される。 */
   var WSVG = {
-   sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"/></svg>',
-   partly:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="7" r="2.6"/><path d="M8 1.8v1M2.8 7h1M4.3 3.3l.8.8M11.7 3.3l-.8.8"/><path d="M8 21h9.5a3.8 3.8 0 0 0 .7-7.5A5.6 5.6 0 0 0 7.4 12 4.3 4.3 0 0 0 8 21z"/></svg>',
-   cloud:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 19h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 8.9 4.6 4.6 0 0 0 6.5 19z"/></svg>',
-   fog:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 15h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 4.9 4.6 4.6 0 0 0 6.5 15z"/><path d="M5 18.5h14M7 21.5h10"/></svg>',
-   rain:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 15h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 4.9 4.6 4.6 0 0 0 6.5 15z"/><path d="M8.5 18l-1 3M13 18l-1 3M17.5 18l-1 3"/></svg>',
-   snow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 15h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 4.9 4.6 4.6 0 0 0 6.5 15z"/><path d="M8 18.5v.2M12.5 18.5v.2M17 18.5v.2M10.2 21.5v.2M14.7 21.5v.2"/></svg>',
-   thunder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 3.9 4.6 4.6 0 0 0 6.5 14z"/><path d="M12.6 13.5 9.4 19h2.8l-1.4 4 4-5.7h-3l1.6-3.8z" fill="currentColor" stroke="none"/></svg>'
+   sun:'<svg viewBox="0 0 24 24"><use href="#wx-sun"></use></svg>',
+   partly:'<svg viewBox="0 0 24 24"><use href="#wx-partly"></use></svg>',
+   cloud:'<svg viewBox="0 0 24 24"><use href="#wx-cloud"></use></svg>',
+   fog:'<svg viewBox="0 0 24 24"><use href="#wx-fog"></use></svg>',
+   rain:'<svg viewBox="0 0 24 24"><use href="#wx-rain"></use></svg>',
+   snow:'<svg viewBox="0 0 24 24"><use href="#wx-snow"></use></svg>',
+   thunder:'<svg viewBox="0 0 24 24"><use href="#wx-thunder"></use></svg>'
   };
   var WICONK = {0:"sun",1:"sun",2:"partly",3:"cloud",45:"fog",48:"fog",51:"rain",53:"rain",55:"rain",
    56:"rain",57:"rain",61:"rain",63:"rain",65:"rain",66:"rain",67:"rain",71:"snow",73:"snow",75:"snow",
@@ -1449,6 +1549,50 @@ function renderNewsSettings(){
     row.appendChild(nm); row.appendChild(b); pre.appendChild(row);
   });
 }
+/* ===== ニュースと局リストの永続化（軽量化第12弾2） =====
+   最後に取得に成功したニュースと、作り終わった局リスト（第9弾17の
+   マークアップキャッシュ）を localStorage に残す。起動時は保存分を
+   先に描き（これは取得ではないので第9弾23のゲートには触れない）、
+   裏で取り直して、届いたら保存分ごと新しい内容に差し替える
+   （混ぜない）。壊れた保存分は無視して従来の動きに戻す。 */
+var NEWS_LS = "echoshow5-news-v1";
+var STATIONS_LS = "echoshow5-stations-v1";
+function newsPersistSave(url, list){
+  try { localStorage.setItem(NEWS_LS, JSON.stringify({ url: url, list: list })); } catch(e){}
+}
+function newsPersistRead(){
+  try {
+    var o = JSON.parse(localStorage.getItem(NEWS_LS) || "null");
+    if (!o || !Array.isArray(o.list)) return null;
+    var list = o.list.filter(function(it){ return it && typeof it.title === "string" && !!it.title; })
+      .map(function(it){ return { title: it.title, link: String(it.link || "") }; });
+    return list.length ? { url: String(o.url || ""), list: list } : null;
+  } catch(e){ return null; }
+}
+function renderPersistedNews(){
+  var p = newsPersistRead();
+  if (!p) return;
+  var cat = curCat();
+  if (!cat || cat.url !== p.url) return; /* 別のタグの保存分は混ぜない */
+  renderNews(p.list);
+}
+function stationsPersistSave(fp, html){
+  try { localStorage.setItem(STATIONS_LS, JSON.stringify({ fp: fp, html: html })); } catch(e){}
+}
+function stationsPersistRead(){
+  try {
+    var o = JSON.parse(localStorage.getItem(STATIONS_LS) || "null");
+    if (!o || typeof o.fp !== "string" || typeof o.html !== "string" || !o.html) return null;
+    return o;
+  } catch(e){ return null; }
+}
+/* 起動直後: 保存済みの局カードをまず描いておく（クリックの配線は
+   ラジオパートが初めて開かれたときに付け直す）。 */
+function renderPersistedStations(){
+  var p = stationsPersistRead();
+  if (!p) return;
+  document.getElementById("mgrid").innerHTML = p.html;
+}
 function renderNews(list){
   var cat = curCat();
   if (!cat) { document.getElementById("news-list").innerHTML = '<div class="nitem">ニュースのタグがありません。⚙設定から追加してください</div>'; return; }
@@ -1542,13 +1686,14 @@ function loadNews(){
       if (lastNews.length) newsCache[cat.url] = lastNews;
       return;
     }
-    newsCache[cat.url] = list; if (curCat() && curCat().url === cat.url) renderNews(list);
+    newsCache[cat.url] = list; newsPersistSave(cat.url, list);
+    if (curCat() && curCat().url === cat.url) renderNews(list);
   }).catch(function(){ if (curCat() && curCat().url === cat.url) renderNews([]); });
 }
 /* 第9弾23: 読み込み直後の取得はやめた。タブだけ先に作り、取得は
    ホーム画面が初めて表示されるときに show() が行う（起動時の画面が
    ホームなら従来どおりすぐ取得される）。 */
-afterFirstPaint(function(){ buildNewsTabs(); });
+afterFirstPaint(function(){ buildNewsTabs(); renderPersistedNews(); });
 schedEvery("news", 30*60*1000, function(){ newsCache = {}; loadNews(); }, function(){ return dashActive; });
 
 /* ===== 今日の予定・タスク（Muse が作る today.json）＋リマインダー ===== */
@@ -2005,6 +2150,41 @@ function renderCal(){
   }
   grid.innerHTML = html;
 }
+/* ===== 再生まわりの共有部品（第12弾1でコアへ移動） =====
+   COVERS と initials はラジオ/音楽の両パートが使う。プレイヤー要素
+   そのものもコアで掴む（パート側の var 宣言は同じ要素の再代入で無害）。 */
+var player = document.getElementById("player");
+var fplayer = document.getElementById("fplayer");
+var COVERS = ["linear-gradient(135deg,#f83600,#f9d423)","linear-gradient(135deg,#11998e,#38ef7d)","linear-gradient(135deg,#8e2de2,#4a00e0)","linear-gradient(135deg,#fc4a1a,#f7b733)","linear-gradient(135deg,#2193b0,#6dd5ed)","linear-gradient(135deg,#ee0979,#ff6a00)","linear-gradient(135deg,#232526,#414345)","linear-gradient(135deg,#134e5e,#71b280)","linear-gradient(135deg,#c33764,#1d2671)","linear-gradient(135deg,#ff5f6d,#ffc371)","linear-gradient(135deg,#3a1c71,#d76d77)","linear-gradient(135deg,#0f2027,#2c5364)"];
+function initials(label){
+  if (/^[\x00-\x7F ]+$/.test(label)) { var w = label.split(/\s+/); return (w[0].charAt(0) + (w[1] ? w[1].charAt(0) : "")).toUpperCase(); }
+  return label.slice(0, 1);
+}
+
+/* eqSync は第12弾1でコアへ移動（コア側の renderNowPlaying と起動処理が
+   ラジオパート未読み込みでも呼ぶため。本体はプレイヤー要素を直接見る
+   だけなので、パート未初期化でも安全なのは従来どおり）。 */
+/* 軽量化第8弾20: イコライザーの完全停止の付け外し。どちらかの
+   プレイヤーが「実際に音を出している」ときだけアニメーションを
+   許す。再生/停止の UI 更新（setPlayingUI / fpUi / renderNowPlaying）
+   と音量変更から呼ばれる。 */
+function eqSync(){
+  var fp = (typeof fplayer !== "undefined") ? fplayer : null;
+  var rp = (typeof player !== "undefined") ? player : null;
+  var fpOn = !!(fp && fp.src && !fp.paused && !fp.muted && fp.volume > 0);
+  var rpOn = !!(rp && typeof curPlay !== "undefined" && curPlay && curPlay.url && !rp.paused && !rp.muted && rp.volume > 0);
+  document.body.classList.toggle("eqstop", !(fpOn || rpOn));
+  /* 軽量化第10弾14: イコライザーのある画面が見えていない間も止める。
+     音楽ファイルの eq は音楽画面とホームの再生表示（npeq）に、
+     ラジオの eq はラジオ画面とホームの再生表示にある。どちらが
+     鳴っていても、その画面のどれも表示されていなければ eqoff。
+     show() が画面切替のたびに eqSync() を呼び直す。 */
+  var mode = (typeof store !== "undefined" && store && store.mode) || "dash";
+  var fpEqVisible = mode === "music" || mode === "dash";
+  var rpEqVisible = mode === "radio" || mode === "dash";
+  var anyEqVisible = (fpOn && fpEqVisible) || (rpOn && rpEqVisible);
+  document.body.classList.toggle("eqoff", !anyEqVisible);
+}
 function renderNowPlaying(){
   var el = document.getElementById("nowplaying");
   if (!el) return;
@@ -2039,6 +2219,7 @@ function npToggle(){
 }
 document.getElementById("np-toggle").addEventListener("click", npToggle);
 
+/*__PART__:radar__*/
 /* ===== 雨雲レーダー (RainViewer) ===== */
 /* 軽量化第10弾13: レーダーの初期化は、レーダー画面が初めて開かれる
    ときまで行わない。ページ読み込み時は関数定義だけで、定期更新
@@ -2140,10 +2321,9 @@ function openRadar(){
 function closeRadar(){
   document.getElementById("radar").classList.remove("on");
 }
-document.getElementById("btn-radar").addEventListener("click", openRadar);
-document.getElementById("radar-close").addEventListener("click", closeRadar);
-
-/* ===== ラジオ（設定のURL入力欄。再生は音楽画面） ===== */
+/*__ENDPART__*/
+/*__PART__:radio__*/
+/* (レーダーのボタンの配線はコア側が持つ: 第12弾1) */
 var player = document.getElementById("player");
 function buildRadioInputs(){
   var radio = cfg("radio") || CONFIG.radio;
@@ -2156,7 +2336,6 @@ function buildRadioInputs(){
 }
 
 /* ===== 音楽画面（ラジオと再生を共有） ===== */
-var COVERS = ["linear-gradient(135deg,#f83600,#f9d423)","linear-gradient(135deg,#11998e,#38ef7d)","linear-gradient(135deg,#8e2de2,#4a00e0)","linear-gradient(135deg,#fc4a1a,#f7b733)","linear-gradient(135deg,#2193b0,#6dd5ed)","linear-gradient(135deg,#ee0979,#ff6a00)","linear-gradient(135deg,#232526,#414345)","linear-gradient(135deg,#134e5e,#71b280)","linear-gradient(135deg,#c33764,#1d2671)","linear-gradient(135deg,#ff5f6d,#ffc371)","linear-gradient(135deg,#3a1c71,#d76d77)","linear-gradient(135deg,#0f2027,#2c5364)"];
 var MUSIC_EXTRA = [
   {title:"Groove Salad", desc:"チルアウト・ビート（SomaFM）", url:"https://ice1.somafm.com/groovesalad-128-mp3", soma:"groovesalad"},
   {title:"Secret Agent", desc:"スパイ映画風ラウンジ（SomaFM）", url:"https://ice1.somafm.com/secretagent-128-mp3", soma:"secretagent"},
@@ -2175,10 +2354,6 @@ function stationDesc(st){
   var s = somaIdForUrl(u); if (s && SOMA_DESC[s]) return SOMA_DESC[s];
   return "インターネットラジオ";
 }
-function initials(label){
-  if (/^[\x00-\x7F ]+$/.test(label)) { var w = label.split(/\s+/); return (w[0].charAt(0) + (w[1] ? w[1].charAt(0) : "")).toUpperCase(); }
-  return label.slice(0, 1);
-}
 var curPlay = {kind:"", idx:-1, label:"", url:"", soma:"", desc:"", cover:""};
 var playStartedAt = 0;
 var somaTracks = {}; var somaFetchedAt = 0;
@@ -2196,27 +2371,6 @@ function updateNpTrack(){
   var el = document.getElementById("np-track");
   var v = t || curPlay.desc || "カードを選ぶと再生が始まります";
   if (el.textContent !== v) el.textContent = v;
-}
-/* 軽量化第8弾20: イコライザーの完全停止の付け外し。どちらかの
-   プレイヤーが「実際に音を出している」ときだけアニメーションを
-   許す。再生/停止の UI 更新（setPlayingUI / fpUi / renderNowPlaying）
-   と音量変更から呼ばれる。 */
-function eqSync(){
-  var fp = (typeof fplayer !== "undefined") ? fplayer : null;
-  var rp = (typeof player !== "undefined") ? player : null;
-  var fpOn = !!(fp && fp.src && !fp.paused && !fp.muted && fp.volume > 0);
-  var rpOn = !!(rp && typeof curPlay !== "undefined" && curPlay && curPlay.url && !rp.paused && !rp.muted && rp.volume > 0);
-  document.body.classList.toggle("eqstop", !(fpOn || rpOn));
-  /* 軽量化第10弾14: イコライザーのある画面が見えていない間も止める。
-     音楽ファイルの eq は音楽画面とホームの再生表示（npeq）に、
-     ラジオの eq はラジオ画面とホームの再生表示にある。どちらが
-     鳴っていても、その画面のどれも表示されていなければ eqoff。
-     show() が画面切替のたびに eqSync() を呼び直す。 */
-  var mode = (typeof store !== "undefined" && store && store.mode) || "dash";
-  var fpEqVisible = mode === "music" || mode === "dash";
-  var rpEqVisible = mode === "radio" || mode === "dash";
-  var anyEqVisible = (fpOn && fpEqVisible) || (rpOn && rpEqVisible);
-  document.body.classList.toggle("eqoff", !anyEqVisible);
 }
 function setPlayingUI(){
   var playing = !player.paused && !!curPlay.url;
@@ -2245,7 +2399,7 @@ function togglePlay(item){
     return;
   }
   curPlay = item; playStartedAt = Date.now();
-  stopFilePlayer();
+  if (typeof stopFilePlayer === "function") stopFilePlayer(); /* 音楽パート未読み込み時はファイル再生も無い */
   player.src = item.url;
   if (item.kind === "radio") player.setAttribute("data-i", item.idx); else player.removeAttribute("data-i");
   player.play().then(function(){ setPlayingUI(); refreshSoma(); }).catch(function(){ toast("再生できませんでした"); setPlayingUI(); });
@@ -2276,6 +2430,24 @@ function buildStations(){
   items.forEach(function(item, pos){ item.cover = COVERS[pos % COVERS.length]; });
   var fp = JSON.stringify(items);
   if (stationsBuilt && fp === stationsCacheFp) { setPlayingUI(); return; }
+  /* 第12弾2: 前回作ったマークアップが localStorage に残っていて
+     指紋が同じなら、それをそのまま使う（作り直さない）。 */
+  if (!stationsBuilt) {
+    var persistedSt = stationsPersistRead();
+    if (persistedSt && persistedSt.fp === fp) {
+      stationsBuilt = true;
+      stationsCacheFp = fp;
+      stationsCacheHtml = persistedSt.html;
+      var gridP = document.getElementById("mgrid");
+      gridP.innerHTML = stationsCacheHtml;
+      var cardsP = gridP.querySelectorAll(".mcard");
+      items.forEach(function(item, pos){
+        if (cardsP[pos]) cardsP[pos].addEventListener("click", function(){ togglePlay(item); });
+      });
+      setPlayingUI();
+      return;
+    }
+  }
   stationsBuilt = true;
   stationsCacheFp = fp;
   stationsCacheHtml = items.map(function(item){
@@ -2284,6 +2456,7 @@ function buildStations(){
       "<span>" + '<div class="mn">' + mEsc(item.label) + '</div><div class="md">' + mEsc(item.desc) + "</div></span>" +
       '<span class="meq"><i></i><i></i><i></i></span></button>';
   }).join("");
+  stationsPersistSave(fp, stationsCacheHtml); /* 第12弾2: 次回起動用に残す */
   var grid = document.getElementById("mgrid");
   grid.innerHTML = stationsCacheHtml;
   var cards = grid.querySelectorAll(".mcard");
@@ -2331,6 +2504,8 @@ schedEvery("elapsed", 1000, function(){
 }, function(){ return dashActive && store.mode === "radio"; });
 }
 
+/*__ENDPART__*/
+/*__PART__:music__*/
 /* ===== 音楽ファイルプレイヤー ===== */
 var fplayer = document.getElementById("fplayer");
 var fpList = [], fpIdx = -1, fpCur = null;
@@ -2732,7 +2907,7 @@ function fpPlay(i){
   fpIdx = ((i % fpList.length) + fpList.length) % fpList.length;
   var it = fpList[fpIdx]; fpCur = it;
   try { player.pause(); } catch(e){}
-  setPlayingUI();
+  if (typeof setPlayingUI === "function") setPlayingUI(); /* ラジオパート未読み込み時はラジオUIが無い */
   fplayer.src = it.url;
   var p = fplayer.play();
   if (p && p.catch) p.catch(function(){ toast("再生できませんでした"); });
@@ -3175,6 +3350,7 @@ fpVol.addEventListener("input", function(){
   fpRender();
 }
 
+/*__ENDPART__*/
 /* ===== 画像（同梱ファイル or 設定で保存した画像） ===== */
 /* 壁紙は同梱プリセット固定（設定では変えません） */
 function dashWall(){ return "wp-dash-1.webp"; }
@@ -3439,6 +3615,152 @@ function stopWake(){
 document.addEventListener("pointerdown", function(){
   if (!wakeArmed) { wakeArmed = true; startWake(); }
 }, false);
+/* ===== ミューズ設定の読み取り基盤（第12弾1でコアへ移動） =====
+   mEsc / museReadAllSettings / 設定キャッシュとブリッジの包みは、
+   コア側（天気の場所の取り込み museWeatherAdopt・マイクボタンの
+   読み直し refreshMicBtn）とラジオパート（buildStations の mEsc）も
+   使うので、設定パートではなくコアに置く。 */
+function mEsc(s){
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function mBridgeOk(){
+  return !!(window.MuseBridge && (MuseBridge.getAllMuseSettings || MuseBridge.getMuseSettings));
+}
+/* 設定の一括読み取り（軽量化第7弾17）: ネイティブ側の
+   getAllMuseSettings（全設定を1回のブリッジ呼び出しで返す）を
+   優先し、無い環境では従来の getMuseSettings に落とす。
+   どちらも同じ JSON を返すので、呼び出し側は結果だけを見る。 */
+function museReadAllSettings(){
+  if (!window.MuseBridge) return null;
+  var fn = MuseBridge.getAllMuseSettings || MuseBridge.getMuseSettings;
+  if (!fn) return null;
+  try { return JSON.parse(fn.call(MuseBridge)); } catch (e) { return null; }
+}
+/* ===== 設定値のページ内キャッシュ（軽量化第7弾18） =====
+   設定パネルを開いている間、ブリッジ経由の設定読み取りはこの
+   キャッシュで受ける。無効化の条件は明示的に2つだけ:
+   (1) 書き込み — MuseBridge.setMuseSetting / museAction は下で
+       包んであり、ページ内のどこから書いても（マイクボタン・天気の
+       共有書き込み・初回確定も含む）キャッシュが落ちる。
+   (2) パネルの開き直し — ⚙ボタンのハンドラが落とす。
+   musePollOnce はネイティブ側の変化（ペアリング完了・DL進捗）を
+   拾うのが仕事なので、そこだけ museFetch(true) で最新を取りに行く。
+   その最新値はキャッシュにも入り、直後の museRender は読み直さない。
+   ダッシュボード側の設定は元々 store（メモリ上のオブジェクト）が
+   正なので、ブリッジ読み取りはミューズ設定だけが対象。 */
+var museSettingsCache = { value: null, valid: false };
+function museSettingsInvalidate(){ museSettingsCache.valid = false; museSettingsCache.value = null; }
+(function(){
+  if (!window.MuseBridge || MuseBridge.__cacheWrapped) return;
+  try {
+    var origSet = MuseBridge.setMuseSetting, origAct = MuseBridge.museAction;
+    if (origSet) MuseBridge.setMuseSetting = function(k, v){
+      var r = origSet.call(MuseBridge, k, v);
+      museSettingsInvalidate();
+      return r;
+    };
+    if (origAct) MuseBridge.museAction = function(a, arg){
+      var r = origAct.call(MuseBridge, a, arg);
+      museSettingsInvalidate();
+      return r;
+    };
+    MuseBridge.__cacheWrapped = true;
+  } catch (e) {}
+})();
+function museFetch(forceFresh){
+  if (!mBridgeOk()) return null;
+  if (!forceFresh && museSettingsCache.valid) return museSettingsCache.value;
+  var s = museReadAllSettings();
+  if (s) { museSettingsCache.value = s; museSettingsCache.valid = true; }
+  return s;
+}
+/* ===== 都道府県リスト（第12弾1でコアへ移動） =====
+   天気の場所の取り込み（museWeatherAdopt）が prefIndexOf を使うので
+   コアに置く。ピッカーの UI 自体は設定パート側。 */
+var PREFS = [
+  ["北海道",43.06,141.35],["青森県",40.82,140.74],["岩手県",39.70,141.15],["宮城県",38.27,140.87],
+  ["秋田県",39.72,140.10],["山形県",38.24,140.36],["福島県",37.75,140.47],["茨城県",36.34,140.45],
+  ["栃木県",36.57,139.88],["群馬県",36.39,139.06],["埼玉県",35.86,139.65],["千葉県",35.61,140.12],
+  ["東京都",35.68,139.69],["神奈川県",35.45,139.64],["新潟県",37.90,139.02],["富山県",36.70,137.21],
+  ["石川県",36.59,136.63],["福井県",36.07,136.22],["山梨県",35.66,138.57],["長野県",36.65,138.18],
+  ["岐阜県",35.39,136.72],["静岡県",34.98,138.38],["愛知県",35.18,136.91],["三重県",34.73,136.51],
+  ["滋賀県",35.00,135.87],["京都府",35.02,135.76],["大阪府",34.69,135.50],["兵庫県",34.69,135.18],
+  ["奈良県",34.69,135.83],["和歌山県",34.23,135.17],["鳥取県",35.50,134.24],["島根県",35.47,133.05],
+  ["岡山県",34.66,133.92],["広島県",34.40,132.46],["山口県",34.19,131.47],["徳島県",34.07,134.56],
+  ["香川県",34.34,134.04],["愛媛県",33.84,132.77],["高知県",33.55,133.53],["福岡県",33.61,130.42],
+  ["佐賀県",33.25,130.30],["長崎県",32.74,129.87],["熊本県",32.79,130.74],["大分県",33.24,131.67],
+  ["宮崎県",31.91,131.42],["鹿児島県",31.59,130.56],["沖縄県",26.21,127.68]
+];
+function prefIndexOf(st){
+  var i;
+  if (st.pref) { for (i = 0; i < PREFS.length; i++) if (PREFS[i][0] === st.pref) return i; }
+  var la = parseFloat(st.lat), lo = parseFloat(st.lon);
+  if (!isNaN(la) && !isNaN(lo)) { for (i = 0; i < PREFS.length; i++) if (Math.abs(PREFS[i][1] - la) < 0.01 && Math.abs(PREFS[i][2] - lo) < 0.01) return i; }
+  return 12;
+}
+/* ===== 会話の字幕と再生停止（ネイティブ連携） =====
+   ネイティブが会話の状態を window.__museLive に押し込んでくる
+   （聞き取り・文字起こし・返事の進行にそのまま追随する）。
+   ダッシュボードで話しかけても画面は切り替わらず、ここに字幕が出る。
+   文字起こし中は body.transcribing でイコライザー等のアニメーションを止める。 */
+window.__museLive = function(s){
+  if (!s) return;
+  document.body.classList.toggle("transcribing", !!s.transcribing);
+  var box = document.getElementById("capbox");
+  if (!box) return;
+  var heard = s.heard || "", reply = s.reply || "";
+  var active = !!heard || !!reply || !!s.speaking || !!s.transcribing ||
+    (s.talk && s.talk !== "IDLE");
+  box.style.display = active ? "" : "none";
+  if (!active) return;
+  var st = document.getElementById("cap-state");
+  var stText = s.transcribing ? "文字起こし中…" :
+    (s.talk === "LISTENING" ? "聞いています…" :
+    (s.talk === "WAITING" || s.talk === "SENDING") ? "考え中…" : "");
+  st.textContent = stText;
+  st.style.display = stText ? "" : "none";
+  var h = document.getElementById("cap-heard");
+  h.textContent = heard ? "“" + heard + "”" : "";
+  h.style.display = heard ? "" : "none";
+  var r = document.getElementById("cap-reply");
+  r.textContent = reply;
+  r.style.display = reply ? "" : "none";
+};
+/* 音楽とラジオの両方を止める（ネイティブの音声ターン開始から呼ばれる。再開はしない） */
+function pauseAllPlayers(){
+  try { if (typeof fplayer !== "undefined" && fplayer && !fplayer.paused) fplayer.pause(); } catch(e){}
+  try { if (typeof player !== "undefined" && player && !player.paused) player.pause(); } catch(e){}
+}
+/* 起動直後の字幕状態を1回だけ取りに行く（以降は押し込みで追随する） */
+if (window.MuseBridge && MuseBridge.getLiveCaptions) {
+  try { window.__museLive(JSON.parse(MuseBridge.getLiveCaptions())); } catch(e){}
+}
+/* ===== 起動処理 ===== */
+/* 初期化（局リストはラジオ画面を初めて開くときに作る: ensureStations。
+   ラジオ設定のURL入力欄も第9弾5で遅延化し、設定タブの初回選択か
+   保存時に ensureSetTab 経由で作るので、ここでは作らない） */
+applyImages();
+/* ラジオの音量初期適用は第11弾11で radioEnsureInit へ移した */
+eqSync(); /* 起動直後は無音: イコライザーは止めた状態から始める（第8弾20） */
+if (museWeatherAdopt()) loadWeather();
+renderPersistedStations(); /* 第12弾2: 保存済みの局カードを先に描く */
+var hashMode = (location.hash || "").replace("#", "");
+show(MODES.indexOf(hashMode) >= 0 ? hashMode : (store.mode && MODES.indexOf(store.mode) >= 0 ? store.mode : "dash"));
+if (hashMode === "radar") openRadar();
+if (!store.setupDone) loadPart("settings", function(){ openWizard(); }); /* 第12弾1: ウィザードは設定パート側 */
+
+/* 第11弾12の musepoll はコアに登録する（従来はミューズ設定の節に
+   あった）。実行条件は従来どおり「設定パネル表示中かつミューズタブ
+   表示中」で、その時点で設定パートは読み込み済み。 */
+schedEvery("musepoll", 3000, function(){
+  var tab = document.getElementById("tab-muse");
+  if (!tab || tab.style.display === "none") return;
+  if (!document.getElementById("panel").classList.contains("on")) return;
+  if (typeof musePollOnce === "function") musePollOnce();
+});
+
+/*__PART__:settings__*/
 /* ===== 設定パネル ===== */
 var panel = document.getElementById("panel");
 document.getElementById("gear").addEventListener("click", function(){
@@ -3475,6 +3797,12 @@ document.getElementById("btn-newsadd").addEventListener("click", function(){
   save(); renderNewsSettings(); buildNewsTabs(); loadNews(); toast("タグを追加しました");
 });
 document.getElementById("btn-save").addEventListener("click", function(){
+  /* 第12弾1: 保存処理はラジオ/音楽パートの変数（player / fplayer /
+     npVol / fpVol）と関数（buildStations）を読む。両パートがまだ
+     読まれていなければ先に読み込んでから保存する。 */
+  loadParts(["radio", "music"], function(){ saveSettingsFromPanel(); });
+});
+function saveSettingsFromPanel(){
   /* 遅延構築（第9弾5）: 保存は全タブの欄を読むので、まだ作っていない
      タブ（曜日メモ行・ラジオURL欄）はここで先に作ってから読む。
      作らずに読むと空の値で保存済みの設定を消してしまう。 */
@@ -3501,23 +3829,10 @@ document.getElementById("btn-save").addEventListener("click", function(){
   });
   if (radio.length) store.radio = radio;
   save(); museWeatherPush(store.lat, store.lon); buildRadioInputs(); setTabBuilt.radio = true; buildStations(); applyImages(); tick(); loadWeather(); fetchToday(); fetchCalendar(); panel.classList.remove("on"); stopWake(); startWake(); toast("保存しました");
-});
+
+}
 
 /* ===== 初回設定ウィザード ===== */
-var PREFS = [
-  ["北海道",43.06,141.35],["青森県",40.82,140.74],["岩手県",39.70,141.15],["宮城県",38.27,140.87],
-  ["秋田県",39.72,140.10],["山形県",38.24,140.36],["福島県",37.75,140.47],["茨城県",36.34,140.45],
-  ["栃木県",36.57,139.88],["群馬県",36.39,139.06],["埼玉県",35.86,139.65],["千葉県",35.61,140.12],
-  ["東京都",35.68,139.69],["神奈川県",35.45,139.64],["新潟県",37.90,139.02],["富山県",36.70,137.21],
-  ["石川県",36.59,136.63],["福井県",36.07,136.22],["山梨県",35.66,138.57],["長野県",36.65,138.18],
-  ["岐阜県",35.39,136.72],["静岡県",34.98,138.38],["愛知県",35.18,136.91],["三重県",34.73,136.51],
-  ["滋賀県",35.00,135.87],["京都府",35.02,135.76],["大阪府",34.69,135.50],["兵庫県",34.69,135.18],
-  ["奈良県",34.69,135.83],["和歌山県",34.23,135.17],["鳥取県",35.50,134.24],["島根県",35.47,133.05],
-  ["岡山県",34.66,133.92],["広島県",34.40,132.46],["山口県",34.19,131.47],["徳島県",34.07,134.56],
-  ["香川県",34.34,134.04],["愛媛県",33.84,132.77],["高知県",33.55,133.53],["福岡県",33.61,130.42],
-  ["佐賀県",33.25,130.30],["長崎県",32.74,129.87],["熊本県",32.79,130.74],["大分県",33.24,131.67],
-  ["宮崎県",31.91,131.42],["鹿児島県",31.59,130.56],["沖縄県",26.21,127.68]
-];
 /* 都道府県ピッカー: 古い WebView ではネイティブのセレクトのドロップダウンが
    使えないため、ページ内リストで選ぶ。選択中の都道府県はボタン
    (class=prefpick) の data-pref-idx に保持する。 */
@@ -3557,13 +3872,6 @@ function prefPickClose(){
 document.getElementById("in-pref").addEventListener("click", function(){ prefPickOpen(this); });
 document.getElementById("wz-pref").addEventListener("click", function(){ prefPickOpen(this); });
 document.getElementById("prefpop-close").addEventListener("click", prefPickClose);
-function prefIndexOf(st){
-  var i;
-  if (st.pref) { for (i = 0; i < PREFS.length; i++) if (PREFS[i][0] === st.pref) return i; }
-  var la = parseFloat(st.lat), lo = parseFloat(st.lon);
-  if (!isNaN(la) && !isNaN(lo)) { for (i = 0; i < PREFS.length; i++) if (Math.abs(PREFS[i][1] - la) < 0.01 && Math.abs(PREFS[i][2] - lo) < 0.01) return i; }
-  return 12;
-}
 function openWizard(){
   var sel = document.getElementById("wz-pref");
   if (!sel.getAttribute("data-pref-init")) {
@@ -3629,18 +3937,6 @@ document.getElementById("btn-wizard").addEventListener("click", function(){
   panel.classList.remove("on"); openWizard();
 });
 
-/* 初期化（局リストはラジオ画面を初めて開くときに作る: ensureStations。
-   ラジオ設定のURL入力欄も第9弾5で遅延化し、設定タブの初回選択か
-   保存時に ensureSetTab 経由で作るので、ここでは作らない） */
-applyImages();
-/* ラジオの音量初期適用は第11弾11で radioEnsureInit へ移した */
-eqSync(); /* 起動直後は無音: イコライザーは止めた状態から始める（第8弾20） */
-if (museWeatherAdopt()) loadWeather();
-var hashMode = (location.hash || "").replace("#", "");
-show(MODES.indexOf(hashMode) >= 0 ? hashMode : (store.mode && MODES.indexOf(store.mode) >= 0 ? store.mode : "dash"));
-if (hashMode === "radar") openRadar();
-if (!store.setupDone) openWizard();
-
 /* ===== ミューズエコー設定（ダッシュボード設定パネル内のタブ） =====
    統合版では MuseBridge 経由でネイティブのミューズエコー設定を読み書きする。
    画面切り替えはせず、このパネルの他のタブと同じ部品・色で描く。 */
@@ -3648,61 +3944,6 @@ var museState = null;
 var museWakeMsg = "";
 var museSenseMsg = "";
 
-function mEsc(s){
-  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-function mBridgeOk(){
-  return !!(window.MuseBridge && (MuseBridge.getAllMuseSettings || MuseBridge.getMuseSettings));
-}
-/* 設定の一括読み取り（軽量化第7弾17）: ネイティブ側の
-   getAllMuseSettings（全設定を1回のブリッジ呼び出しで返す）を
-   優先し、無い環境では従来の getMuseSettings に落とす。
-   どちらも同じ JSON を返すので、呼び出し側は結果だけを見る。 */
-function museReadAllSettings(){
-  if (!window.MuseBridge) return null;
-  var fn = MuseBridge.getAllMuseSettings || MuseBridge.getMuseSettings;
-  if (!fn) return null;
-  try { return JSON.parse(fn.call(MuseBridge)); } catch (e) { return null; }
-}
-/* ===== 設定値のページ内キャッシュ（軽量化第7弾18） =====
-   設定パネルを開いている間、ブリッジ経由の設定読み取りはこの
-   キャッシュで受ける。無効化の条件は明示的に2つだけ:
-   (1) 書き込み — MuseBridge.setMuseSetting / museAction は下で
-       包んであり、ページ内のどこから書いても（マイクボタン・天気の
-       共有書き込み・初回確定も含む）キャッシュが落ちる。
-   (2) パネルの開き直し — ⚙ボタンのハンドラが落とす。
-   musePollOnce はネイティブ側の変化（ペアリング完了・DL進捗）を
-   拾うのが仕事なので、そこだけ museFetch(true) で最新を取りに行く。
-   その最新値はキャッシュにも入り、直後の museRender は読み直さない。
-   ダッシュボード側の設定は元々 store（メモリ上のオブジェクト）が
-   正なので、ブリッジ読み取りはミューズ設定だけが対象。 */
-var museSettingsCache = { value: null, valid: false };
-function museSettingsInvalidate(){ museSettingsCache.valid = false; museSettingsCache.value = null; }
-(function(){
-  if (!window.MuseBridge || MuseBridge.__cacheWrapped) return;
-  try {
-    var origSet = MuseBridge.setMuseSetting, origAct = MuseBridge.museAction;
-    if (origSet) MuseBridge.setMuseSetting = function(k, v){
-      var r = origSet.call(MuseBridge, k, v);
-      museSettingsInvalidate();
-      return r;
-    };
-    if (origAct) MuseBridge.museAction = function(a, arg){
-      var r = origAct.call(MuseBridge, a, arg);
-      museSettingsInvalidate();
-      return r;
-    };
-    MuseBridge.__cacheWrapped = true;
-  } catch (e) {}
-})();
-function museFetch(forceFresh){
-  if (!mBridgeOk()) return null;
-  if (!forceFresh && museSettingsCache.valid) return museSettingsCache.value;
-  var s = museReadAllSettings();
-  if (s) { museSettingsCache.value = s; museSettingsCache.valid = true; }
-  return s;
-}
 function mSec(t){ return '<h3 class="psec">' + mEsc(t) + '</h3>'; }
 function mNote(t){ return '<p class="note">' + mEsc(t) + '</p>'; }
 function mChoices(key, options, selected){
@@ -4367,18 +4608,6 @@ function musePollOnce(){
   var log = document.getElementById("ms-log");
   if (log) log.innerHTML = s.log.map(mEsc).join("<br>");
 }
-/* 第11弾12 監査: musepoll はポーリング継続。拾うのはネイティブ起源の
-   変化（ペアリング完了・モデルの DL 進捗/完了メッセージ・BLE/音声状態の
-   文言・ログ）で、ブリッジに設定の push 通知は無い（push は字幕
-   __museLive だけ）。ページ側の書き込みは round7/9 のキャッシュ無効化で
-   既に変化駆動。実行条件は従来どおり「設定パネル表示中かつミューズ
-   タブ表示中」だけに絞ってある。 */
-schedEvery("musepoll", 3000, function(){
-  var tab = document.getElementById("tab-muse");
-  if (!tab || tab.style.display === "none") return;
-  if (!document.getElementById("panel").classList.contains("on")) return;
-  musePollOnce();
-});
 /* ===== 初回設定（統合版の初回起動フェーズ0） =====
    ネイティブが window.__openMuseFirstRun() を呼ぶと、設定パネルを
    ミューズエコー設定だけの初回モードで開く。見出しは「ミューズエコーの設定」、
@@ -4540,43 +4769,7 @@ document.getElementById("panel").addEventListener("click", function(ev){
   ev.preventDefault();
   museFirstRunClose(id === "btn-save");
 }, true);
-/* ===== 会話の字幕と再生停止（ネイティブ連携） =====
-   ネイティブが会話の状態を window.__museLive に押し込んでくる
-   （聞き取り・文字起こし・返事の進行にそのまま追随する）。
-   ダッシュボードで話しかけても画面は切り替わらず、ここに字幕が出る。
-   文字起こし中は body.transcribing でイコライザー等のアニメーションを止める。 */
-window.__museLive = function(s){
-  if (!s) return;
-  document.body.classList.toggle("transcribing", !!s.transcribing);
-  var box = document.getElementById("capbox");
-  if (!box) return;
-  var heard = s.heard || "", reply = s.reply || "";
-  var active = !!heard || !!reply || !!s.speaking || !!s.transcribing ||
-    (s.talk && s.talk !== "IDLE");
-  box.style.display = active ? "" : "none";
-  if (!active) return;
-  var st = document.getElementById("cap-state");
-  var stText = s.transcribing ? "文字起こし中…" :
-    (s.talk === "LISTENING" ? "聞いています…" :
-    (s.talk === "WAITING" || s.talk === "SENDING") ? "考え中…" : "");
-  st.textContent = stText;
-  st.style.display = stText ? "" : "none";
-  var h = document.getElementById("cap-heard");
-  h.textContent = heard ? "“" + heard + "”" : "";
-  h.style.display = heard ? "" : "none";
-  var r = document.getElementById("cap-reply");
-  r.textContent = reply;
-  r.style.display = reply ? "" : "none";
-};
-/* 音楽とラジオの両方を止める（ネイティブの音声ターン開始から呼ばれる。再開はしない） */
-function pauseAllPlayers(){
-  try { if (typeof fplayer !== "undefined" && fplayer && !fplayer.paused) fplayer.pause(); } catch(e){}
-  try { if (typeof player !== "undefined" && player && !player.paused) player.pause(); } catch(e){}
-}
-/* 起動直後の字幕状態を1回だけ取りに行く（以降は押し込みで追随する） */
-if (window.MuseBridge && MuseBridge.getLiveCaptions) {
-  try { window.__museLive(JSON.parse(MuseBridge.getLiveCaptions())); } catch(e){}
-}
+/*__ENDPART__*/
 </script>
 </body>
 </html>
