@@ -20,6 +20,11 @@
  *     download buttons wired to the bridge, and closing it through
  *     the panel's bottom buttons reports onFirstRunModelsClosed and
  *     restores the panel — first-run models step.
+ *   - the radio station grid is built lazily: empty at page load,
+ *     populated the first time show('radio') runs — round 6;
+ *   - fetchToday is conditional: it stores the response ETag,
+ *     sends If-None-Match next time, and a 304 leaves the data
+ *     (and the JSON parser) untouched — round 6.
  * Exits non-zero on the first failed assertion.
  */
 "use strict";
@@ -111,9 +116,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     assert(typeof w.__museLive === "function", "window.__museLive is a function");
     assert(typeof w.qrcode === "function", "qrcode library present");
 
+    // Round 6: the station grid is not built at page load.
+    assert(w.document.getElementById("mgrid").children.length === 0, "station grid is empty at page load (lazy)");
     w.show("radio");
     assert(w.document.getElementById("scr-radio").classList.contains("on"), "show('radio') turns the radio screen on");
     assert(!w.document.getElementById("scr-dash").classList.contains("on"), "show('radio') turns the dash screen off");
+    assert(w.document.getElementById("mgrid").children.length > 0, "station grid is built on first radio open");
     w.show("dash");
     assert(w.document.getElementById("scr-dash").classList.contains("on"), "show('dash') returns");
 
@@ -186,6 +194,42 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     assert(!panel.classList.contains("on"), "models step close closes the panel");
     assert(h2.textContent === "設定", "models step close restores the panel heading");
     assert(saveBtn.textContent === "保存して閉じる", "models step close restores the primary button label");
+    dom.window.close();
+  }
+
+  // --- round 6: fetchToday sends If-None-Match and honours a 304 ---
+  {
+    const { dom } = makeDom("{}");
+    const w = dom.window;
+    await sleep(300);
+    const calls = [];
+    let jsonCalls = 0;
+    w.fetch = (url, opts) => {
+      calls.push({ url: String(url), headers: (opts && opts.headers) || {} });
+      if (calls.length === 1) {
+        return Promise.resolve({
+          ok: true, status: 200,
+          headers: { get: (h) => (h === "ETag" ? '"v1"' : null) },
+          json: () => { jsonCalls++; return Promise.resolve({ events: [], tasks: [] }); },
+        });
+      }
+      return Promise.resolve({
+        ok: false, status: 304,
+        headers: { get: () => null },
+        json: () => { jsonCalls++; return Promise.reject(new Error("304 has no body")); },
+      });
+    };
+    w.fetchToday();
+    await sleep(100);
+    assert(calls.length === 1 && !("If-None-Match" in calls[0].headers), "first fetchToday sends no If-None-Match");
+    assert(w.todayEtag === '"v1"', "fetchToday stores the response ETag (got " + w.todayEtag + ")");
+    const dataAfterFirst = w.todayData;
+    assert(!!dataAfterFirst, "fetchToday parsed the first body");
+    w.fetchToday();
+    await sleep(100);
+    assert(calls.length === 2 && calls[1].headers["If-None-Match"] === '"v1"', "second fetchToday sends the stored ETag");
+    assert(jsonCalls === 1, "a 304 body is never parsed (json calls: " + jsonCalls + ")");
+    assert(w.todayData === dataAfterFirst, "a 304 leaves today's data untouched");
     dom.window.close();
   }
 

@@ -115,6 +115,9 @@ fun IntegratedRoot(actions: UiActions) {
         // and reloads the page (its stored data is on disk and
         // survives — see DashboardWebViewHolder).
         if (root == DashboardNav.Root.MUSE) DashboardWebViewHolder.release()
+        // A root switch releases the previous screen's decoded
+        // images promptly (round-6 lightweighting, see ImageCache).
+        com.rusty.museecho.gadget.ImageCache.advanceGeneration()
     }
 
     // Phase 0: ask the dashboard page to open its settings panel in the

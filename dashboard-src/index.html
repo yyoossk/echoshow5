@@ -53,9 +53,6 @@ button{font-family:inherit;cursor:pointer}
 #scr-dash .news .ntabs button{background:rgba(10,18,40,.55);color:#e8eefc;border:1px solid rgba(255,255,255,.28);border-radius:9px;padding:5px 10px;font-size:12.5px;flex:none;white-space:nowrap}
 #scr-dash .news .ntabs button.sel{background:rgba(38,110,92,.9);border-color:rgba(87,230,163,.65)}
 .nset-row{display:flex;gap:6px;align-items:center;margin:4px 0;font-size:13.5px}
-.wp-row{display:flex;gap:8px;margin:2px 0 10px}
-.wp-row img{width:104px;height:52px;object-fit:cover;border-radius:8px;border:2px solid rgba(255,255,255,.25);cursor:pointer}
-.wp-row img.sel{border-color:#57e6a3}
 .nset-row button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:6px 14px;font-size:12.5px;flex:none}
 .nset-row button:disabled{opacity:.45}
 #scr-dash .news .nitem{display:flex;gap:9px;align-items:center;font-size:14.5px;margin-top:8px}
@@ -91,7 +88,6 @@ button{font-family:inherit;cursor:pointer}
 #radar-map .tiles img{position:absolute;width:256px;height:256px;display:block;border:0}
 #radar-map .mark{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#ff5252;border:2px solid #fff;box-shadow:0 0 10px rgba(255,82,82,.8);z-index:2}
 #radar .rnote{position:absolute;left:40px;bottom:8px;font-size:11px;opacity:.6}
-#home-chara{transition:opacity .6s}
 #scr-dash .foot{display:none}
 #pager{position:absolute;right:20px;bottom:12px;z-index:22;display:flex;gap:8px}
 #pager button{width:80px;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(10,16,34,.62);color:#fff;font-size:17px}
@@ -102,9 +98,9 @@ button{font-family:inherit;cursor:pointer}
 #scr-dash .head{position:static;font-size:15px;display:flex;align-items:center;min-height:20px}
 #scr-dash .head .npeq{display:none;align-items:flex-end;gap:2.5px;height:14px;margin-right:8px}
 #scr-dash .head.playing .npeq{display:inline-flex}
-#scr-dash .head .npeq i{display:block;width:3.5px;background:#57e6a3;border-radius:2px;height:27px;transform-origin:50% 100%;animation:eqb .8s ease-in-out infinite}
+#scr-dash .head .npeq i{display:block;width:3.5px;background:#57e6a3;border-radius:2px;height:27px;transform-origin:50% 100%;animation:eqb 1.6s ease-in-out infinite}
 #scr-dash .head #np-toggle{margin-left:12px;background:rgba(10,16,34,.55);border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:999px;padding:5px 16px;font-size:13.5px;flex:none;cursor:pointer}
-#scr-dash .head .npeq i:nth-child(2){animation-delay:.18s}#scr-dash .head .npeq i:nth-child(3){animation-delay:.36s}
+#scr-dash .head .npeq i:nth-child(2){animation-delay:.36s}#scr-dash .head .npeq i:nth-child(3){animation-delay:.72s}
 #calpanel{position:absolute;right:22px;top:80px;bottom:60px;width:398px;z-index:2;display:flex;flex-direction:column;background:rgba(10,14,30,.48);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:12px 16px 10px;box-shadow:0 16px 40px rgba(0,0,0,.35);backdrop-filter:blur(4px);color:#fff}
 #calpanel .calhead{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:800;letter-spacing:.08em;margin-bottom:8px}
 #calpanel .callegend{font-size:10.5px;font-weight:400;opacity:.75;letter-spacing:0}
@@ -198,14 +194,14 @@ button{font-family:inherit;cursor:pointer}
 #scr-radio .npcover{width:184px;height:184px;border-radius:22px;box-shadow:0 14px 34px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-size:62px;font-weight:800;color:rgba(255,255,255,.93);position:relative;overflow:hidden;background:linear-gradient(135deg,#3a1c71,#d76d77)}
 #scr-radio .npcover .eq{position:absolute;left:0;right:0;bottom:0;height:46px;display:none;align-items:flex-end;justify-content:center;gap:4px;padding-bottom:10px;background:linear-gradient(transparent,rgba(0,0,0,.38))}
 #scr-radio.playing .npcover .eq{display:flex}
-#scr-radio .eq i{display:block;width:5px;background:#fff;border-radius:3px;height:27px;transform-origin:50% 100%;animation:eqb .9s ease-in-out infinite}
-#scr-radio .eq i:nth-child(2){animation-delay:.15s}#scr-radio .eq i:nth-child(3){animation-delay:.3s}#scr-radio .eq i:nth-child(4){animation-delay:.45s}#scr-radio .eq i:nth-child(5){animation-delay:.2s}#scr-radio .eq i:nth-child(6){animation-delay:.55s}#scr-radio .eq i:nth-child(7){animation-delay:.35s}
+#scr-radio .eq i{display:block;width:5px;background:#fff;border-radius:3px;height:27px;transform-origin:50% 100%;animation:eqb 1.8s ease-in-out infinite}
+#scr-radio .eq i:nth-child(2){animation-delay:.3s}#scr-radio .eq i:nth-child(3){animation-delay:.6s}#scr-radio .eq i:nth-child(4){animation-delay:.9s}#scr-radio .eq i:nth-child(5){animation-delay:.4s}#scr-radio .eq i:nth-child(6){animation-delay:1.1s}#scr-radio .eq i:nth-child(7){animation-delay:.7s}
 @keyframes eqb{0%,100%{transform:scaleY(.26)}50%{transform:scaleY(1)}}
 #scr-radio .npname{margin-top:15px;font-size:26px;font-weight:800;line-height:1.25}
 #scr-radio .mcard .meq{display:none;align-items:flex-end;gap:2.5px;height:16px;margin-left:auto;flex:none}
 #scr-radio .mcard.on .meq{display:flex}
-#scr-radio .mcard .meq i{display:block;width:3.5px;background:#ffb454;border-radius:2px;height:27px;transform-origin:50% 100%;animation:eqb .8s ease-in-out infinite}
-#scr-radio .mcard .meq i:nth-child(2){animation-delay:.18s}#scr-radio .mcard .meq i:nth-child(3){animation-delay:.36s}
+#scr-radio .mcard .meq i{display:block;width:3.5px;background:#ffb454;border-radius:2px;height:27px;transform-origin:50% 100%;animation:eqb 1.6s ease-in-out infinite}
+#scr-radio .mcard .meq i:nth-child(2){animation-delay:.36s}#scr-radio .mcard .meq i:nth-child(3){animation-delay:.72s}
 #scr-radio .nptrack{margin-top:5px;font-size:13.5px;opacity:.88;min-height:20px;line-height:1.45}
 #scr-radio .npctl{display:flex;align-items:center;gap:14px;margin-top:13px}
 #scr-radio .npplay{width:56px;height:56px;border-radius:50%;border:0;background:#fff;color:#14213d;font-size:21px;box-shadow:0 8px 20px rgba(0,0,0,.4);cursor:pointer;flex:none}
@@ -256,8 +252,8 @@ body.transcribing .eq i,body.transcribing .npeq i,body.transcribing .meq i{anima
 #scr-music .fpcover{width:158px;height:158px;border-radius:22px;box-shadow:0 14px 34px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-size:64px;font-weight:800;color:rgba(255,255,255,.93);position:relative;overflow:hidden;background:linear-gradient(135deg,#3a1c71,#d76d77)}
 #scr-music .fpcover .eq{position:absolute;left:0;right:0;bottom:0;height:46px;display:none;align-items:flex-end;justify-content:center;gap:4px;padding-bottom:10px;background:linear-gradient(transparent,rgba(0,0,0,.38))}
 #scr-music.playing .fpcover .eq{display:flex}
-#scr-music .eq i{display:block;width:5px;background:#fff;border-radius:3px;height:27px;transform-origin:50% 100%;animation:eqb .9s ease-in-out infinite}
-#scr-music .eq i:nth-child(2){animation-delay:.15s}#scr-music .eq i:nth-child(3){animation-delay:.3s}#scr-music .eq i:nth-child(4){animation-delay:.45s}#scr-music .eq i:nth-child(5){animation-delay:.2s}#scr-music .eq i:nth-child(6){animation-delay:.55s}#scr-music .eq i:nth-child(7){animation-delay:.35s}
+#scr-music .eq i{display:block;width:5px;background:#fff;border-radius:3px;height:27px;transform-origin:50% 100%;animation:eqb 1.8s ease-in-out infinite}
+#scr-music .eq i:nth-child(2){animation-delay:.3s}#scr-music .eq i:nth-child(3){animation-delay:.6s}#scr-music .eq i:nth-child(4){animation-delay:.9s}#scr-music .eq i:nth-child(5){animation-delay:.4s}#scr-music .eq i:nth-child(6){animation-delay:1.1s}#scr-music .eq i:nth-child(7){animation-delay:.7s}
 #scr-music .fpname{margin-top:14px;font-size:21px;font-weight:800;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #scr-music .fpsub{font-size:12.5px;opacity:.75;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #scr-music .fpprog{display:flex;align-items:center;gap:9px;margin-top:13px;font-size:12px;opacity:.95}
@@ -294,8 +290,8 @@ body.transcribing .eq i,body.transcribing .npeq i,body.transcribing .meq i{anima
 #fpmode-toast.show{opacity:1}
 #scr-music .frow .meq{display:none;align-items:flex-end;gap:2.5px;height:15px;flex:none}
 #scr-music .frow.on .meq{display:flex}
-#scr-music .frow .meq i{display:block;width:3.5px;background:#ffb454;border-radius:2px;height:27px;transform-origin:50% 100%;animation:eqb .8s ease-in-out infinite}
-#scr-music .frow .meq i:nth-child(2){animation-delay:.18s}#scr-music .frow .meq i:nth-child(3){animation-delay:.36s}
+#scr-music .frow .meq i{display:block;width:3.5px;background:#ffb454;border-radius:2px;height:27px;transform-origin:50% 100%;animation:eqb 1.6s ease-in-out infinite}
+#scr-music .frow .meq i:nth-child(2){animation-delay:.36s}#scr-music .frow .meq i:nth-child(3){animation-delay:.72s}
 #scr-music .fempty{opacity:.8;font-size:14px;line-height:1.7;background:rgba(13,20,40,.45);border:1px dashed rgba(255,255,255,.25);border-radius:14px;padding:16px}
 #panel{position:absolute;inset:0;z-index:40;background:rgba(6,10,22,.96);color:#e8eefc;display:none;padding:26px 40px;overflow:auto;font-size:15px}
 #panel.on{display:block}
@@ -660,7 +656,7 @@ function show(mode){
   document.getElementById("micbtn").style.display = (mode === "dash") ? "" : "none";
   if (mode === "dash") refreshMicBtn();
   if (window.MuseBridge) MuseBridge.onScreen(mode);
-  if (mode === "radio") refreshSoma();
+  if (mode === "radio") { ensureStations(); refreshSoma(); }
   if (mode === "music" && typeof libMergePhone === "function") libMergePhone();
   if (mode === "music" && typeof libExtractMissingCovers === "function") libExtractMissingCovers();
   if (mode === "listen") { stopWake(); startListen(); } else { stopListen(); refreshWakeGate(); }
@@ -1037,10 +1033,12 @@ function renderNews(list){
     if (spk) spk.addEventListener("click", function(ev){ ev.stopPropagation(); speak(list[i].title); });
   });
 }
-function fetchWithTimeout(url, ms){
+function fetchWithTimeout(url, ms, headers){
   var ctl = new AbortController();
   var t = setTimeout(function(){ ctl.abort(); }, ms);
-  return fetch(url, { signal: ctl.signal }).then(function(r){ clearTimeout(t); return r; },
+  var opts = { signal: ctl.signal };
+  if (headers) opts.headers = headers;
+  return fetch(url, opts).then(function(r){ clearTimeout(t); return r; },
     function(e){ clearTimeout(t); throw e; });
 }
 function fetchNewsList(cat){
@@ -1089,15 +1087,33 @@ schedEvery("news", 30*60*1000, function(){ newsCache = {}; loadNews(); }, functi
 /* ===== 今日の予定・タスク（Muse が作る today.json）＋リマインダー ===== */
 var DEFAULT_TODAY_URL = "https://raw.githubusercontent.com/yyoossk/echoshow5/main/data/today.json";
 var todayData = null;
+/* 条件付き取得（軽量化第6弾）: 前回取得時の ETag を覚えておき、If-None-Match で
+   問い合わせる。変わっていなければ 304 が返り、本文のダウンロードも JSON の
+   解釈も起きない。ETag が読めない配信元では従来どおり毎回取得する。 */
+var todayEtag = null;
+try { todayEtag = localStorage.getItem(LS + "-today-etag") || null; } catch(e){}
 function todayUrl(){ return store.todayUrl || DEFAULT_TODAY_URL; }
 function fetchToday(){
   var url = todayUrl();
   if (!url) { renderTodayBlock(); return; }
-  fetchWithTimeout(url + (url.indexOf("?") >= 0 ? "&" : "?") + "t=" + Date.now(), 9000)
-    .then(function(r){ if (!r.ok) throw new Error("http"); return r.json(); })
-    .then(function(j){
-      todayData = j;
-      try { localStorage.setItem(LS + "-today", JSON.stringify(j)); } catch(e){}
+  var headers = {};
+  if (todayEtag) headers["If-None-Match"] = todayEtag;
+  fetchWithTimeout(url, 9000, headers)
+    .then(function(r){
+      if (r.status === 304) return null; /* 未変更: 今のデータを保ち、再解釈しない */
+      if (!r.ok) throw new Error("http");
+      var et = null;
+      try { et = r.headers.get("ETag"); } catch(e){}
+      return r.json().then(function(j){ return { j: j, etag: et }; });
+    })
+    .then(function(res){
+      if (!res) return;
+      todayData = res.j;
+      if (res.etag) {
+        todayEtag = res.etag;
+        try { localStorage.setItem(LS + "-today-etag", res.etag); } catch(e){}
+      }
+      try { localStorage.setItem(LS + "-today", JSON.stringify(res.j)); } catch(e){}
       renderTodayBlock();
     })
     .catch(function(){
@@ -1708,7 +1724,12 @@ function musicStations(){
   MUSIC_EXTRA.forEach(function(x, i){ list.push({kind:"music", idx:i, label:x.title, url:x.url, soma:x.soma, desc:x.desc}); });
   return list;
 }
+var stationsBuilt = false;
+/* 局リストはラジオ画面が初めて開かれるときに作る（軽量化第6弾）:
+   ページ読み込み時には作らない。設定の保存時は buildStations が直接呼ばれる。 */
+function ensureStations(){ if (!stationsBuilt) buildStations(); }
 function buildStations(){
+  stationsBuilt = true;
   var grid = document.getElementById("mgrid"); grid.innerHTML = "";
   musicStations().forEach(function(item, pos){
     item.cover = COVERS[pos % COVERS.length];
@@ -2962,8 +2983,8 @@ document.getElementById("btn-wizard").addEventListener("click", function(){
   panel.classList.remove("on"); openWizard();
 });
 
-/* 初期化 */
-buildRadioInputs(); buildStations(); applyImages();
+/* 初期化（局リストはラジオ画面を初めて開くときに作る: ensureStations） */
+buildRadioInputs(); applyImages();
 if (store.musicVol != null) { npVol.value = store.musicVol; }
 player.volume = Number(npVol.value) / 100;
 if (museWeatherAdopt()) loadWeather();
