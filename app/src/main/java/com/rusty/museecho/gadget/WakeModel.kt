@@ -31,8 +31,15 @@ object WakeModel {
      * copy — one download then serves both Muse apps on the device
      * — else this app's private folder (see [SharedModels]).
      */
-    fun dir(context: Context): File =
+    /** The resolved-dir memo (round-9, item 9, see [DirMemo]). */
+    private val dirMemo = DirMemo()
+
+    fun dir(context: Context): File = dirMemo.resolve {
         SharedModels.resolveDir(privateDir(context), SharedModels.sharedDir(context, WakeWord.MODEL_DIR_NAME)) { presentIn(it) }
+    }
+
+    /** Forget the memoised resolved dir: a download/install, delete, reclaim or restore may have changed it. */
+    fun invalidateDirCache() = dirMemo.invalidate()
 
     /** Where a download installs to: the shared folder when this app may write there, else the private one. */
     fun installDir(context: Context): File =
@@ -213,6 +220,7 @@ object WakeModel {
             // stamp it, so later starts can skip re-verifying the
             // unchanged files (round-7, item 24).
             writeStamp(modelDir)
+            invalidateDirCache()
             GadgetState.log("ウェイクワードの音声モデルをダウンロードしました")
             installed = true
             null

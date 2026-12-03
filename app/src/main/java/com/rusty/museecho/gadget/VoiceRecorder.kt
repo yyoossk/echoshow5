@@ -93,6 +93,16 @@ class VoiceRecorder(
     @Volatile
     var sealedConsumer: ((ByteArray) -> Unit)? = null
 
+    /**
+     * The current stream batch size in frames (round-9, item 2,
+     * see [StreamBatchPolicy]): GadgetService points this at the
+     * device's thermal/memory state, so under load the sealed
+     * head accumulates into bigger, rarer stream parts. Defaults
+     * to the normal batch, exactly the pre-round-9 behaviour.
+     */
+    @Volatile
+    var streamBatchFrames: () -> Int = { VoiceChunks.BATCH_FRAMES }
+
     /** Bytes handed to [sealedConsumer] during the current note (the rest is still in the live note). */
     private var drainedBytes = 0
 
@@ -306,11 +316,20 @@ class VoiceRecorder(
                                 val sealed = live.sealedFrameCount()
                                 val drain = VoiceChunks.streamDrainFrames(
                                     sealed, live.sealedRms(sealed), VoiceTrim.FRAME_SAMPLES,
-                                    live.trailingSilenceFrames())
+                                    live.trailingSilenceFrames(), streamBatchFrames())
                                 if (drain > 0) {
-                                    val (segPcm, _) = live.drainSealed(drain)
+                                    val (segPcm, segRms) = live.drainSealed(drain)
                                     drainedBytes += segPcm.size
-                                    streamSink(segPcm)
+                                    // Round-9 (item 1): an all-silence
+                                    // segment is drained and discarded
+                                    // without the stream hand-off — it
+                                    // could only decode to nothing.
+                                    // drainedBytes still counts it, so
+                                    // stopPcm's send-gate judgement is
+                                    // byte-identical to before.
+                                    if (!StreamSilence.allSilent(segRms)) {
+                                        streamSink(segPcm)
+                                    }
                                 }
                             }
                         }

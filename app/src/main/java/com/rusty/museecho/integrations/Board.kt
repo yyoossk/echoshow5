@@ -19,9 +19,57 @@ import kotlinx.serialization.json.intOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
+/**
+ * Per-entry encode cache (round-9 lightweighting, item 20): a
+ * list store's flush used to re-encode EVERY entry on every
+ * write, though a burst usually changes one entry of fifty.
+ * Entries are encoded once and remembered by equality (bounded
+ * at [MAX_CACHED] with eldest eviction); [encodeList] joins the
+ * per-entry encodings with the list serializer's own separators,
+ * so the output is byte-identical to encoding the whole list at
+ * once — a unit test pins that identity, including escapes. The
+ * file write itself is unchanged: still one whole JSON document
+ * via tmp-file + atomic rename (see JsonFileState.flush), because
+ * partial file writes would corrupt the store.
+ */
+class EntryEncoder<E>(private val encodeOne: (E) -> String) {
+    private val cache = LinkedHashMap<E, String>(16, 0.75f, true)
+    private var encodes = 0
+
+    @Synchronized
+    fun encodeList(entries: List<E>): String {
+        val sb = StringBuilder("[")
+        entries.forEachIndexed { i, entry ->
+            if (i > 0) sb.append(',')
+            sb.append(cache.getOrPut(entry) {
+                encodes++
+                encodeOne(entry)
+            })
+            while (cache.size > MAX_CACHED) cache.remove(cache.keys.first())
+        }
+        return sb.append(']').toString()
+    }
+
+    /** How many entries were actually encoded (cache misses); tests read this. */
+    @Synchronized
+    fun encodeCount(): Int = encodes
+
+    companion object {
+        const val MAX_CACHED = 128
+    }
+}
+
 /** A small JSON-file-backed value with a StateFlow, for the Echo's home-screen boards. */
 open class JsonFileState<T>(private val file: File, private val serializer: kotlinx.serialization.KSerializer<T>, private val default: T) {
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    protected val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    /**
+     * Encode [value] for the file (round-9, item 20): the default
+     * is the whole-value encode this class has always done; list
+     * stores override it with an [EntryEncoder] so unchanged
+     * entries are not re-encoded on every flush.
+     */
+    protected open fun encode(value: T): String = json.encodeToString(serializer, value)
 
     /**
      * The file is read on first access, not at construction
@@ -41,7 +89,7 @@ open class JsonFileState<T>(private val file: File, private val serializer: kotl
 
     private val _value: MutableStateFlow<T> by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         val loaded = runCatching { json.decodeFromString(serializer, file.readText()) }.getOrDefault(default)
-        lastWritten = runCatching { json.encodeToString(serializer, loaded) }.getOrNull()
+        lastWritten = runCatching { encode(loaded) }.getOrNull()
         MutableStateFlow(loaded)
     }
     val value: StateFlow<T> get() = _value.asStateFlow()
@@ -94,7 +142,7 @@ open class JsonFileState<T>(private val file: File, private val serializer: kotl
         dirty = false
         val snapshot = _value.value
         runCatching {
-            val encoded = json.encodeToString(serializer, snapshot)
+            val encoded = encode(snapshot)
             // The differential write (round-6 lightweighting): an
             // update that lands on the value the file already holds
             // — a toggle flipped twice inside the debounce window, a
@@ -184,6 +232,11 @@ class Notes(file: File) : JsonFileState<PinnedNote>(file, PinnedNote.serializer(
 data class Exchange(val at: Long, val heard: String, val reply: String, val source: String? = null)
 
 class History(file: File, private val retention: Int = MAX) : JsonFileState<List<Exchange>>(file, ListSerializer(Exchange.serializer()), emptyList()) {
+    /** Per-entry encode cache (round-9, item 20, see [EntryEncoder]); same Json instance as the store. */
+    private val entryEncoder = EntryEncoder<Exchange> { e -> json.encodeToString(Exchange.serializer(), e) }
+
+    override fun encode(value: List<Exchange>): String = entryEncoder.encodeList(value)
+
     fun add(e: Exchange) = update { (it + e).takeLast(retention) }
 
     companion object {

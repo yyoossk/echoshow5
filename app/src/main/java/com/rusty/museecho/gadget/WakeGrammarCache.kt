@@ -22,6 +22,17 @@ object WakeGrammarCache {
     const val FILE_NAME = "wake-grammar.json"
     private const val SEPARATOR = "\n--fingerprint--\n"
 
+    /**
+     * The in-memory layer (round-9 lightweighting, item 19): the
+     * same fingerprint -> grammar pairs the file holds, kept in
+     * RAM so a listener restart (or a playback / quiet-hours
+     * grammar flip) doesn't re-read and re-parse the cache file
+     * for a string this process already produced. The disk
+     * behaviour is unchanged — the file is still written and is
+     * still the only layer that survives a process restart.
+     */
+    private val memory = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     /** Fingerprint of the inputs a grammar is built from. */
     fun fingerprint(grammarInputs: List<String>, modelStamp: String): String {
         val raw = grammarInputs.joinToString(" ") + "|" + modelStamp
@@ -52,12 +63,15 @@ object WakeGrammarCache {
     }
 
     /** The cached grammar for [fingerprint] under [cacheDir], or null on any miss. */
-    fun load(cacheDir: File, fingerprint: String): String? = runCatching {
-        val f = File(cacheDir, FILE_NAME)
-        if (!f.isFile) return null
-        val (fp, grammar) = decode(f.readText()) ?: return null
-        if (fp != fingerprint || grammar.isBlank()) null else grammar
-    }.getOrNull()
+    fun load(cacheDir: File, fingerprint: String): String? {
+        memory[fingerprint]?.let { return it }
+        return runCatching {
+            val f = File(cacheDir, FILE_NAME)
+            if (!f.isFile) return null
+            val (fp, grammar) = decode(f.readText()) ?: return null
+            if (fp != fingerprint || grammar.isBlank()) null else grammar.also { memory[fingerprint] = it }
+        }.getOrNull()
+    }
 
     /**
      * Drop the cached grammar (round-8 lightweighting): the deepest
@@ -66,12 +80,14 @@ object WakeGrammarCache {
      * cache miss. Best-effort.
      */
     fun clear(cacheDir: File) {
+        memory.clear()
         runCatching { File(cacheDir, FILE_NAME).delete() }
         runCatching { File(cacheDir, "$FILE_NAME.tmp").delete() }
     }
 
     /** Store [grammar] under [fingerprint]; best-effort, failures are silent misses next time. */
     fun store(cacheDir: File, fingerprint: String, grammar: String) {
+        memory[fingerprint] = grammar
         runCatching {
             cacheDir.mkdirs()
             val target = File(cacheDir, FILE_NAME)

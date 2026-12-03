@@ -59,8 +59,15 @@ object FixedPhrases {
 class FixedPhrasePlayer(context: Context) {
     private val cacheDir: File = context.applicationContext.cacheDir
 
-    /** A MediaPlayer currently playing a cached phrase, if any. */
+    /**
+     * The one player, reused across plays (round-9 lightweighting,
+     * item 22): reset() between plays instead of a fresh
+     * MediaPlayer per phrase. A play that fails releases and
+     * nulls it, so the next play builds a fresh one — the same
+     * failure shape as the per-play creation this replaces.
+     */
     private var player: MediaPlayer? = null
+    private val playerLock = Any()
 
     /**
      * Play [text]'s cached file. Returns true when playback
@@ -72,15 +79,35 @@ class FixedPhrasePlayer(context: Context) {
         val file = FixedPhrases.cachedFile(cacheDir, text) ?: return false
         stop()
         return runCatching {
-            val mp = MediaPlayer()
-            mp.setDataSource(file.absolutePath)
-            mp.setOnCompletionListener { stop(); onDone() }
-            mp.setOnErrorListener { _, _, _ -> stop(); onDone(); true }
-            mp.prepare()
-            mp.start()
-            player = mp
+            synchronized(playerLock) {
+                val mp = player ?: MediaPlayer().also { player = it }
+                mp.reset()
+                mp.setDataSource(file.absolutePath)
+                mp.setOnCompletionListener { idlePlayer(); onDone() }
+                mp.setOnErrorListener { _, _, _ -> dropPlayer(); onDone(); true }
+                mp.prepare()
+                mp.start()
+            }
             true
-        }.getOrDefault(false)
+        }.getOrElse {
+            dropPlayer()
+            false
+        }
+    }
+
+    /** Playback finished: return the player to idle (reset), ready for the next phrase. */
+    private fun idlePlayer() {
+        synchronized(playerLock) {
+            runCatching { player?.reset() }
+        }
+    }
+
+    /** The player misbehaved: release and forget it; the next play creates a fresh one. */
+    private fun dropPlayer() {
+        synchronized(playerLock) {
+            runCatching { player?.release() }
+            player = null
+        }
     }
 
     /**
@@ -99,8 +126,17 @@ class FixedPhrasePlayer(context: Context) {
     }
 
     fun stop() {
-        runCatching { player?.stop() }
-        runCatching { player?.release() }
-        player = null
+        synchronized(playerLock) {
+            runCatching { player?.stop() }
+            runCatching { player?.reset() }
+        }
+    }
+
+    /** Release the reused player for good (the owning [Speaker] is shutting down). */
+    fun release() {
+        synchronized(playerLock) {
+            runCatching { player?.release() }
+            player = null
+        }
     }
 }

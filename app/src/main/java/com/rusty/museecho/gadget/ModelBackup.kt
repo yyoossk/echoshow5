@@ -271,6 +271,10 @@ object ModelBackup {
                     stagedWake.copyRecursively(target, overwrite = true)
                 }
             }
+            // The restored files may live in a different resolved
+            // folder than before (round-9, item 9).
+            WakeModel.invalidateDirCache()
+            SenseVoiceModel.invalidateDirCache()
             GadgetState.log("モデルを控えから戻しました")
             null
         } catch (e: Exception) {

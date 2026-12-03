@@ -219,6 +219,20 @@ class WakeWord(
      * sometimes flaky part. The parked record is STOPPED, not
      * recording: it captures nothing while it waits.
      */
+    /**
+     * False-trigger backoff for the input-side segment gate
+     * (round-9, item 3, see [GateBackoff]): GadgetService reports
+     * no-speech wakes and heard speech; the listen loop reads the
+     * current boost from it per chunk.
+     */
+    private val gateBackoff = GateBackoff()
+
+    /** A wake happened and nobody spoke after it (see [GateBackoff.onNoSpeechWake]). */
+    fun noteNoSpeechWake(nowMs: Long) = gateBackoff.onNoSpeechWake(nowMs)
+
+    /** A turn actually heard speech: any gate tightening ends (see [GateBackoff.onSpeech]). */
+    fun noteSpeechHeard() = gateBackoff.onSpeech()
+
     private val parkedMic = TimedParking<MicInput.Opened>(PARK_TTL_MS)
 
     /**
@@ -407,6 +421,11 @@ class WakeWord(
                 // unchanged — only the sustaining is new.
                 val bar = maxOf(sensitivity.gateRms, noiseFloor * sensitivity.overFloor)
                 val wasOpen = segmentGate.open
+                // The false-trigger backoff (round-9, item 3): a
+                // run of no-speech wakes temporarily raises the
+                // gate's sustained requirement; 0 (the ordinary
+                // state) is exactly the base behaviour.
+                segmentGate.sustainedBoost = gateBackoff.sustainedBoost(now)
                 val feedFrames = segmentGate.offer(level, bar, chunk, n)
                 if (feedFrames.isEmpty()) continue
                 if (!wasOpen) {

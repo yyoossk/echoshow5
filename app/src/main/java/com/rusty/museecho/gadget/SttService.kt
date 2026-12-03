@@ -106,6 +106,28 @@ class SttService : Service() {
     @Volatile
     private var lastActivityMs = 0L
 
+    /**
+     * The last few gaps between transcription activities (round-9,
+     * item 24, see [SttIdleExit.adaptiveIdleMs]): at most
+     * [MAX_GAPS], each capped at 2 h so one overnight pause can't
+     * dominate the median for days.
+     */
+    private val activityGaps = ArrayDeque<Long>()
+
+    /** Stamp an activity: remember the gap since the previous one, then move [lastActivityMs]. */
+    private fun recordActivity(now: Long) {
+        val prev = lastActivityMs
+        if (prev > 0L && now > prev) {
+            synchronized(activityGaps) {
+                activityGaps.addLast(minOf(now - prev, MAX_GAP_MS))
+                while (activityGaps.size > MAX_GAPS) activityGaps.removeFirst()
+            }
+        }
+        lastActivityMs = now
+    }
+
+    private fun gapsSnapshot(): List<Long> = synchronized(activityGaps) { activityGaps.toList() }
+
     private val handler = object : Handler(thread.looper) {
         override fun handleMessage(msg: Message) {
             when (msg.what) {
@@ -148,7 +170,7 @@ class SttService : Service() {
                     replyResult(replyTo, id, text ?: "")
                 }
                 SttProtocol.MSG_PRELOAD -> {
-                    lastActivityMs = System.currentTimeMillis()
+                    recordActivity(System.currentTimeMillis())
                     runCatching { SenseVoiceEngine.preload(applicationContext) }
                 }
                 SttProtocol.MSG_RELEASE -> SenseVoiceEngine.release()
@@ -204,7 +226,7 @@ class SttService : Service() {
          * to the end for a result that will be thrown away.
          */
         private fun decodeBytes(id: Int, pcm: ByteArray, frameRms: DoubleArray? = null): String {
-            lastActivityMs = System.currentTimeMillis()
+            recordActivity(System.currentTimeMillis())
             return withDecodePriority {
                 runCatching {
                     // A part of an open stream decodes on the
@@ -253,6 +275,7 @@ class SttService : Service() {
                     nowMs = System.currentTimeMillis(),
                     recognizerResident = SenseVoiceEngine.recognizerResident,
                     streamsOpen = streams.openCount() > 0,
+                    idleMs = SttIdleExit.adaptiveIdleMs(gapsSnapshot()),
                 )
             ) {
                 stopSelf()
@@ -343,6 +366,10 @@ class SttService : Service() {
 
     private companion object {
         const val IDLE_TICK_MS = 60_000L
+
+        /** Inter-activity gaps kept for the adaptive idle exit (round-9, item 24). */
+        const val MAX_GAPS = 8
+        const val MAX_GAP_MS = 2 * 60 * 60_000L
 
         /** Parts larger than this on a stream are treated as one-shot-sized for threading (a stream's tail can be long). */
         const val STREAM_PART_MAX_BYTES = 15 * 32_000

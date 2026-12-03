@@ -93,4 +93,25 @@ class LruByteCacheTest {
         assertEquals(MemoryStages.STAGE_ALL, MemoryStages.stageFor(MemoryStages.TRIM_MODERATE))
         assertEquals(MemoryStages.STAGE_DEEP, MemoryStages.stageFor(MemoryStages.TRIM_COMPLETE))
     }
+
+    // -- Round-9, item 14: entry-count cap ---------------------------
+
+    @Test
+    fun countCapEvictsDespiteByteRoom() {
+        val c = LruByteCache<String, ByteArray>(1_000_000, maxEntries = 2) { it.size.toLong() }
+        c.put("a", ByteArray(1))
+        c.put("b", ByteArray(1))
+        c.put("c", ByteArray(1)) // bytes are nowhere near the cap, but the count is
+        assertEquals(2, c.size)
+        assertNull(c["a"])
+        assertEquals(1, c["b"]!!.size)
+        assertEquals(1, c["c"]!!.size)
+    }
+
+    @Test
+    fun defaultIsUncappedByCount() {
+        val c = cache(1_000_000)
+        repeat(100) { c.put("k$it", ByteArray(1)) }
+        assertEquals(100, c.size)
+    }
 }

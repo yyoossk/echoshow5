@@ -15,6 +15,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -23,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.rusty.museecho.gadget.VoiceGate
@@ -422,12 +425,27 @@ fun DashboardScreen() {
         }
     }
 
-    val webView = remember { DashboardWebViewHolder.get(context) }
+    // Deferred WebView creation (round-9 lightweighting, item 4):
+    // the WebView — a full Chromium renderer — used to be built at
+    // first composition, while the launch permission flow and the
+    // service startup were still running and competing for the
+    // same CPU and memory. Now the screen composes first (a plain
+    // dark box in the dashboard's own background colour), and the
+    // holder's WebView is created one frame later. Everything
+    // downstream already tolerates the view not existing yet:
+    // IntegratedRoot's phase effects and caption loop re-read
+    // DashboardWebViewHolder.webView and retry while it is null.
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        webView = DashboardWebViewHolder.get(context)
+    }
 
     // Backstop for the voice gate: the page pushes screen/playback changes
     // through the bridge, but poll as well so a missed push can't leave the
     // wake word listening over music (or silent on the home screen).
     LaunchedEffect(webView) {
+        val wv = webView ?: return@LaunchedEffect
         // A pager tap on the muse-echo screen may have asked for a page
         // mode before this screen (re)composed; apply it once the page
         // is up. After a WebView recreation (the holder destroys the
@@ -437,17 +455,17 @@ fun DashboardScreen() {
         delay(600)
         while (true) {
             val ready = suspendCancellableCoroutine<String?> { cont ->
-                webView.evaluateJavascript("String(typeof window.show)") { r ->
+                wv.evaluateJavascript("String(typeof window.show)") { r ->
                     if (cont.isActive) cont.resume(r)
                 }
             }
             if (ready == "\"function\"") {
                 DashboardNav.consumePendingPageMode()?.let { m ->
-                    webView.evaluateJavascript("show('$m')", null)
+                    wv.evaluateJavascript("show('$m')", null)
                 }
             }
             delay(2_500)
-            webView.evaluateJavascript(
+            wv.evaluateJavascript(
                 "String(window.audioPlayingNow ? audioPlayingNow() : false)",
             ) { result ->
                 val playing = result == "\"true\""
@@ -456,7 +474,7 @@ fun DashboardScreen() {
                     VoiceGate.refresh()
                 }
             }
-            webView.evaluateJavascript(
+            wv.evaluateJavascript(
                 "String(window.store && store.mode ? store.mode : 'dash')",
             ) { result ->
                 val mode = result.trim('"')
@@ -468,12 +486,19 @@ fun DashboardScreen() {
         }
     }
 
-    AndroidView(
-        factory = { webView },
-        modifier = Modifier.fillMaxSize(),
-        onRelease = { v ->
-            // Detach without destroying: the holder keeps the page alive.
-            (v.parent as? ViewGroup)?.removeView(v)
-        },
-    )
+    val wv = webView
+    if (wv != null) {
+        AndroidView(
+            factory = { wv },
+            modifier = Modifier.fillMaxSize(),
+            onRelease = { v ->
+                // Detach without destroying: the holder keeps the page alive.
+                (v.parent as? ViewGroup)?.removeView(v)
+            },
+        )
+    } else {
+        // One frame of the dashboard's own background while the
+        // WebView is built (see the deferral note above).
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF060A16)))
+    }
 }

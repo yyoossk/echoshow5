@@ -10,7 +10,16 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden;font-family:"Hi
 body,button,a,input,textarea,label{touch-action:manipulation}
 #viewport{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
 #stage{position:relative;width:960px;height:480px;flex:none;transform-origin:center center;overflow:hidden;background:#0b1530;color:#fff}
-.screen{position:absolute;inset:0;display:none}
+/* 軽量化第9弾16: 画面コンテナに containment を付け、非表示画面の
+   レイアウト/描画の波及を画面内に閉じ込める。値の選択根拠:
+   ポップアップ類（#fplistpop / #daypop / #prefpop / #panel /
+   #wizard / #radar 等）は全て画面の子ではなく #stage 直下の兄弟で、
+   画面の中にある重なり要素は #capbox（ダッシュボード内・絶対配置で
+   画面の内側）だけ。position:fixed の子孫はページ内に存在しない。
+   画面は #stage と同じ大きさ（inset:0）で #stage 自身も
+   overflow:hidden なので、paint の切り取り範囲は従来の見た目と一致する。
+   よって contain:layout paint を使う。 */
+.screen{position:absolute;inset:0;display:none;contain:layout paint}
 .screen.on{display:block}
 button{font-family:inherit;cursor:pointer}
 /* ---------- 画面1: ダッシュボード (写真1枚目型・全面イラスト背景) ---------- */
@@ -90,7 +99,6 @@ button{font-family:inherit;cursor:pointer}
 #radar-map .tiles img{position:absolute;width:256px;height:256px;display:block;border:0}
 #radar-map .mark{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#ff5252;border:2px solid #fff;box-shadow:0 0 10px rgba(255,82,82,.8);z-index:2}
 #radar .rnote{position:absolute;left:40px;bottom:8px;font-size:11px;opacity:.6}
-#scr-dash .foot{display:none}
 #pager{position:absolute;right:20px;bottom:12px;z-index:22;display:flex;gap:8px}
 #pager button{width:80px;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(10,16,34,.62);color:#fff;font-size:17px}
 #pager button svg{width:23px;height:23px;display:block;margin:0 auto}
@@ -268,8 +276,6 @@ body.eqstop .eq i,body.eqstop .npeq i,body.eqstop .meq i{animation:none;transfor
 #scr-music .fpctl{display:flex;align-items:center;gap:8px;margin-top:11px;flex-wrap:nowrap}
 #scr-music .fpctl button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:50%;width:46px;height:46px;font-size:17px}
 #scr-music .fpctl #fp-play{width:56px;height:56px;font-size:21px;background:#ffb454;color:#23180a;border:0}
-#scr-music .fpctl .mini{border-radius:999px;width:auto;height:36px;padding:0 13px;font-size:12.5px;flex:1 1 100px;white-space:nowrap}
-#scr-music .fpctl .mini.on{background:#2e7d68;border-color:#57e6a3}
 #scr-music .fpvol{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:12.5px;opacity:.9}
 #scr-music .fpvol input{flex:1;accent-color:#ffb454}
 #scr-music .flistwrap{position:absolute;left:378px;right:24px;top:50px;bottom:64px;z-index:2;display:flex;flex-direction:column}
@@ -688,6 +694,10 @@ function show(mode){
   if (mode === "dash") refreshMicBtn();
   if (window.MuseBridge) MuseBridge.onScreen(mode);
   if (mode === "radio") { ensureStations(); refreshSoma(); }
+  /* 第9弾23: ニュースはホーム画面のブロック。初めてホームが表示
+     されたときにだけ取得を開始する（読み込み中表示は静的HTML側に
+     既にある）。 */
+  if (mode === "dash" && !newsOpenedOnce) { newsOpenedOnce = true; loadNews(); }
   if (mode === "music" && typeof libMergePhone === "function") libMergePhone();
   if (mode === "music" && typeof libExtractMissingCovers === "function") libExtractMissingCovers();
   if (mode === "listen") { stopWake(); startListen(); } else { stopListen(); refreshWakeGate(); }
@@ -701,7 +711,39 @@ var pagerMuseBtn = document.getElementById("pager-muse");
 if (pagerMuseBtn) pagerMuseBtn.addEventListener("click", function(){
   if (window.MuseBridge) MuseBridge.openMuse();
 });
+/* ===== 設定タブの遅延構築（軽量化第9弾5） =====
+   タブの中身のうち JS が組み立てる部分（ホームの曜日メモ行と
+   ニュース設定、ラジオのURL入力欄）は、パネルを開いた時点では
+   作らず、そのタブが初めて選ばれたときに一度だけ作る。
+   静的な input 要素への値のセット（ホームの場所名・URL類、音楽と
+   ラジオの音量）は従来どおりパネルを開くときに全タブ分行う
+   （読むだけ・作らないので軽く、保存処理が未表示タブの値を
+   読みに行っても正しい値が入っている）。
+   ミューズエコータブは従来どおり選択時に museRender() が
+   museReadAllSettings で読み込んでから組み立てる。
+   setTabBuilt はパネルを開くたびにリセットされる: 開き直したら
+   その回の初回選択で作り直すので、ウィザード等で変わった値も
+   次に開いたときには反映される。 */
+var setTabBuilt = {};
+var setTabCurrent = "home";
+function buildSetTab(name){
+  if (name === "home") {
+    buildGarbageRows("in-garbage-rows", store.garbage || GARBAGE_DEFAULT);
+    renderNewsSettings();
+  } else if (name === "radio") {
+    buildRadioInputs();
+  }
+  /* music: 組み立てる DOM は無い（音量 input は静的要素）。
+     muse: showSetTab 内の museRender() が担当する。 */
+}
+function ensureSetTab(name){
+  if (setTabBuilt[name]) return;
+  setTabBuilt[name] = true;
+  buildSetTab(name);
+}
 function showSetTab(name){
+  setTabCurrent = name;
+  ensureSetTab(name);
   ["home","music","radio","listen","muse"].forEach(function(t){
     var _tp = document.getElementById("tab-" + t);
     if (_tp) _tp.style.display = (t === name) ? "" : "none";
@@ -1246,6 +1288,13 @@ var NEWS_PRESETS = [
 ];
 function newsCats(){ return Array.isArray(store.newsCats) ? store.newsCats : []; }
 var newsCat = "", newsCache = {};
+/* 軽量化第9弾23: ニュースの自動取得ゲート。ニュースは独立した画面
+   ではなくホーム画面（scr-dash）の一ブロックなので、「ニュースが
+   初めて表示される」=「ホーム画面が初めて show('dash') される」
+   ことと定義する。それまではページ読み込み時も定期実行も取得せず、
+   初めてホームが開かれたときに show() から loadNews() を呼ぶ。
+   一度開かれた後は従来どおり30分ごとの自動更新が走る。 */
+var newsOpenedOnce = false;
 function curCat(){
   var cs = newsCats();
   return cs.find(function(c){ return c.url === newsCat; }) || cs[0] || null;
@@ -1358,6 +1407,7 @@ function fetchNewsList(cat){
     });
 }
 function loadNews(){
+  if (!newsOpenedOnce) return; /* 第9弾23: ホーム未表示のうちは取得しない */
   var cat = curCat();
   if (!cat) { renderNews([]); return; }
   if (newsCache[cat.url]) { renderNews(newsCache[cat.url]); return; }
@@ -1366,7 +1416,10 @@ function loadNews(){
     newsCache[cat.url] = list; if (curCat() && curCat().url === cat.url) renderNews(list);
   }).catch(function(){ if (curCat() && curCat().url === cat.url) renderNews([]); });
 }
-afterFirstPaint(function(){ buildNewsTabs(); loadNews(); });
+/* 第9弾23: 読み込み直後の取得はやめた。タブだけ先に作り、取得は
+   ホーム画面が初めて表示されるときに show() が行う（起動時の画面が
+   ホームなら従来どおりすぐ取得される）。 */
+afterFirstPaint(function(){ buildNewsTabs(); });
 schedEvery("news", 30*60*1000, function(){ newsCache = {}; loadNews(); }, function(){ return dashActive; });
 
 /* ===== 今日の予定・タスク（Muse が作る today.json）＋リマインダー ===== */
@@ -2061,22 +2114,33 @@ function musicStations(){
 var stationsBuilt = false;
 /* 局リストはラジオ画面が初めて開かれるときに作る（軽量化第6弾）:
    ページ読み込み時には作らない。設定の保存時は buildStations が直接呼ばれる。 */
+/* 軽量化第9弾17: 作ったカードのマークアップ文字列を、局データの
+   指紋（musicStations() の JSON）キーでキャッシュする。指紋が
+   前回と同じなら DOM は作り直さず、再生中表示の付け替えだけ行う。
+   設定保存で局が変われば指紋が変わって作り直し、変わらなければ
+   再利用される。ラベル等は利用者が設定で書き換えられる文字列なので、
+   文字列化するときは mEsc でエスケープする（従来は textContent で
+   安全に差し込んでいた）。 */
+var stationsCacheFp = null, stationsCacheHtml = "";
 function ensureStations(){ if (!stationsBuilt) buildStations(); }
 function buildStations(){
+  var items = musicStations();
+  items.forEach(function(item, pos){ item.cover = COVERS[pos % COVERS.length]; });
+  var fp = JSON.stringify(items);
+  if (stationsBuilt && fp === stationsCacheFp) { setPlayingUI(); return; }
   stationsBuilt = true;
-  var grid = document.getElementById("mgrid"); grid.innerHTML = "";
-  musicStations().forEach(function(item, pos){
-    item.cover = COVERS[pos % COVERS.length];
-    var b = document.createElement("button"); b.className = "mcard"; b.setAttribute("data-key", item.kind + ":" + item.idx); b.setAttribute("data-kind", item.kind);
-    var cov = document.createElement("span"); cov.className = "cov"; cov.style.background = item.cover; cov.textContent = initials(item.label);
-    var tx = document.createElement("span");
-    var nm = document.createElement("div"); nm.className = "mn"; nm.textContent = item.label;
-    var ds = document.createElement("div"); ds.className = "md"; ds.textContent = item.desc;
-    tx.appendChild(nm); tx.appendChild(ds); b.appendChild(cov); b.appendChild(tx);
-    var meq = document.createElement("span"); meq.className = "meq"; meq.innerHTML = "<i></i><i></i><i></i>";
-    b.appendChild(meq);
-    b.addEventListener("click", function(){ togglePlay(item); });
-    grid.appendChild(b);
+  stationsCacheFp = fp;
+  stationsCacheHtml = items.map(function(item){
+    return '<button class="mcard" data-key="' + item.kind + ":" + item.idx + '" data-kind="' + item.kind + '">' +
+      '<span class="cov" style="background:' + item.cover + '">' + mEsc(initials(item.label)) + "</span>" +
+      "<span>" + '<div class="mn">' + mEsc(item.label) + '</div><div class="md">' + mEsc(item.desc) + "</div></span>" +
+      '<span class="meq"><i></i><i></i><i></i></span></button>';
+  }).join("");
+  var grid = document.getElementById("mgrid");
+  grid.innerHTML = stationsCacheHtml;
+  var cards = grid.querySelectorAll(".mcard");
+  items.forEach(function(item, pos){
+    if (cards[pos]) cards[pos].addEventListener("click", function(){ togglePlay(item); });
   });
   setPlayingUI();
 }
@@ -3191,7 +3255,6 @@ document.getElementById("gear").addEventListener("click", function(){
   museSettingsInvalidate(); /* パネルの開き直しで設定キャッシュを落とす（第7弾18） */
   if (museWeatherAdopt()) loadWeather();
   document.getElementById("in-locname").value = store.locName || "";
-  buildGarbageRows("in-garbage-rows", store.garbage || GARBAGE_DEFAULT);
   prefPickSet(document.getElementById("in-pref"), prefIndexOf(store));
   var _cn = document.getElementById("in-charname"); if (_cn) _cn.value = store.charName || "";
   var _ww = document.getElementById("in-wakeword"); if (_ww) _ww.value = store.wakeWord || "";
@@ -3201,7 +3264,11 @@ document.getElementById("gear").addEventListener("click", function(){
   document.getElementById("in-calyahoo").value = store.calYahooUrl || "";
   document.getElementById("in-fpvol").value = store.fpVol || "80";
   document.getElementById("in-radiovol").value = store.musicVol || "80";
-  buildRadioInputs(); renderNewsSettings(); panel.classList.add("on"); panel.scrollTop = 0; stopWake();
+  /* 遅延構築（第9弾5）: 作り直し判定をリセットし、表示中のタブだけ
+     この場で作る。選ばれていないタブの中身は作らない。 */
+  setTabBuilt = {};
+  ensureSetTab(setTabCurrent);
+  panel.classList.add("on"); panel.scrollTop = 0; stopWake();
 });
 document.getElementById("btn-close").addEventListener("click", function(){ panel.classList.remove("on"); startWake(); if (window.MuseBridge) MuseBridge.onDashboardConfigured(); });
 var _bol = document.getElementById("btn-open-listen"); if (_bol) _bol.addEventListener("click", function(){ panel.classList.remove("on"); show("listen"); });
@@ -3218,6 +3285,10 @@ document.getElementById("btn-newsadd").addEventListener("click", function(){
   save(); renderNewsSettings(); buildNewsTabs(); loadNews(); toast("タグを追加しました");
 });
 document.getElementById("btn-save").addEventListener("click", function(){
+  /* 遅延構築（第9弾5）: 保存は全タブの欄を読むので、まだ作っていない
+     タブ（曜日メモ行・ラジオURL欄）はここで先に作ってから読む。
+     作らずに読むと空の値で保存済みの設定を消してしまう。 */
+  ensureSetTab("home"); ensureSetTab("radio");
   store.locName = document.getElementById("in-locname").value.trim();
   store.garbage = readGarbageRows("in-garbage-rows");
   var _pp = PREFS[prefPickIndex(document.getElementById("in-pref"))] || PREFS[12];
@@ -3239,7 +3310,7 @@ document.getElementById("btn-save").addEventListener("click", function(){
     radio.push({label:(p[0]||"ラジオ").trim(), url:(p[1]||"").trim()});
   });
   if (radio.length) store.radio = radio;
-  save(); museWeatherPush(store.lat, store.lon); buildRadioInputs(); buildStations(); applyImages(); tick(); loadWeather(); fetchToday(); fetchCalendar(); panel.classList.remove("on"); stopWake(); startWake(); toast("保存しました");
+  save(); museWeatherPush(store.lat, store.lon); buildRadioInputs(); setTabBuilt.radio = true; buildStations(); applyImages(); tick(); loadWeather(); fetchToday(); fetchCalendar(); panel.classList.remove("on"); stopWake(); startWake(); toast("保存しました");
 });
 
 /* ===== 初回設定ウィザード ===== */
@@ -3368,8 +3439,10 @@ document.getElementById("btn-wizard").addEventListener("click", function(){
   panel.classList.remove("on"); openWizard();
 });
 
-/* 初期化（局リストはラジオ画面を初めて開くときに作る: ensureStations） */
-buildRadioInputs(); applyImages();
+/* 初期化（局リストはラジオ画面を初めて開くときに作る: ensureStations。
+   ラジオ設定のURL入力欄も第9弾5で遅延化し、設定タブの初回選択か
+   保存時に ensureSetTab 経由で作るので、ここでは作らない） */
+applyImages();
 if (store.musicVol != null) { npVol.value = store.musicVol; }
 player.volume = Number(npVol.value) / 100;
 eqSync(); /* 起動直後は無音: イコライザーは止めた状態から始める（第8弾20） */

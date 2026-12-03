@@ -1650,7 +1650,15 @@ private fun MicWaveStrip() {
     AnimatedVisibility(fresh, enter = fadeIn(), exit = fadeOut()) {
         Canvas(
             Modifier.glass(RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 7.dp)
-                .width(104.dp).height(18.dp),
+                .width(104.dp).height(18.dp)
+                // Layered (round-9 lightweighting, item 12): the
+                // strip redraws at mic-level rate; in its own
+                // graphics layer those redraws stay local to the
+                // strip instead of invalidating the status row.
+                // `levels` is read only inside this draw lambda
+                // (a draw-phase read), so level changes restart
+                // the draw, not the composition. Visuals unchanged.
+                .graphicsLayer { clip = true },
         ) {
             val n = levels.size
             if (n == 0) return@Canvas

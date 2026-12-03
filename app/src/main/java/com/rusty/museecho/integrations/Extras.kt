@@ -15,6 +15,11 @@ import okhttp3.Request
 data class QuickAction(val label: String, val prompt: String)
 
 class QuickActions(file: File) : JsonFileState<List<QuickAction>>(file, ListSerializer(QuickAction.serializer()), DEFAULTS) {
+    /** Per-entry encode cache (round-9, item 20, see EntryEncoder); same Json instance as the store. */
+    private val entryEncoder = EntryEncoder<QuickAction> { q -> json.encodeToString(QuickAction.serializer(), q) }
+
+    override fun encode(value: List<QuickAction>): String = entryEncoder.encodeList(value)
+
     fun set(actions: List<QuickAction>) = update {
         actions.map { QuickAction(it.label.trim().take(18), it.prompt.trim().take(500)) }
             .filter { it.label.isNotEmpty() && it.prompt.isNotEmpty() }.take(MAX)
@@ -104,8 +109,10 @@ class PhotoFrame(
                 .joinToString("") { "%02x".format(it) }.take(12) + "." + ext
             val saved = File(dir, name)
             saved.writeBytes(bytes)
-            // Import-time display copy (round-7, item 12).
-            cacheDir?.let { com.rusty.museecho.gadget.SlideCopies.generateCopy(it, saved) }
+            // Import-time display copy (round-7, item 12),
+            // generated on the background pool (round-9, item 21):
+            // add() returns as soon as the photo itself is saved.
+            cacheDir?.let { com.rusty.museecho.gadget.ImportCopies.enqueue(it, saved) }
             name
         }
     }

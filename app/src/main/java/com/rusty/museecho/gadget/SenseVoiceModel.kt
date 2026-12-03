@@ -60,8 +60,15 @@ object SenseVoiceModel {
      * copy — one download then serves both Muse apps on the device
      * — else this app's private folder (see [SharedModels]).
      */
-    fun dir(context: Context): File =
+    /** The resolved-dir memo (round-9, item 9, see [DirMemo]). */
+    private val dirMemo = DirMemo()
+
+    fun dir(context: Context): File = dirMemo.resolve {
         SharedModels.resolveDir(privateDir(context), SharedModels.sharedDir(context, DIR_NAME)) { presentIn(it) }
+    }
+
+    /** Forget the memoised resolved dir: a download/install, delete, reclaim or restore may have changed it. */
+    fun invalidateDirCache() = dirMemo.invalidate()
 
     /** Where a download installs to: the shared folder when this app may write there, else the private one. */
     fun installDir(context: Context): File =
@@ -179,6 +186,7 @@ object SenseVoiceModel {
                     File(modelDir, MODEL_FILE).delete()
                     File(modelDir, TOKENS_FILE).delete()
                     clearStamps(appCtx, modelDir)
+                    invalidateDirCache()
                     GadgetState.log("音声の文字起こしモデルの検証に失敗したため、モデルを削除しました。もう一度ダウンロードしてください")
                 }
             } finally {
@@ -285,6 +293,7 @@ object SenseVoiceModel {
             // The new files have not been verified: any stamp from a
             // previous install must not vouch for them.
             clearStamps(appCtx, modelDir)
+            invalidateDirCache()
             GadgetState.log("音声の文字起こしモデル（SenseVoice）をダウンロードしました")
             installed = true
             ensureVerification(appCtx)

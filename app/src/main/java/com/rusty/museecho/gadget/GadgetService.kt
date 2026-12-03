@@ -100,6 +100,14 @@ class GadgetService : Service() {
         onWorkingSource = { src -> Prefs(this).micSource = src },
         log = GadgetState::log,
     )
+    /** Latest thermal status (PowerManager's scale, see [ThermalPolicy]); round-9 item 2. */
+    @Volatile
+    private var thermalStatus: Int = ThermalPolicy.STATUS_NONE
+
+    /** The deepest memory stage is in effect right now (round-9 item 2, see [onTrimMemory]). */
+    @Volatile
+    private var memoryCritical: Boolean = false
+
     private val imageHttp = SharedHttp.client(callSeconds = 30)
     lateinit var errors: ErrorLog
         private set
@@ -180,6 +188,11 @@ class GadgetService : Service() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // Stream batching under load (round-9, item 2): the
+        // recorder asks this provider for its current batch size,
+        // and the thermal listener below keeps the status current.
+        recorder.streamBatchFrames = { StreamBatchPolicy.batchFrames(thermalStatus, memoryCritical) }
+        watchThermalForBatching()
         startEntry = pendingEntry
         // Go foreground FIRST, before the long init below: the service is
         // started with startForegroundService(), and Android kills the
@@ -613,6 +626,7 @@ class GadgetService : Service() {
         if (::errors.isInitialized) runCatching { errors.flush() }
         recorder.cancel()
         recorder.releasePrepared()
+        CueTones.release()
         wakeWord.release()
         // Board stores coalesce their file writes (round-3
         // lightweighting); a clean stop flushes whatever is still
@@ -816,6 +830,11 @@ class GadgetService : Service() {
             }
         }
         if (freed > 0) {
+            // The private copies are gone (round-9, item 9): the
+            // memoised resolved dirs must not keep pointing at
+            // this process's stale resolution inputs.
+            WakeModel.invalidateDirCache()
+            SenseVoiceModel.invalidateDirCache()
             GadgetState.log("共有モデルに移行済みのため、アプリ内のモデルコピーを削除して ${freed / (1024 * 1024)} MB を空けました")
         }
     }
@@ -1586,38 +1605,22 @@ class GadgetService : Service() {
 
     /** The "thinking" cue (see [ThinkingCue]): a short beep while Muse composes a reply, at the pairing chime's level so it is clearly audible. */
     private fun thinkingChime() {
-        val beep = android.media.ToneGenerator(
-            android.media.AudioManager.STREAM_NOTIFICATION, 50,
-        )
-        beep.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 200)
-        scope.launch {
-            delay(500)
-            beep.release()
-        }
+        // Reused generator (round-9, item 22, see CueTones): same
+        // stream, tone, duration and volume as the one-shot beep
+        // this replaces.
+        CueTones.beep(android.media.AudioManager.STREAM_NOTIFICATION, android.media.ToneGenerator.TONE_PROP_BEEP, 200, 50)
     }
 
     /** The error cue (see [ErrorCue]): a short negative tone when an error is recorded. */
     private fun errorChime() {
-        val beep = android.media.ToneGenerator(
-            android.media.AudioManager.STREAM_NOTIFICATION, 30,
-        )
-        beep.startTone(android.media.ToneGenerator.TONE_PROP_NACK, 200)
-        scope.launch {
-            delay(500)
-            beep.release()
-        }
+        CueTones.beep(android.media.AudioManager.STREAM_NOTIFICATION, android.media.ToneGenerator.TONE_PROP_NACK, 200, 30)
     }
 
     internal fun softChime(volumeScale: Float = 1.0f) {
-        val beep = android.media.ToneGenerator(
-            android.media.AudioManager.STREAM_NOTIFICATION,
+        CueTones.beep(
+            android.media.AudioManager.STREAM_NOTIFICATION, android.media.ToneGenerator.TONE_PROP_ACK, 200,
             (50 * volumeScale).toInt().coerceIn(0, 100),
         )
-        beep.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 200)
-        scope.launch {
-            delay(500)
-            beep.release()
-        }
     }
 
     fun stopSpeaking() {
@@ -1826,6 +1829,7 @@ class GadgetService : Service() {
         // Somebody actually spoke: the streak of empty wakes is broken.
         val prefs = Prefs(this)
         if (prefs.falseWakeEvents.isNotEmpty()) prefs.falseWakeEvents = ""
+        if (::wakeWord.isInitialized) wakeWord.noteSpeechHeard()
         sendVoiceTurn(sendPcm ?: pcm, stream)
     }
 
@@ -2032,6 +2036,23 @@ class GadgetService : Service() {
     }
 
     /**
+     * Thermal state for the stream batch policy (round-9, item 2),
+     * guarded to API 29+ exactly like SttService's watch: under
+     * thermal pressure the recorder's stream parts batch larger.
+     */
+    private fun watchThermalForBatching() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return
+        val pm = getSystemService(android.os.PowerManager::class.java) ?: return
+        runCatching {
+            thermalStatus = pm.currentThermalStatus
+            pm.addThermalStatusListener(
+                java.util.concurrent.Executor { r -> r.run() },
+                android.os.PowerManager.OnThermalStatusChangedListener { status -> thermalStatus = status },
+            )
+        }
+    }
+
+    /**
      * System memory pressure: ask the :stt process to hand the
      * SenseVoice recogniser's memory back (see [SenseVoiceMemory]).
      * When on-device transcription is off this touches nothing — the
@@ -2039,6 +2060,9 @@ class GadgetService : Service() {
      */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        // The stream batch policy's memory flag (round-9, item 2):
+        // critical at the deepest stage, cleared by any lower one.
+        memoryCritical = MemoryStages.stageFor(level) >= MemoryStages.STAGE_ALL
         // Staged release (round-3 lightweighting): light pressure
         // sheds the decoded-image cache first — pure CPU to rebuild —
         // and only real pressure also hands the recogniser back.
@@ -2082,6 +2106,9 @@ class GadgetService : Service() {
      * and in the log, at most once an hour.
      */
     private fun noteNoSpeechWake() {
+        // The segment gate's false-trigger backoff counts the
+        // same event (round-9, item 3, see GateBackoff).
+        if (::wakeWord.isInitialized) wakeWord.noteNoSpeechWake(System.currentTimeMillis())
         val prefs = Prefs(this)
         val now = System.currentTimeMillis()
         val events = FalseWakeWatch.record(FalseWakeWatch.decode(prefs.falseWakeEvents), now)
@@ -3023,12 +3050,7 @@ class GadgetService : Service() {
         // on-device never sees it, so the wake phrase can't end up
         // in the note's text.
         pendingPreRoll = wakeWord.recentAudio().takeIf { it.isNotEmpty() }
-        val beep = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 60)
-        beep.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 150)
-        scope.launch {
-            delay(400)
-            beep.release()
-        }
+        CueTones.beep(android.media.AudioManager.STREAM_MUSIC, android.media.ToneGenerator.TONE_PROP_BEEP2, 150, 60)
         if (!startTalking(handsFree = true)) {
             pendingPreRoll = null
             wakeWord.resume()
@@ -3186,6 +3208,10 @@ class GadgetService : Service() {
      * on-screen bubble; a failure also goes to the error record.
      */
     fun onWakeModelDownloaded() {
+        // The resolved model folder may have changed with the
+        // install (round-9, item 9): drop the memoised dirs.
+        WakeModel.invalidateDirCache()
+        SenseVoiceModel.invalidateDirCache()
         kotlin.concurrent.thread(name = "wake-model-test", isDaemon = true) {
             val problem = wakeWord.testLoad()
             if (problem == null) {

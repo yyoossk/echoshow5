@@ -32,15 +32,37 @@ object SttIdleExit {
     /** Idle bound after which the whole process may exit (the recogniser releases at 3 min). */
     const val IDLE_EXIT_MS = 10 * 60_000L
 
+    /** Bounds for the adaptive idle (round-9, item 24): never sooner than 3 min, never later than 20. */
+    const val MIN_IDLE_MS = 3 * 60_000L
+    const val MAX_IDLE_MS = 20 * 60_000L
+
+    /**
+     * The idle bound adapted to how the device is actually used
+     * (round-9, item 24): [gapsMs] are the recent gaps between
+     * transcription activities. A device used in bursts (small
+     * median gap) keeps its :stt process longer — the next note
+     * is probably close, and a process restart costs more than
+     * the residency saves — while a device used rarely (huge
+     * median gap) lets the process go sooner. No history keeps
+     * the historical fixed [IDLE_EXIT_MS].
+     */
+    fun adaptiveIdleMs(gapsMs: List<Long>): Long {
+        if (gapsMs.isEmpty()) return IDLE_EXIT_MS
+        val sorted = gapsMs.sorted()
+        val median = sorted[sorted.size / 2]
+        return (MAX_IDLE_MS - median).coerceIn(MIN_IDLE_MS, MAX_IDLE_MS)
+    }
+
     fun shouldExit(
         lastActivityMs: Long,
         nowMs: Long,
         recognizerResident: Boolean,
         streamsOpen: Boolean,
+        idleMs: Long = IDLE_EXIT_MS,
     ): Boolean {
         if (lastActivityMs <= 0L) return false
         if (recognizerResident) return false
         if (streamsOpen) return false
-        return nowMs - lastActivityMs >= IDLE_EXIT_MS
+        return nowMs - lastActivityMs >= idleMs
     }
 }

@@ -1033,7 +1033,18 @@ fun SetupPanel(actions: UiActions, onClose: () -> Unit) {
                             githubUpdateMessage = "確認中…"
                             uiScope.launch {
                                 githubUpdateMessage =
-                                    when (val r = com.rusty.museecho.update.GithubUpdater(context).checkDetailed()) {
+                                    when (val r = if (
+                                        com.rusty.museecho.update.UpdateGatePolicy.shouldAttempt(
+                                            com.rusty.museecho.update.isValidated(context.applicationContext)
+                                        )
+                                    ) {
+                                        com.rusty.museecho.update.GithubUpdater(context).checkDetailed()
+                                    } else {
+                                        // Offline (round-9, item 15): no HTTP
+                                        // attempt; the existing failure
+                                        // presentation below reports it.
+                                        com.rusty.museecho.update.GithubCheckResult.Failed("通信エラー")
+                                    }) {
                                         is com.rusty.museecho.update.GithubCheckResult.Newer ->
                                             "新しいバージョン（タグ ${r.release.tag}）があります"
                                         com.rusty.museecho.update.GithubCheckResult.UpToDate ->

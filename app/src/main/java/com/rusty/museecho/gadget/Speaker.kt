@@ -67,7 +67,30 @@ class Speaker(
     // The init callback can fire inside the constructor (on failure), before
     // `tts` is assigned, so it's always handled on the next main-loop turn.
     private var engine: String? = null
-    private var tts: TextToSpeech = TextToSpeech(appContext, { status -> main.post { onInit(status, retried = false) } }, engine)
+    private var tts: TextToSpeech = createTts()
+
+    /** Build the one system engine (round-9, item 10: also the rebind path, see [rebindTts]). */
+    private fun createTts(): TextToSpeech =
+        TextToSpeech(appContext, { status -> main.post { onInit(status, retried = false) } }, engine)
+
+    /**
+     * The engine died mid-life (round-9, item 10): shut the corpse
+     * down and build a fresh one. The new engine's init callback
+     * re-runs [onInit] -> [configure], so availability, language
+     * and voice all settle exactly as at startup. Availability
+     * drops until then, so routing falls back to captions rather
+     * than queueing into a dead engine.
+     */
+    private fun rebindTts() {
+        runCatching { tts.shutdown() }
+        systemAvailable = false
+        systemJapanese = false
+        tts = createTts()
+    }
+
+    /** Whether the current queue already spent its one rebind+retry (see [TtsRebindPolicy]). */
+    @Volatile
+    private var queueRetried = false
 
     private val startedAt = ConcurrentHashMap<String, Long>()
 
@@ -300,6 +323,7 @@ class Speaker(
         systemPauseMs = SentencePause.clampMs(sentencePauseMs())
         systemWait = waitFor
         currentPiece = -1
+        queueRetried = false
         queuePiecesFrom(0)
     }
 
@@ -309,6 +333,8 @@ class Speaker(
         if (start > pieces.lastIndex) return
         // A re-queue (skip) replaces the pending waiter's utterance id.
         lastPieceId?.let { pending.remove(it) }
+        var attempts = 0
+        var failures = 0
         for ((j, i) in (start..pieces.lastIndex).withIndex()) {
             val (english, piece) = pieces[i]
             if (j > 0 && systemPauseMs > 0) {
@@ -323,10 +349,28 @@ class Speaker(
                 systemWait?.let { pending[id] = it }
             }
             val mode = if (j == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-            if (tts.speak(piece, mode, systemParams, id) != TextToSpeech.SUCCESS && i == pieces.lastIndex) {
-                pending.remove(id)
-                systemWait?.complete(false)
+            val result = tts.speak(piece, mode, systemParams, id)
+            attempts++
+            if (result != TextToSpeech.SUCCESS) {
+                failures++
+                if (i == pieces.lastIndex) {
+                    pending.remove(id)
+                    systemWait?.complete(false)
+                }
             }
+        }
+        // Wholesale failure (round-9, item 10, see
+        // [TtsRebindPolicy]): every speak() was refused — the
+        // engine is dead, not merely unhappy with one sentence.
+        // Rebind once and retry this queue once; a second wholesale
+        // failure stands (the waiter above was already completed).
+        if (attempts > 0 && failures == attempts &&
+            TtsRebindPolicy.shouldRebind(queueRetried, TextToSpeech.ERROR)
+        ) {
+            queueRetried = true
+            GadgetState.log("読み上げエンジンが応答しないため、作り直します")
+            rebindTts()
+            queuePiecesFrom(start)
         }
     }
 
@@ -385,6 +429,7 @@ class Speaker(
     }
 
     fun shutdown() {
+        fixedPhrases.release()
         tts.shutdown()
     }
 }

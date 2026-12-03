@@ -36,6 +36,21 @@ class SpeechSegmentGate(
         private set
 
     /**
+     * Extra sustained frames currently required on top of the
+     * base requirement (round-9, item 3, see [GateBackoff]): a
+     * run of no-speech wakes temporarily tightens the gate. Zero
+     * — the default, and the state whenever the backoff is not
+     * active — reproduces the base behaviour exactly. The
+     * effective requirement is capped at [MAX_EFFECTIVE_FRAMES]
+     * so a boost can never make the gate unreachable.
+     */
+    @Volatile
+    var sustainedBoost: Int = 0
+
+    /** The sustained loud run currently required to open: base + boost, capped. */
+    private fun effectiveRequired(): Int = (requiredLoudFrames + sustainedBoost).coerceAtMost(MAX_EFFECTIVE_FRAMES)
+
+    /**
      * Offer one frame ([frame]/[length], RMS [rms] against the
      * caller's calibrated [threshold]). Returns the frames to feed
      * the recogniser now, oldest first — empty while the gate is
@@ -59,10 +74,10 @@ class SpeechSegmentGate(
             return listOf(copy)
         }
         ring.addLast(copy)
-        while (ring.size > preRollFrames + requiredLoudFrames) ring.removeFirst()
+        while (ring.size > preRollFrames + effectiveRequired()) ring.removeFirst()
         if (rms >= threshold) {
             loudRun++
-            if (loudRun >= requiredLoudFrames) {
+            if (loudRun >= effectiveRequired()) {
                 open = true
                 quietRun = 0
                 val out = ring.toList()
@@ -93,5 +108,8 @@ class SpeechSegmentGate(
 
         /** Quiet frames passed before closing: 10 x 100 ms = 1 s of tail. */
         const val CLOSE_QUIET_FRAMES = 10
+
+        /** Hard cap on the effective requirement, boost included (see [sustainedBoost]). */
+        const val MAX_EFFECTIVE_FRAMES = 8
     }
 }
