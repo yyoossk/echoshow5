@@ -84,10 +84,6 @@ object ModelCheck {
         return (listOf(fileSize.toString()) + hashes).joinToString(":")
     }
 
-    /** A v2 stamp for a model file: the v2 prefix + its [partialFingerprint]. */
-    fun stampV2(fileSize: Long, hashChunk: (offset: Long, length: Int) -> String): String =
-        STAMP_V2_PREFIX + partialFingerprint(fileSize, hashChunk)
-
     /**
      * Judge [stamp] (the stored stamp content, or null) against the
      * file's current partial fingerprint [currentPartial] (the part

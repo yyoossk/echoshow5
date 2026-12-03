@@ -140,7 +140,14 @@ class PairingQrServer(
         }
     }
 
-    /** One CRLF/LF-terminated line, without the terminator; null on immediate EOF. */
+    /**
+     * One CRLF/LF-terminated line, without the terminator; null on
+     * immediate EOF — or on a line past [MAX_LINE_CHARS]: the request
+     * line and headers of a real sender are a few hundred bytes, and
+     * an unbounded line would let anything on the LAN grow this
+     * buffer until the socket timeout (the upload server caps its
+     * head the same way).
+     */
     private fun readLine(input: BufferedInputStream): String? {
         val sb = StringBuilder()
         while (true) {
@@ -148,6 +155,7 @@ class PairingQrServer(
             if (b < 0) return if (sb.isEmpty()) null else sb.toString()
             if (b == '\n'.code) break
             if (b != '\r'.code) sb.append(b.toChar())
+            if (sb.length > MAX_LINE_CHARS) return null
         }
         return sb.toString()
     }
@@ -155,5 +163,10 @@ class PairingQrServer(
     override fun close() {
         closed = true
         runCatching { socket?.close() }
+    }
+
+    private companion object {
+        /** Cap on one request/header line (see [readLine]); far above any real sender's. */
+        const val MAX_LINE_CHARS = 8_192
     }
 }

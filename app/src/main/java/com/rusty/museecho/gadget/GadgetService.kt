@@ -2632,9 +2632,6 @@ class GadgetService : Service() {
     /** Run [block] on the service's own scope (outlives a command's timeout). */
     fun scopeLaunch(block: suspend () -> Unit) = scope.launch { block() }
 
-    /** Bring the Echo app to the front (a friend visit started from the phone). */
-    fun showApp() = bringToFront(force = true)
-
     fun goodnight() = scope.launch {
         // A one-line bedtime story first, in its bubble while it settles down.
         if (::life.isInitialized) GadgetState.say(life.friends.bedtimeStory(), 20)

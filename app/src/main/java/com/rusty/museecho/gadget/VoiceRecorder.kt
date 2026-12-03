@@ -235,8 +235,17 @@ class VoiceRecorder(
         } catch (e: Exception) {
             activeEffects.release()
             runCatching { activeRecord.release() }
-            if (preOpened == null) return false
-            val fresh = MicInput.open(RATE, maxOf(minBuf, RATE), preferredSource(), log) ?: return false
+            // A failed start leaves no worker behind: clear the flag
+            // it set above, or prepare() would stay wedged off (it
+            // no-ops while [recording]) for the rest of the process.
+            if (preOpened == null) {
+                recording = false
+                return false
+            }
+            val fresh = MicInput.open(RATE, maxOf(minBuf, RATE), preferredSource(), log) ?: run {
+                recording = false
+                return false
+            }
             activeRecord = fresh.record
             activeSource = fresh.source
             activeEffects = AudioEffects.attach(activeRecord)
@@ -245,6 +254,7 @@ class VoiceRecorder(
             } catch (e2: Exception) {
                 activeEffects.release()
                 runCatching { activeRecord.release() }
+                recording = false
                 return false
             }
         }

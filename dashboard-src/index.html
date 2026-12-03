@@ -25,11 +25,8 @@ button{font-family:inherit;cursor:pointer}
 /* ---------- 画面1: ダッシュボード (写真1枚目型・全面イラスト背景) ---------- */
 #scr-dash{background:#0b1530}
 #scr-dash .bgimg{position:absolute;inset:0;width:960px;height:480px;object-fit:cover;object-position:center center}
-#scr-dash .shade{position:absolute;inset:0;background:linear-gradient(to right,rgba(7,13,30,.62) 0%,rgba(7,13,30,.42) 46%,rgba(7,13,30,.05) 68%,rgba(7,13,30,0) 80%),linear-gradient(to bottom,rgba(7,13,30,.35),rgba(7,13,30,0) 30%,rgba(7,13,30,0) 62%,rgba(7,13,30,.38))}
-#scr-dash .head{position:absolute;left:28px;top:20px;font-size:21px;font-weight:700;letter-spacing:.06em;text-shadow:0 2px 8px rgba(0,0,0,.8)}
 #scr-dash .shade{position:absolute;inset:0;background:linear-gradient(to right,rgba(7,13,30,.42) 0%,rgba(7,13,30,.22) 42%,rgba(7,13,30,0) 62%),linear-gradient(to bottom,rgba(7,13,30,.25),rgba(7,13,30,0) 30%,rgba(7,13,30,0) 60%,rgba(7,13,30,.30))}
 #scr-dash .head{position:absolute;left:29px;top:24px;font-size:15px;font-weight:400;letter-spacing:.1em;text-shadow:0 2px 8px rgba(0,0,0,.8)}
-#scr-dash .head small{display:none}
 #scr-dash .greet{display:none}
 #scr-dash .clock{position:absolute;left:26px;top:50px;font-size:120px;font-weight:800;line-height:1;letter-spacing:0;transform:scaleX(.8);transform-origin:left top;font-family:"Hiragino Maru Gothic ProN","M PLUS Rounded 1c","Hiragino Sans",sans-serif;text-shadow:0 4px 24px rgba(0,0,0,.45)}
 #scr-dash .date{position:absolute;left:30px;top:166px;font-size:17px;font-weight:600;text-shadow:0 1px 6px rgba(0,0,0,.8)}
@@ -1023,7 +1020,6 @@ function tick(){
   var e2 = document.getElementById("gomi-tom");
   e2.textContent = t2; e2.className = "val" + (t2 === "登録なし" ? " none" : "");
 }
-var WD_CHARS = ["日","月","火","水","木","金","土"];
 function buildGarbageRows(boxId, srcText){
   var box = document.getElementById(boxId); if (!box) return;
   box.innerHTML = "";
@@ -1033,7 +1029,7 @@ function buildGarbageRows(boxId, srcText){
     if (i < 0) i = line.indexOf("：");
     if (i > 0) map[line.slice(0, i).trim()] = line.slice(i + 1).trim();
   });
-  WD_CHARS.forEach(function(wd){
+  WD.forEach(function(wd){
     var row = document.createElement("div"); row.className = "grow";
     var s = document.createElement("span"); s.textContent = wd;
     var inp = document.createElement("input");
@@ -1344,7 +1340,6 @@ function museWeatherPush(lat, lon){
 function museWeatherAdopt(){
   if (!window.MuseBridge) return false;
   var s = museReadAllSettings();
-  if (!s) return false;
   if (!s || !s.weatherSet) return false;
   var la = parseFloat(s.weatherLat), lo = parseFloat(s.weatherLon);
   if (isNaN(la) || isNaN(lo)) return false;
@@ -1430,7 +1425,7 @@ function newsWorkerMain(){
     self.postMessage({ items: out });
   };
 }
-var newsWorker = null, newsWorkerSeq = 0, newsWorkerPending = {};
+var newsWorker = null, newsWorkerPending = {};
 function newsWorkerGet(){
   if (newsWorker) return newsWorker;
   if (typeof Worker === "undefined" || typeof Blob === "undefined" || !window.URL || !URL.createObjectURL) return null;
@@ -1462,17 +1457,25 @@ function parseNewsAsync(xmlText){
   return new Promise(function(resolve){
     var w = newsWorkerGet();
     if (!w) { resolve(parseNews(xmlText)); return; }
-    var done = false;
+    var done = false, mine = false;
     var timer = setTimeout(function(){ finish(null); }, 4000);
     function finish(items){
       if (done) return; done = true;
       clearTimeout(timer);
-      newsWorkerBusy = false;
+      /* busy を落とすのは、自分が立てた呼び出しだけ。混んでいて
+         予備路に落ちた呼び出しが finish しても、実行中の別の
+         呼び出しの busy は落とさない（落とすと次の呼び出しが
+         保留スロットを上書きし、実行中の結果が別の呼び出しに
+         渡ってしまう）。保留スロットも自分のものだけ消す。 */
+      if (mine) {
+        mine = false; newsWorkerBusy = false;
+        if (newsWorkerPending["q"] === finish) delete newsWorkerPending["q"];
+      }
       if (items && items.length) resolve(items);
       else resolve(parseNews(xmlText));
     }
     if (newsWorkerBusy) { finish(null); return; }
-    newsWorkerBusy = true;
+    newsWorkerBusy = true; mine = true;
     newsWorkerPending["q"] = finish;
     try { w.postMessage({ xml: xmlText, limit: NEWS_LIMIT }); }
     catch (e) { finish(null); }
@@ -1800,7 +1803,7 @@ function renderRpCal(){
   var first = new Date(rpYear, rpMonth - 1, 1).getDay();
   var dim = new Date(rpYear, rpMonth, 0).getDate();
   var now = new Date();
-  var html = ["日","月","火","水","木","金","土"].map(function(w, i){ return '<span class="cwd w' + i + '">' + w + '</span>'; }).join("");
+  var html = WD.map(function(w, i){ return '<span class="cwd w' + i + '">' + w + '</span>'; }).join("");
   for (var i = 0; i < first; i++) html += '<span class="cday emp"></span>';
   for (var d = 1; d <= dim; d++) {
     var isSel = rpSel && rpSel.m === rpMonth && rpSel.d === d && (rpMode === "yearly" || rpSel.y === rpYear);
@@ -1854,7 +1857,10 @@ function renderTodayBlock(){
   evs.forEach(function(e){ rows.push({ kind:"ev", time:e.time || "", text:e.title || "" }); });
   var doneMap = {};
   try { doneMap = JSON.parse(localStorage.getItem(LS + "-taskdone") || "{}"); } catch(e){}
-  var dkey = new Date().toISOString().slice(0,10);
+  /* 完了印の日付キーは他所（dkeyOf）と同じローカル日付で付ける。
+     toISOString() の UTC 日付だと、日本時間の 0〜9 時は前日のキーに
+     なり、完了印が朝9時に消えたり前日分が翌朝まで残ったりする。 */
+  var dkey = dkeyOf(new Date());
   tks.forEach(function(t){
     var title = (typeof t === "string") ? t : (t.title || "");
     if (title) rows.push({ kind:"task", text:title, done: !!doneMap[dkey + "|" + title] });
@@ -1883,7 +1889,7 @@ function renderTodayBlock(){
       var title = el.getAttribute("data-task");
       var map = {};
       try { map = JSON.parse(localStorage.getItem(LS + "-taskdone") || "{}"); } catch(e){}
-      var k = new Date().toISOString().slice(0,10) + "|" + title;
+      var k = dkeyOf(new Date()) + "|" + title;
       if (map[k]) delete map[k]; else map[k] = 1;
       try { localStorage.setItem(LS + "-taskdone", JSON.stringify(map)); } catch(e){}
       renderTodayBlock();
@@ -2039,24 +2045,14 @@ function icsOccursOn(ev, day){
   }
   return true;
 }
+/* VEVENT の読み取りは parseIcsRaw に一本化する（以前はここにも
+   同じ走査があり、SUMMARY のエスケープ解除だけが食い違っていた:
+   今日の一覧では「,」に戻るのに月表示では「\,」のまま出た）。
+   parseIcsEvents は「その日に起きる・題名あり」への絞り込みだけを行う。 */
 function parseIcsEvents(text, now){
-  var unfolded = String(text).replace(/\r\n[ \t]/g, "").replace(/\n[ \t]/g, "");
-  var blocks = unfolded.split("BEGIN:VEVENT").slice(1);
   var out = [];
-  blocks.forEach(function(b){
-    var ev = { start: null, end: null, title: "", rrule: null, exdates: {} };
-    b.split(/\r?\n/).forEach(function(line){
-      var ci = line.indexOf(":");
-      if (ci < 0) return;
-      var head = line.slice(0, ci), val = line.slice(ci + 1);
-      var name = head.split(";")[0];
-      if (name === "DTSTART") ev.start = parseIcsDateTime(val);
-      else if (name === "DTEND") ev.end = parseIcsDateTime(val);
-      else if (name === "SUMMARY") ev.title = val.replace(/\\n/g, " ").replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\\\/g, "\\").trim();
-      else if (name === "RRULE") ev.rrule = parseRRule(val);
-      else if (name === "EXDATE") val.split(",").forEach(function(v){ var x = parseIcsDateTime(v); if (x) ev.exdates[dkeyOf(dayDateOf(x))] = 1; });
-    });
-    if (ev.start && ev.title && icsOccursOn(ev, now)) {
+  parseIcsRaw(text).forEach(function(ev){
+    if (ev.title && icsOccursOn(ev, now)) {
       out.push({ time: ev.start.allDay ? "" : pad(ev.start.hh) + ":" + pad(ev.start.mi), title: ev.title });
     }
   });
@@ -2076,7 +2072,7 @@ function parseIcsRaw(text){
       var name = head.split(";")[0];
       if (name === "DTSTART") ev.start = parseIcsDateTime(val);
       else if (name === "DTEND") ev.end = parseIcsDateTime(val);
-      else if (name === "SUMMARY") ev.title = val.trim();
+      else if (name === "SUMMARY") ev.title = val.replace(/\\n/g, " ").replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\\\/g, "\\").trim();
       else if (name === "RRULE") ev.rrule = parseRRule(val);
       else if (name === "EXDATE") val.split(",").forEach(function(v){ var x = parseIcsDateTime(v); if (x) ev.exdates[dkeyOf(dayDateOf(x))] = 1; });
     });
@@ -2140,7 +2136,7 @@ function renderCal(){
   document.getElementById("cal-title").textContent = y + "年" + (m + 1) + "月";
   var first = new Date(y, m, 1).getDay();
   var dim = new Date(y, m + 1, 0).getDate();
-  var html = ["日","月","火","水","木","金","土"].map(function(w, i){ return '<span class="cwd w' + i + '">' + w + '</span>'; }).join("");
+  var html = WD.map(function(w, i){ return '<span class="cwd w' + i + '">' + w + '</span>'; }).join("");
   for (var i = 0; i < first; i++) html += '<span class="cday emp"></span>';
   for (var d = 1; d <= dim; d++) {
     var key = y + "-" + pad(m + 1) + "-" + pad(d);
@@ -2317,9 +2313,6 @@ function openRadar(){
   radarEnsureInit(); /* 第10弾13: 初めて開くときにだけ初期化する */
   document.getElementById("radar").classList.add("on");
   loadRadar();
-}
-function closeRadar(){
-  document.getElementById("radar").classList.remove("on");
 }
 /*__ENDPART__*/
 /*__PART__:radio__*/
@@ -2534,7 +2527,6 @@ function fpSetView(v){
   fpRebuildView(); fpRender();
 }
 var lib = [], playlists = [], fpView = "all";
-var libDbOk = false;
 function stopFilePlayer(){
   try { fplayer.pause(); } catch(e){}
   document.getElementById("scr-music").classList.remove("playing");
@@ -2741,7 +2733,7 @@ function libDb(){
       rq.result.createObjectStore("tracks", { keyPath: "id" });
       rq.result.createObjectStore("covers", { keyPath: "id" });
     };
-    rq.onsuccess = function(){ libDbOk = true; res(rq.result); };
+    rq.onsuccess = function(){ res(rq.result); };
     rq.onerror = function(){ res(null); };
   });
   return libDbPromise;
@@ -3399,6 +3391,10 @@ function scheduleListenRestart(){
 function startListen(){
   listenBlocked = false; listenFail = 0;
   document.getElementById("heard").textContent = "";
+  /* 聞き取り画面への遷移が重なっても波形タイマーを二重にしない
+     （stopListen は最新の1つしか止められないため、古い方が
+     画面を離れた後も波形を動かし続けてしまう）。 */
+  if (waveTimer) { clearInterval(waveTimer); waveTimer = null; }
   waveTimer = setInterval(function(){ waveLoop(analyser ? micLevel() : 0); }, 120);
   if (window.MuseBridge) {
     document.getElementById("heard").textContent = "音声の応答はミューズエコーが担当します。ホーム画面で呼びかけてください。";

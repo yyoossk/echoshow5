@@ -28,7 +28,6 @@ fpApplyMode();
 fpRebuildView();fpRender();
 }
 var lib=[],playlists=[],fpView="all";
-var libDbOk=false;
 function stopFilePlayer(){
 try{fplayer.pause();}catch(e){}
 document.getElementById("scr-music").classList.remove("playing");
@@ -226,7 +225,7 @@ rq.onupgradeneeded=function(){
 rq.result.createObjectStore("tracks",{keyPath:"id"});
 rq.result.createObjectStore("covers",{keyPath:"id"});
 };
-rq.onsuccess=function(){libDbOk=true;res(rq.result);};
+rq.onsuccess=function(){res(rq.result);};
 rq.onerror=function(){res(null);};
 });
 return libDbPromise;

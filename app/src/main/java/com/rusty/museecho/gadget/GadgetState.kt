@@ -488,14 +488,6 @@ object GadgetState {
         _dim.value = level
     }
 
-    /** What the blob is holding up while it presents the morning brief. */
-    private val _presenting = MutableStateFlow<HeldItem?>(null)
-    val presenting: StateFlow<HeldItem?> = _presenting.asStateFlow()
-
-    fun setPresenting(item: HeldItem?) {
-        _presenting.value = item
-    }
-
     /** Big days Muse is counting down to (mirrored from the service's store). */
     private val _specialDays = MutableStateFlow<List<com.rusty.museecho.integrations.SpecialDay>>(emptyList())
     val specialDays: StateFlow<List<com.rusty.museecho.integrations.SpecialDay>> = _specialDays.asStateFlow()

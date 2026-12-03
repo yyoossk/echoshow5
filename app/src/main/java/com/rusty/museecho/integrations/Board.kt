@@ -142,9 +142,13 @@ open class JsonFileState<T>(private val file: File, private val serializer: kotl
     fun flush() {
         com.rusty.museecho.gadget.WriteCoalescer.shared.cancel(coalescerKey)
         if (!dirty) return
-        dirty = false
         val snapshot = _value.value
-        runCatching {
+        // The dirty flag clears only once the value has landed (or
+        // the file provably already holds it): clearing it before
+        // the write, as this used to, lost the update for good when
+        // the write or the rename failed — nothing would ever retry
+        // it, and the store silently stayed stale on disk.
+        val landed = runCatching {
             val encoded = encode(snapshot)
             // The differential write (round-6 lightweighting): an
             // update that lands on the value the file already holds
@@ -161,9 +165,12 @@ open class JsonFileState<T>(private val file: File, private val serializer: kotl
             if (encoded != lastWritten) {
                 val tmp = File(file.path + ".tmp")
                 tmp.writeText(encoded)
-                if (tmp.renameTo(file)) lastWritten = encoded
+                if (!tmp.renameTo(file)) return@runCatching false
+                lastWritten = encoded
             }
-        }
+            true
+        }.getOrDefault(false)
+        if (landed) dirty = false
     }
 
     companion object {

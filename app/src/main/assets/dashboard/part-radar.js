@@ -73,6 +73,3 @@ radarEnsureInit();
 document.getElementById("radar").classList.add("on");
 loadRadar();
 }
-function closeRadar(){
-document.getElementById("radar").classList.remove("on");
-}

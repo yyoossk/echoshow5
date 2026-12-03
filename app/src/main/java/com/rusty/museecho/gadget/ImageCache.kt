@@ -261,7 +261,6 @@ object MemoryStages {
     const val TRIM_BACKGROUND = 40
     const val TRIM_MODERATE = 60
     const val TRIM_COMPLETE = 80
-    const val TRIM_RUNNING_MODERATE = 5
     const val TRIM_RUNNING_LOW = 10
     const val TRIM_RUNNING_CRITICAL = 15
 

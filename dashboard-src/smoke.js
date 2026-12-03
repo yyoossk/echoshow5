@@ -843,6 +843,87 @@ async function until(fn, timeoutMs) {
     dom.window.close();
   }
 
+  // --- correctness audit: dead code / shadowed CSS stays out ---
+  {
+    const radarSrc = fs.readFileSync(path.join(pageDir, "part-radar.js"), "utf8");
+    const musicSrc = fs.readFileSync(path.join(pageDir, "part-music.js"), "utf8");
+    assert(!radarSrc.includes("function closeRadar"), "dead closeRadar is not in the radar part (audit)");
+    assert(!html.includes("newsWorkerSeq"), "unused newsWorkerSeq is not in the core (audit)");
+    assert(!musicSrc.includes("libDbOk"), "write-only libDbOk is not in the music part (audit)");
+    assert(!html.includes("WD_CHARS"), "duplicated weekday array WD_CHARS is gone (audit)");
+    assert((html.match(/#scr-dash \.shade\{/g) || []).length === 1,
+      "the fully shadowed first .shade rule is gone (audit)");
+    assert((html.match(/#scr-dash \.head\{/g) || []).length === 2,
+      "the fully shadowed first .head rule is gone (audit)");
+    assert(!html.includes(".head small"), "the .head small rule (no <small> exists) is gone (audit)");
+  }
+
+  // --- correctness audit: ICS titles are unescaped on every path ---
+  {
+    const { dom } = makeDom("{}");
+    const w = dom.window;
+    await sleep(300);
+    const now = new Date();
+    const dt = now.getFullYear() + String(now.getMonth() + 1).padStart(2, "0") + String(now.getDate()).padStart(2, "0");
+    const ics = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:" + dt + "T100000\r\n" +
+      "SUMMARY:買い物\\, 牛乳\\; パン\r\nEND:VEVENT\r\nEND:VCALENDAR";
+    const evs = w.parseIcsEvents(ics, now);
+    assert(evs.length === 1 && evs[0].title === "買い物, 牛乳; パン" && evs[0].time === "10:00",
+      "parseIcsEvents unescapes the SUMMARY (audit)");
+    const raw = w.parseIcsRaw(ics);
+    assert(raw.length === 1 && raw[0].title === "買い物, 牛乳; パン",
+      "parseIcsRaw unescapes the SUMMARY the same way (audit)");
+    const day = w.eventsOnDay(raw, now);
+    assert(day.length === 1 && day[0].title === "買い物, 牛乳; パン",
+      "eventsOnDay (day popup) shows the same unescaped title as today's list (audit)");
+    dom.window.close();
+  }
+
+  // --- correctness audit: task done state is keyed by the LOCAL date ---
+  {
+    const prevTz = process.env.TZ;
+    process.env.TZ = "Asia/Tokyo";
+    // 2026-01-01 15:30 UTC is 2026-01-02 00:30 in Tokyo: the two
+    // date keys differ, so a UTC-keyed done flag is observably wrong.
+    const fixedMs = Date.UTC(2026, 0, 1, 15, 30);
+    const { dom } = makeDom("{}", false,
+      { "echoshow5-fe-v1-taskdone": JSON.stringify({ "2026-01-02|買い物": 1 }) });
+    const w = dom.window;
+    await sleep(300);
+    const RealDate = w.Date;
+    function FakeDate() { return new RealDate(fixedMs); }
+    FakeDate.now = function () { return fixedMs; };
+    FakeDate.prototype = RealDate.prototype;
+    w.Date = FakeDate;
+    w.todayData = { events: [], tasks: ["買い物"] };
+    w.renderTodayBlock();
+    const row = w.document.querySelector("#today .trow.task");
+    assert(!!row && row.classList.contains("done"),
+      "task done state is keyed by the local date, not UTC (audit)");
+    if (row) row.click();
+    const savedMap = JSON.parse(w.localStorage.getItem("echoshow5-fe-v1-taskdone") || "{}");
+    assert(!("2026-01-02|買い物" in savedMap), "toggling a task writes the local-date key (audit)");
+    w.Date = RealDate;
+    if (prevTz === undefined) delete process.env.TZ; else process.env.TZ = prevTz;
+    dom.window.close();
+  }
+
+  // --- correctness audit: a double listen open leaks no wave timer ---
+  {
+    const { dom } = makeDom("{}");
+    const w = dom.window;
+    await sleep(300);
+    w.show("listen"); w.show("listen");
+    const bar = w.document.querySelector("#wave i");
+    w.show("dash");
+    await sleep(200);
+    const t1 = bar.style.transform;
+    await sleep(450);
+    assert(bar.style.transform === t1,
+      "leaving the listen screen stops the wave animation even after a double open (audit)");
+    dom.window.close();
+  }
+
   console.log(failures === 0 ? "SMOKE OK" : "SMOKE FAILED (" + failures + ")");
   process.exit(failures === 0 ? 0 : 1);
 })().catch((e) => { console.error("SMOKE ERROR", e); process.exit(1); });

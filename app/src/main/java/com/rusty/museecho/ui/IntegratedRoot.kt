@@ -333,11 +333,19 @@ private fun PairingActionHost(actions: UiActions) {
     if (qrSend) PairingQrSendDialog(onDismiss = { PairingActions.closeQrSend() })
 }
 
-/** evaluateJavascript as a suspending call; null if the view went away. */
+/**
+ * evaluateJavascript as a suspending call; null if the view went away.
+ * The timeout matters: a WebView destroyed before its callback fires
+ * (the holder releases it when the root switches) never calls back,
+ * and without a bound the first-run retry loops that await this
+ * would hang forever instead of retrying against the rebuilt view.
+ */
 private suspend fun evalJs(wv: android.webkit.WebView, js: String): String? =
-    suspendCancellableCoroutine { cont ->
-        wv.post {
-            wv.evaluateJavascript(js) { r -> if (cont.isActive) cont.resume(r) }
+    kotlinx.coroutines.withTimeoutOrNull(3_000) {
+        suspendCancellableCoroutine { cont ->
+            wv.post {
+                wv.evaluateJavascript(js) { r -> if (cont.isActive) cont.resume(r) }
+            }
         }
     }
 

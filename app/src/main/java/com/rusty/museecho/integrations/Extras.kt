@@ -53,10 +53,6 @@ data class QuickActionSets(
         in 12..16 -> afternoon
         else -> evening
     }
-
-    companion object {
-        fun periodOf(hour: Int) = when (hour) { in 5..11 -> "morning"; in 12..16 -> "afternoon"; else -> "evening" }
-    }
 }
 
 class QuickActionTimes(file: File) : JsonFileState<QuickActionSets>(file, QuickActionSets.serializer(), QuickActionSets()) {

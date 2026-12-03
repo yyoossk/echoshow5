@@ -97,55 +97,16 @@ object ModelBackup {
         return missing
     }
 
-    // -- SAF plumbing ----------------------------------------------------
-
-    private data class Child(val docId: String, val name: String, val isDir: Boolean)
-
-    private fun children(context: Context, treeUri: Uri, parentDocId: String): List<Child> {
-        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
-        val out = mutableListOf<Child>()
-        context.contentResolver.query(
-            uri,
-            arrayOf(
-                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                DocumentsContract.Document.COLUMN_MIME_TYPE,
-            ),
-            null, null, null,
-        )?.use { c ->
-            while (c.moveToNext()) {
-                out += Child(
-                    c.getString(0),
-                    c.getString(1) ?: "",
-                    c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR,
-                )
-            }
-        }
-        return out
-    }
-
-    private fun docUri(treeUri: Uri, docId: String): Uri =
-        DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+    // -- SAF plumbing (shared with PairingExport, see SafTree) --------
 
     /** Find (or create) a child directory; returns its document id. */
     private fun ensureDir(context: Context, treeUri: Uri, parentDocId: String, name: String): String {
-        children(context, treeUri, parentDocId).firstOrNull { it.name == name && it.isDir }?.let { return it.docId }
+        SafTree.children(context, treeUri, parentDocId).firstOrNull { it.name == name && it.isDir }?.let { return it.docId }
         val created = DocumentsContract.createDocument(
-            context.contentResolver, docUri(treeUri, parentDocId),
+            context.contentResolver, SafTree.docUri(treeUri, parentDocId),
             DocumentsContract.Document.MIME_TYPE_DIR, name,
         ) ?: error("フォルダを作れませんでした")
         return DocumentsContract.getDocumentId(created)
-    }
-
-    /** Find (or create) a child file, deleting any same-named one first so the copy is whole. */
-    private fun ensureFile(context: Context, treeUri: Uri, parentDocId: String, name: String): Uri {
-        children(context, treeUri, parentDocId).firstOrNull { it.name == name && !it.isDir }?.let {
-            DocumentsContract.deleteDocument(context.contentResolver, docUri(treeUri, it.docId))
-        }
-        return DocumentsContract.createDocument(
-            context.contentResolver, docUri(treeUri, parentDocId),
-            "application/octet-stream", name,
-        ) ?: error("ファイルを作れませんでした")
     }
 
     /**
@@ -176,12 +137,12 @@ object ModelBackup {
             for (entry in entries) {
                 val source = File(wakeDir, entry.path.removePrefix(WAKE_PREFIX))
                 if (!source.isFile) continue
-                val fileUri = ensureFile(appCtx, treeUri, parentIdFor(entry.path), entry.path.substringAfterLast('/'))
+                val fileUri = SafTree.ensureFile(appCtx, treeUri, parentIdFor(entry.path), entry.path.substringAfterLast('/'))
                 appCtx.contentResolver.openOutputStream(fileUri, "wt")?.use { out ->
                     source.inputStream().buffered().use { it.copyTo(out) }
                 } ?: error("ファイルを開けませんでした")
             }
-            val manifestUri = ensureFile(appCtx, treeUri, folderId, MANIFEST_NAME)
+            val manifestUri = SafTree.ensureFile(appCtx, treeUri, folderId, MANIFEST_NAME)
             appCtx.contentResolver.openOutputStream(manifestUri, "wt")?.use { out ->
                 out.write(encodeManifest(entries).toByteArray(Charsets.UTF_8))
             } ?: error("ファイルを開けませんでした")
@@ -205,15 +166,15 @@ object ModelBackup {
             // The manifest sits either directly in the picked folder or
             // in the muse-echo-models subfolder.
             var folderId = rootId
-            if (children(appCtx, treeUri, rootId).none { it.name == MANIFEST_NAME && !it.isDir }) {
-                folderId = children(appCtx, treeUri, rootId)
+            if (SafTree.children(appCtx, treeUri, rootId).none { it.name == MANIFEST_NAME && !it.isDir }) {
+                folderId = SafTree.children(appCtx, treeUri, rootId)
                     .firstOrNull { it.name == FOLDER_NAME && it.isDir }?.docId
                     ?: return@withContext "控えが見つかりませんでした（$MANIFEST_NAME がありません）"
             }
-            val manifestChild = children(appCtx, treeUri, folderId)
+            val manifestChild = SafTree.children(appCtx, treeUri, folderId)
                 .firstOrNull { it.name == MANIFEST_NAME && !it.isDir }
                 ?: return@withContext "控えが見つかりませんでした（$MANIFEST_NAME がありません）"
-            val manifestText = appCtx.contentResolver.openInputStream(docUri(treeUri, manifestChild.docId))
+            val manifestText = appCtx.contentResolver.openInputStream(SafTree.docUri(treeUri, manifestChild.docId))
                 ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
                 ?: return@withContext "控えを読み取れませんでした"
             val entries = decodeManifest(manifestText)
@@ -229,7 +190,7 @@ object ModelBackup {
             val dirIdCache = mutableMapOf<String, String>()
             fun childId(parentPath: String, name: String, wantDir: Boolean): String? {
                 val parentId = if (parentPath.isEmpty()) folderId else dirIdCache[parentPath] ?: return null
-                return children(appCtx, treeUri, parentId).firstOrNull { it.name == name && it.isDir == wantDir }?.docId
+                return SafTree.children(appCtx, treeUri, parentId).firstOrNull { it.name == name && it.isDir == wantDir }?.docId
             }
             for (entry in entries) {
                 val segments = entry.path.split('/')
@@ -252,7 +213,7 @@ object ModelBackup {
                     ?: return@withContext "控えのファイルが見つかりませんでした（${entry.path}）"
                 val outFile = File(staging, entry.path)
                 outFile.parentFile?.mkdirs()
-                appCtx.contentResolver.openInputStream(docUri(treeUri, fileId))?.use { input ->
+                appCtx.contentResolver.openInputStream(SafTree.docUri(treeUri, fileId))?.use { input ->
                     outFile.outputStream().use { input.copyTo(it) }
                 } ?: return@withContext "控えのファイルが開けませんでした（${entry.path}）"
                 if (outFile.length() != entry.bytes) {

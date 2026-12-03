@@ -136,7 +136,6 @@ internal fun Blob(
     val sniffles by GadgetState.sniffles.collectAsStateWhileVisible()
     val nightLight by GadgetState.nightLight.collectAsStateWhileVisible()
     val sickBlanket by GadgetState.sickBlanket.collectAsStateWhileVisible()
-    val presenting by GadgetState.presenting.collectAsStateWhileVisible()
     val alerts by GadgetState.alerts.collectAsStateWhileVisible()
     val reminderDay by GadgetState.reminders.collectAsStateWhileVisible()
     val specialDays by GadgetState.specialDays.collectAsStateWhileVisible()
@@ -174,7 +173,6 @@ internal fun Blob(
 
     val state = rememberUpdatedState(Triple(quiet, speaking, talk))
     val reactionNow = rememberUpdatedState(reaction)
-    val glowNow = rememberUpdatedState(alertGlow)
     val musicOn = rememberUpdatedState(nowPlaying != null || laptopVibe.isNotEmpty())
     val timerSoon = rememberUpdatedState(timers.filter { it.kind == "timer" }.minOfOrNull { it.dueAtMs })
     val thinking = remember { object { var value = 0f } }
@@ -587,7 +585,6 @@ internal fun Blob(
             sm.noteIsReminders = false
             val prop = forced("prop")?.let { v -> HeldItem.entries.firstOrNull { it.name == v } }
                 ?: (if (forcedState == "HOURGLASS") HeldItem.HOURGLASS else null)
-                ?: presenting
                 ?: (if (react == Reaction.TEAR_PAGE) HeldItem.CALENDAR else null)
                 ?: held?.takeIf { it.untilMs > nowMs }?.item
                 ?: (if (runningTimer != null) HeldItem.HOURGLASS else null)

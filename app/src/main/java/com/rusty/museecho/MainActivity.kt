@@ -21,19 +21,15 @@ import com.rusty.museecho.gadget.Talk
 import com.rusty.museecho.protocol.Store
 import com.rusty.museecho.ui.MuseEchoApp
 import com.rusty.museecho.ui.UiActions
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    private var autoLaunched = false
     private var pendingTalk = false
-    private var retreatJob: Job? = null
 
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted && pendingTalk) startTalking()
@@ -63,7 +59,6 @@ class MainActivity : ComponentActivity() {
         // It needs no runtime permission — INTERNET and friends are
         // install-time and already declared — so it just starts here.
         com.rusty.museecho.dashboard.PhoneUpload.ensureStarted(this)
-        autoLaunched = intent?.getBooleanExtra(EXTRA_AUTO, false) == true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
@@ -86,11 +81,6 @@ class MainActivity : ComponentActivity() {
         autoBrightness()
         // Started at boot only to bring the service up from the foreground.
         if (intent?.getBooleanExtra(EXTRA_BOOT, false) == true) moveTaskToBack(true)
-    }
-
-    override fun onNewIntent(intent: android.content.Intent) {
-        super.onNewIntent(intent)
-        if (intent.getBooleanExtra(EXTRA_AUTO, false)) autoLaunched = true
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
@@ -164,24 +154,6 @@ class MainActivity : ComponentActivity() {
         visible = false
         getSharedPreferences("museecho", MODE_PRIVATE).edit().putBoolean("ui_in_front", false).apply()
         super.onPause()
-    }
-
-    /**
-     * When Muse pulled this app to the front (over whatever was on screen),
-     * step back once the screen has been idle for a while.
-     */
-    private fun watchForRetreat() {
-        lifecycleScope.launch {
-            combine(GadgetState.screen, GadgetState.talk, GadgetState.reply) { screen, talk, reply ->
-                // The reply is part of the key so a fresh reply restarts the countdown.
-                (screen is Screen.Idle && (talk == Talk.IDLE || talk == Talk.REPLIED || talk == Talk.ERROR)) to reply
-            }.collectLatest { (idle, _) ->
-                if (!idle || !autoLaunched) return@collectLatest
-                delay(RETREAT_AFTER_MS)
-                autoLaunched = false
-                moveTaskToBack(true)
-            }
-        }
     }
 
     /**
@@ -682,7 +654,6 @@ class MainActivity : ComponentActivity() {
             GadgetService.instance?.hub?.host = host
         }
 
-        private val emptyActions = kotlinx.coroutines.flow.MutableStateFlow(com.rusty.museecho.integrations.QuickActions.DEFAULTS)
         override fun quickActions() = GadgetState.quickNow
 
         override fun allDayQuickActions() = GadgetService.instance?.quickActions?.value?.value.orEmpty()
@@ -900,7 +871,6 @@ class MainActivity : ComponentActivity() {
 
         /** Why a boot-path start happened (a PreloadTiming.Entry name), set by BootReceiver. */
         const val EXTRA_ENTRY = "entry"
-        const val RETREAT_AFTER_MS = 60_000L
 
         @Volatile
         var visible = false
