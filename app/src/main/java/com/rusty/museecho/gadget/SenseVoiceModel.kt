@@ -87,12 +87,41 @@ object SenseVoiceModel {
         return "${model.length()}:${model.lastModified()}:${tokens.length()}:${tokens.lastModified()}"
     }
 
-    /** True when [dir]'s stamp file matches its current files (kept pure for tests). */
+    /**
+     * The current (v2) stamp for [dir] (round-10 lightweighting,
+     * item 7, see [ModelCheck]): the model file is represented by
+     * its PARTIAL fingerprint — size + SHA-256 of its head and tail
+     * chunks — so checking a stamp reads at most 2 MiB of the
+     * 239 MB file instead of trusting size/mtime alone, while the
+     * tokens file (small) keeps its size:mtime fingerprint. The
+     * full SHA-256 still runs in [ensureVerification] — right after
+     * a download and whenever no valid v2 stamp exists — and only
+     * that full check ever writes a stamp or deletes files.
+     */
+    fun stampV2Of(dir: File): String {
+        val model = File(dir, MODEL_FILE)
+        val tokens = File(dir, TOKENS_FILE)
+        val partial = ModelCheck.partialFingerprint(model.length()) { off, len -> sha256HexRange(model, off, len) }
+        return ModelCheck.STAMP_V2_PREFIX + partial + "|" + "${tokens.length()}:${tokens.lastModified()}"
+    }
+
+    /**
+     * True when [dir]'s stamp file proves its current files.
+     * A v2 stamp is judged by the partial check (see [stampV2Of]);
+     * a LEGACY stamp (the pre-v2 [stampOf] format) is NOT accepted
+     * here — per [ModelCheck.verdict] an unknown-format stamp means
+     * "run the full check once", never "corrupt": [verifiedIn]
+     * simply returns false, [ensureVerification] full-hashes, and
+     * on success writes a v2 stamp. Nothing is deleted on a stamp
+     * mismatch alone.
+     */
     fun verifiedIn(dir: File): Boolean {
         if (!presentIn(dir)) return false
         val stamp = File(dir, VERIFIED_FILE)
         if (!stamp.isFile) return false
-        return runCatching { stamp.readText().trim() }.getOrNull() == stampOf(dir)
+        val content = runCatching { stamp.readText().trim() }.getOrNull() ?: return false
+        if (!content.startsWith(ModelCheck.STAMP_V2_PREFIX)) return false
+        return runCatching { content == stampV2Of(dir) }.getOrDefault(false)
     }
 
     /**
@@ -120,12 +149,14 @@ object SenseVoiceModel {
         if (d == priv) return false
         val shadow = File(priv, VERIFIED_FILE)
         if (!shadow.isFile) return false
-        return runCatching { shadow.readText().trim() }.getOrNull() == stampOf(d)
+        val content = runCatching { shadow.readText().trim() }.getOrNull() ?: return false
+        if (!content.startsWith(ModelCheck.STAMP_V2_PREFIX)) return false
+        return runCatching { content == stampV2Of(d) }.getOrDefault(false)
     }
 
     /** Note a successful verification of [modelDir]'s files: stamp in place, shadow stamp when that is refused. */
     private fun writeStamp(context: Context, modelDir: File) {
-        val stamp = stampOf(modelDir)
+        val stamp = stampV2Of(modelDir)
         runCatching { File(modelDir, VERIFIED_FILE).writeText(stamp) }
         if (verifiedIn(modelDir)) return
         val priv = privateDir(context)
@@ -763,6 +794,23 @@ object SenseVoiceModel {
         if (from.renameTo(to)) return
         from.copyTo(to, overwrite = true)
         from.delete()
+    }
+
+    /** Lowercase hex SHA-256 of the [length] bytes of [file] at [offset] (the partial check's chunk hash). */
+    private fun sha256HexRange(file: File, offset: Long, length: Int): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        java.io.RandomAccessFile(file, "r").use { raf ->
+            raf.seek(offset)
+            val buf = ByteArray(minOf(64 * 1024, length))
+            var left = length
+            while (left > 0) {
+                val n = raf.read(buf, 0, minOf(buf.size, left))
+                if (n < 0) break
+                digest.update(buf, 0, n)
+                left -= n
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     /** Lowercase hex SHA-256 of [file], streamed so big files never sit in memory. */

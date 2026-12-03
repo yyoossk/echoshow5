@@ -193,10 +193,15 @@ class SttService : Service() {
         private fun payloadBytes(data: Bundle): ByteArray? {
             val shm = runCatching { data.getParcelable<SharedMemory>(SttProtocol.KEY_SHM) }.getOrNull()
             if (shm != null) {
+                // A pooled staging region is larger than its payload:
+                // KEY_SIZE says where the note ends (round-10, item
+                // 8). Without it the region is exactly the payload.
+                val declared = data.getInt(SttProtocol.KEY_SIZE, -1)
                 val bytes = runCatching {
                     val buf = shm.mapReadOnly()
                     try {
-                        ByteArray(buf.remaining()).also { buf.get(it) }
+                        val n = if (declared > 0) minOf(declared, buf.remaining()) else buf.remaining()
+                        ByteArray(n).also { buf.get(it) }
                     } finally {
                         SharedMemory.unmap(buf)
                     }

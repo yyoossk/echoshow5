@@ -36,8 +36,18 @@ object PreUpdateBackup {
         val dir = context.filesDir
         val payload = EchoBackup.collect(context, BuildConfig.VERSION_NAME)
         File(dir, fileName(System.currentTimeMillis())).writeText(payload)
-        val names = dir.list()?.toList().orEmpty()
-        pruneCandidates(names).forEach { runCatching { File(dir, it).delete() } }
+        // Prune through the shared retention policy (round-10,
+        // item 22, see ArchiveRetention): newest [KEEP] by
+        // modification time stay; only this feature's own archive
+        // names are ever candidates — the folder is filesDir, which
+        // also holds identity.json / pairing.json / sdk_token, and
+        // those names never match the archive predicate.
+        val entries = dir.listFiles()?.map { f ->
+            com.rusty.museecho.gadget.ArchiveRetention.Entry(f.name, f.lastModified())
+        }.orEmpty()
+        com.rusty.museecho.gadget.ArchiveRetention.toDelete(entries, KEEP) {
+            it.startsWith(PREFIX) && it.endsWith(".json")
+        }.forEach { runCatching { File(dir, it).delete() } }
         true
     }.getOrDefault(false)
 }

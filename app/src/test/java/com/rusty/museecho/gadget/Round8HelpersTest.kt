@@ -170,7 +170,7 @@ class Round8HelpersTest {
         File(dir, "model.int8.onnx").writeText("model-bytes")
         File(dir, "tokens.txt").writeText("tokens")
         assertFalse(SenseVoiceModel.verifiedIn(dir))
-        File(dir, SenseVoiceModel.VERIFIED_FILE).writeText(SenseVoiceModel.stampOf(dir))
+        File(dir, SenseVoiceModel.VERIFIED_FILE).writeText(SenseVoiceModel.stampV2Of(dir))
         assertTrue(SenseVoiceModel.verifiedIn(dir))
         File(dir, "model.int8.onnx").writeText("model-bytes-changed!")
         assertFalse(SenseVoiceModel.verifiedIn(dir))

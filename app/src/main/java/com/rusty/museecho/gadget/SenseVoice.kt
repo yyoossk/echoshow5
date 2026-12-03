@@ -170,7 +170,9 @@ object SenseVoice {
             // the audio for its chunk splitting.
             val prepared = AudioPrep.prepare(pcm16le, VoiceTrim.FRAME_SAMPLES, frameRms, NoiseCalibrator.speechFloor(ambient))
             val id = nextId.incrementAndGet()
-            val staged = stageAudio(ctx, SttProtocol.FILE_PREFIX + id + SttProtocol.FILE_SUFFIX, prepared.pcm)
+            // The one-shot path blocks until the reply, so it may
+            // ride the reusable staging region (round-10, item 8).
+            val staged = stageAudio(ctx, SttProtocol.FILE_PREFIX + id + SttProtocol.FILE_SUFFIX, prepared.pcm, reusable = true)
                 ?: return ""
             return try {
                 requestTranscript(ctx, id, staged, prepared.frameRms)
@@ -193,24 +195,83 @@ object SenseVoice {
      * before; a staged file whose message was never sent is removed
      * here instead of being left for the startup sweep.
      */
-    private class Staged(val shm: SharedMemory?, val file: File?) {
+    private class Staged(val shm: SharedMemory?, val file: File?, val pooled: Boolean = false, val sizeBytes: Int = 0) {
         fun fill(bundle: Bundle) {
             val s = shm
             val f = file
-            if (s != null) bundle.putParcelable(SttProtocol.KEY_SHM, s)
-            else if (f != null) bundle.putString(SttProtocol.KEY_PATH, f.absolutePath)
+            if (s != null) {
+                bundle.putParcelable(SttProtocol.KEY_SHM, s)
+                // A pooled region is bigger than the payload: say
+                // where the note ends (see SttProtocol.KEY_SIZE).
+                if (pooled) bundle.putInt(SttProtocol.KEY_SIZE, sizeBytes)
+            } else if (f != null) bundle.putString(SttProtocol.KEY_PATH, f.absolutePath)
         }
 
         fun close() {
+            if (pooled) {
+                // The reusable region is NOT closed: it goes back
+                // to the pool (see checkoutStaging/releaseStaging).
+                shm?.let { releaseStaging(it) }
+                return
+            }
             val s = shm
             if (s != null) runCatching { s.close() }
             else file?.delete()
         }
     }
 
-    /** Stage [bytes] under the cache name [fileName]; null when even the file staging failed. */
-    private fun stageAudio(ctx: Context, fileName: String, bytes: ByteArray): Staged? {
+    // -- The reusable staging region (round-10, item 8, see SttTransport) ------
+
+    /** The one preallocated staging region for this process; created on first use. */
+    private var stagingRegion: SharedMemory? = null
+
+    /** Whether [stagingRegion] is currently checked out by a one-shot request. */
+    private var stagingInUse = false
+
+    /**
+     * Check out the reusable region filled with [bytes], or null
+     * when it doesn't apply (in use, too big, creation failed) —
+     * the caller then takes the fresh-allocation path. Only the
+     * blocking one-shot path may check out (see [SttTransport]).
+     */
+    private fun checkoutStaging(bytes: ByteArray): Staged? {
+        synchronized(this) {
+            if (!SttTransport.reuseStaging(SttTransport.STAGING_CAPACITY_BYTES, bytes.size, stagingInUse)) return null
+            val region = stagingRegion ?: runCatching {
+                SharedMemory.create("stt-pool", SttTransport.STAGING_CAPACITY_BYTES)
+            }.getOrNull()?.also { stagingRegion = it } ?: return null
+            val filled = runCatching {
+                val buf = region.mapReadWrite()
+                try {
+                    buf.put(bytes)
+                } finally {
+                    SharedMemory.unmap(buf)
+                }
+                region.setProtect(OsConstants.PROT_READ)
+                true
+            }.getOrDefault(false)
+            if (!filled) return null
+            stagingInUse = true
+            return Staged(region, null, pooled = true, sizeBytes = bytes.size)
+        }
+    }
+
+    /** Hand a pooled region back: writable again, and no longer checked out. */
+    private fun releaseStaging(region: SharedMemory) {
+        synchronized(this) {
+            runCatching { region.setProtect(OsConstants.PROT_READ or OsConstants.PROT_WRITE) }
+            stagingInUse = false
+        }
+    }
+
+    /**
+     * Stage [bytes] under the cache name [fileName]; null when even
+     * the file staging failed. [reusable] (the blocking one-shot
+     * path only) first tries the pooled region (see [checkoutStaging]).
+     */
+    private fun stageAudio(ctx: Context, fileName: String, bytes: ByteArray, reusable: Boolean = false): Staged? {
         if (SttTransport.useSharedMemory(Build.VERSION.SDK_INT, bytes.size)) {
+            if (reusable) checkoutStaging(bytes)?.let { return it }
             val shm = runCatching {
                 val s = SharedMemory.create("stt", bytes.size)
                 val buf = s.mapReadWrite()

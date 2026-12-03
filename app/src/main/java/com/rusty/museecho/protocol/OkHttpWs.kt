@@ -19,7 +19,15 @@ class OkHttpWsConnector(private val userAgent: String) : WsConnector {
     // SharedHttp) so the link shares the app's one connection pool;
     // the ping interval and the no-read-timeout are this protocol's
     // own and are set exactly as before.
+    //
+    // Round-10 (item 17): the WebSocket gets its OWN dispatcher.
+    // The shared dispatcher's concurrency cap (2 running calls)
+    // must never be able to starve or delay the one long-lived
+    // connection the gadget link lives on, so the WS call runs on
+    // a default dispatcher of its own; only the connection pool
+    // (and its keep-alive) is shared, as before.
     private val client = com.rusty.museecho.gadget.SharedHttp.base.newBuilder()
+        .dispatcher(okhttp3.Dispatcher())
         .pingInterval(20, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .build()

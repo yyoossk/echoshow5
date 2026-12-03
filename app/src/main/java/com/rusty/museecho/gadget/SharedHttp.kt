@@ -19,6 +19,44 @@ import java.util.concurrent.TimeUnit
  */
 object SharedHttp {
 
+    // -- Concurrency cap (round-10 lightweighting, item 17) ----------------
+    //
+    // The shared dispatcher now runs at most [MAX_REQUESTS] calls
+    // at once: on the Echo's four slow cores a burst of parallel
+    // fetches (weather + news + covers + hub polls landing
+    // together) mostly contended with itself, and each extra
+    // in-flight call is buffers and a TLS state the 1 GB device
+    // pays for. Excess calls QUEUE in the dispatcher — they do not
+    // fail — and run as slots free. On a low-RAM device the
+    // per-host cap also drops to 1 (see [install]), so one host's
+    // burst can't take both slots.
+    //
+    // The link's WebSocket does NOT ride this dispatcher (see
+    // protocol/OkHttpWs): it carries its own, so the cap can never
+    // starve or queue behind the long-lived connection that the
+    // whole gadget link depends on. The connection POOL is still
+    // shared, exactly as round 6 arranged.
+
+    /** Most calls the shared dispatcher runs at once; the rest queue. */
+    const val MAX_REQUESTS = 2
+
+    /** Per-host cap on a low-RAM device (the OkHttp default of 5 stands otherwise). */
+    const val LOW_RAM_MAX_PER_HOST = 1
+
+    /** The per-host cap for a device reporting [lowRam] (pure, unit-tested). */
+    fun maxRequestsPerHost(lowRam: Boolean): Int =
+        if (lowRam) LOW_RAM_MAX_PER_HOST else 5
+
+    /**
+     * Apply the device-dependent half of the cap (called once from
+     * the service's startup, like [AppExecutors.install]): the
+     * per-host limit follows the device's low-RAM flag. The overall
+     * [MAX_REQUESTS] cap is set on the dispatcher at build time.
+     */
+    fun install(lowRam: Boolean) {
+        runCatching { base.dispatcher.maxRequestsPerHost = maxRequestsPerHost(lowRam) }
+    }
+
     /** The shared base: default timeouts, the pool and dispatcher everyone derives from. */
     /**
      * How long the shared pool holds an idle connection (round-8
@@ -34,6 +72,7 @@ object SharedHttp {
 
     /** The shared base: default timeouts, the pool and dispatcher everyone derives from. */
     val base: OkHttpClient = OkHttpClient.Builder()
+        .dispatcher(okhttp3.Dispatcher().apply { maxRequests = MAX_REQUESTS })
         .connectionPool(
             okhttp3.ConnectionPool(
                 5,

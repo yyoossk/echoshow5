@@ -36,6 +36,13 @@
  *     (17 audit), fit() is memoised on viewport size (23), and
  *     shapeWeatherAsync agrees with shapeWeather (26), and the
  *     weather icons are inline SVG, not emoji or external images (18).
+ *   - round 10: preconnect hints for the fetch origins are added once
+ *     after the first dash show (11), radar init/scheduler registration
+ *     is deferred until openRadar (13), weather and news fetches are
+ *     conditional (ETag stored per URL, If-None-Match sent, a 304 is
+ *     never parsed and keeps the current display) (10), and the
+ *     equalizer is fully stopped on screens that do not show it and
+ *     resumes when the user navigates back (14).
  * Exits non-zero on the first failed assertion.
  */
 "use strict";
@@ -123,7 +130,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const { dom } = makeDom("{}");
     const w = dom.window;
     await sleep(300);
-    for (const fn of ["show", "tick", "loadWeather", "loadNews", "parseNews", "parseNewsAsync", "newsWorkerMain", "setScreenOff", "loadRadar", "openRadar", "waveLoop", "afterFirstPaint", "pauseAllPlayers", "schedEvery", "eqSync", "shapeWeather", "shapeWeatherAsync", "weatherWorkerMain", "radarTileKeep", "fit"]) {
+    for (const fn of ["show", "tick", "loadWeather", "loadNews", "parseNews", "parseNewsAsync", "newsWorkerMain", "setScreenOff", "loadRadar", "openRadar", "waveLoop", "afterFirstPaint", "pauseAllPlayers", "schedEvery", "eqSync", "shapeWeather", "shapeWeatherAsync", "weatherWorkerMain", "radarTileKeep", "fit", "addPreconnects", "condHeadersFor", "condStore", "condFetch", "radarEnsureInit"]) {
       assert(typeof w[fn] === "function", "window." + fn + " is a function");
     }
     assert(typeof w.__museLive === "function", "window.__museLive is a function");
@@ -393,6 +400,137 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     w.__setScreenOff(false);
     await sleep(750);
     assert(runs > atOff, "test job resumes when the screen returns (runs: " + runs + ")");
+    dom.window.close();
+  }
+
+  // --- round 10 (11): preconnect hints are added after first dash show ---
+  {
+    const { dom } = makeDom("{}");
+    const w = dom.window;
+    await sleep(300);
+    const links = [...w.document.querySelectorAll('link[rel="preconnect"]')];
+    const hrefs = links.map((l) => l.getAttribute("href"));
+    assert(links.length === w.PRECONNECT_ORIGINS.length, "preconnect links added for every fetch origin (got " + links.length + ")");
+    for (const want of ["https://api.open-meteo.com", "https://api.rss2json.com", "https://api.allorigins.win", "https://api.codetabs.com", "https://api.rainviewer.com", "https://tilecache.rainviewer.com", "https://cyberjapandata.gsi.go.jp"]) {
+      assert(hrefs.includes(want), "preconnect covers " + want);
+    }
+    w.addPreconnects();
+    assert(w.document.querySelectorAll('link[rel="preconnect"]').length === links.length, "preconnect is added only once");
+    dom.window.close();
+  }
+
+  // --- round 10 (13): radar init is deferred until first open ---
+  {
+    const { dom } = makeDom("{}");
+    const w = dom.window;
+    await sleep(300);
+    assert(w.radarInitDone === false, "radar is not initialised at page load (round 10-13)");
+    assert(!w.schedJobs.radar, "radar scheduler job is not registered at page load (round 10-13)");
+    w.openRadar();
+    assert(w.radarInitDone === true, "openRadar runs the lazy radar init (round 10-13)");
+    assert(!!w.schedJobs.radar, "radar scheduler job is registered on first open (round 10-13)");
+    assert(w.document.getElementById("radar").classList.contains("on"), "openRadar still shows the radar screen");
+    dom.window.close();
+  }
+
+  // --- round 10 (10): weather fetch is conditional; a 304 keeps the display ---
+  {
+    const { dom } = makeDom("{}");
+    const w = dom.window;
+    await sleep(300);
+    const wxFixture = {
+      current: { temperature_2m: 21.4, relative_humidity_2m: 55, weather_code: 0 },
+      daily: { weather_code: [0], temperature_2m_max: [25.6], temperature_2m_min: [15.2] },
+      hourly: { time: [], temperature_2m: [], weather_code: [], precipitation_probability: [] },
+    };
+    const calls = [];
+    let jsonCalls = 0;
+    w.fetch = (url, opts) => {
+      const u = String(url);
+      if (!u.includes("api.open-meteo.com")) return Promise.reject(new Error("offline in smoke test"));
+      calls.push({ url: u, headers: (opts && opts.headers) || {} });
+      if (calls.length === 1) {
+        return Promise.resolve({ ok: true, status: 200,
+          headers: { get: (h) => (h === "ETag" ? '"wx1"' : null) },
+          json: () => { jsonCalls++; return Promise.resolve(wxFixture); } });
+      }
+      return Promise.resolve({ ok: false, status: 304,
+        headers: { get: () => null },
+        json: () => { jsonCalls++; return Promise.reject(new Error("304 has no body")); } });
+    };
+    w.loadWeather();
+    await sleep(100);
+    assert(w.document.getElementById("wx-temp").textContent === "21°", "weather 200 renders the temperature (round 10-10)");
+    const wxUrl = calls[0] && calls[0].url;
+    assert(w.condValidators[wxUrl] && w.condValidators[wxUrl].etag === '"wx1"', "weather ETag is stored per URL (round 10-10)");
+    w.loadWeather();
+    await sleep(100);
+    assert(calls.length === 2 && calls[1].headers["If-None-Match"] === '"wx1"', "second weather fetch sends If-None-Match (round 10-10)");
+    assert(jsonCalls === 1, "a weather 304 body is never parsed (round 10-10)");
+    assert(w.document.getElementById("wx-temp").textContent === "21°", "a weather 304 keeps the current display (round 10-10)");
+    dom.window.close();
+  }
+
+  // --- round 10 (10): news fetch is conditional; a 304 keeps the list ---
+  {
+    const { dom } = makeDom("{}");
+    const w = dom.window;
+    await sleep(300);
+    w.store.newsCats = [{ label: "全体", src: "Yahoo!ニュース", url: "https://news.yahoo.co.jp/rss/topics/top-picks.xml" }];
+    w.newsCat = w.store.newsCats[0].url;
+    w.buildNewsTabs();
+    const calls = [];
+    let jsonCalls = 0;
+    w.fetch = (url, opts) => {
+      const u = String(url);
+      if (!u.includes("api.rss2json.com")) return Promise.reject(new Error("offline in smoke test"));
+      calls.push({ url: u, headers: (opts && opts.headers) || {} });
+      if (calls.length === 1) {
+        return Promise.resolve({ ok: true, status: 200,
+          headers: { get: (h) => (h === "ETag" ? '"n1"' : null) },
+          json: () => { jsonCalls++; return Promise.resolve({ status: "ok", items: [{ title: "見出し1", link: "https://example.com/1" }] }); } });
+      }
+      return Promise.resolve({ ok: false, status: 304,
+        headers: { get: () => null },
+        json: () => { jsonCalls++; return Promise.reject(new Error("304 has no body")); } });
+    };
+    w.loadNews();
+    await sleep(100);
+    assert(w.document.getElementById("news-list").textContent.includes("見出し1"), "news 200 renders the headline (round 10-10)");
+    w.newsCache = {}; // the 30-min scheduler clears the cache before reloading
+    w.loadNews();
+    await sleep(100);
+    assert(calls.length === 2 && calls[1].headers["If-None-Match"] === '"n1"', "second news fetch sends the stored ETag (round 10-10)");
+    assert(jsonCalls === 1, "a news 304 body is never parsed (round 10-10)");
+    assert(w.document.getElementById("news-list").textContent.includes("見出し1"), "a news 304 keeps the current list on screen (round 10-10)");
+    assert(!w.document.getElementById("news-list").textContent.includes("取得できませんでした"), "a news 304 is not shown as an error (round 10-10)");
+    dom.window.close();
+  }
+
+  // --- round 10 (14): the equalizer stops on screens that do not show it ---
+  {
+    const { dom } = makeDom("{}");
+    const w = dom.window;
+    await sleep(300);
+    assert(html.includes("body.eqoff .eq i"), "eqoff CSS is in the page (round 10-14)");
+    const fpEl = w.document.getElementById("fplayer");
+    let pausedStubbed = true;
+    try { Object.defineProperty(fpEl, "paused", { configurable: true, get: () => false }); }
+    catch (e) { pausedStubbed = false; }
+    fpEl.src = "https://example.com/track.mp3";
+    w.eqSync();
+    if (pausedStubbed) {
+      assert(!w.document.body.classList.contains("eqstop"), "eq runs while the file player is playing (round 10-14 setup)");
+      assert(!w.document.body.classList.contains("eqoff"), "eq is allowed on the dash (now-playing eq) (round 10-14)");
+      w.show("radio");
+      assert(w.document.body.classList.contains("eqoff"), "eq stops when the user navigates to the radio screen while a file plays (round 10-14)");
+      w.show("music");
+      assert(!w.document.body.classList.contains("eqoff"), "eq resumes on the music screen (round 10-14)");
+      w.show("dash");
+      assert(!w.document.body.classList.contains("eqoff"), "eq resumes back on the dash (round 10-14)");
+    } else {
+      assert(w.document.body.classList.contains("eqoff"), "eq is off-screen stopped while silent (round 10-14)");
+    }
     dom.window.close();
   }
 

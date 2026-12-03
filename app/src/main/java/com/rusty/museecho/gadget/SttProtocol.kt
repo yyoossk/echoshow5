@@ -68,6 +68,17 @@ object SttProtocol {
      */
     const val KEY_FRAME_RMS = "frame_rms"
 
+    /**
+     * The payload's byte count inside a shared-memory region
+     * (round-10 lightweighting, item 8): a fresh region is exactly
+     * the payload's size, but the reusable one-shot staging region
+     * is a fixed capacity — this key says how many of its bytes are
+     * the note. Additive: a message without it (every pre-round-10
+     * shape, and every fresh region) is read to the region's end,
+     * exactly as before.
+     */
+    const val KEY_SIZE = "size"
+
     /** Cache-file name prefix for the PCM handed to the :stt process. */
     const val FILE_PREFIX = "stt-note-"
     const val FILE_SUFFIX = ".pcm"

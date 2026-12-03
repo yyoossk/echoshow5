@@ -31,6 +31,47 @@ object HttpCachePolicy {
     const val CACHE_BYTES = 10L * 1024 * 1024
     const val DIR_NAME = "http-cache"
 
+    /**
+     * Oldest a cached entry may be served (round-10 lightweighting,
+     * item 23): 7 days. OkHttp's [Cache] evicts by SIZE only — an
+     * origin that sends `max-age=31536000` (or an Expires a year
+     * out) would otherwise keep an entry servable for a year inside
+     * the 10 MB. The cap is therefore enforced on the way IN:
+     * [CachedHttp]'s network interceptor rewrites every stored
+     * response's Cache-Control through [capMaxAge], so no entry is
+     * ever FRESH for longer than this; past it, OkHttp treats the
+     * entry as stale and revalidates (ETag / Last-Modified) before
+     * serving, and a changed body replaces it. Entries are not
+     * deleted by age — deletion is still the size cap's job — but
+     * an entry older than 7 days is never served unverified.
+     */
+    const val MAX_AGE_SECONDS = 7L * 24 * 3600
+
+    /**
+     * [cacheControl] with its max-age capped at [MAX_AGE_SECONDS]:
+     * a missing max-age gains one, a larger one is rewritten, a
+     * smaller one is left alone; other directives pass through.
+     * Pure and unit-tested.
+     */
+    fun capMaxAge(cacheControl: String?): String {
+        val cap = "max-age=$MAX_AGE_SECONDS"
+        if (cacheControl.isNullOrBlank()) return cap
+        val parts = cacheControl.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        var sawMaxAge = false
+        val out = parts.map { part ->
+            val eq = part.indexOf('=')
+            val name = if (eq >= 0) part.substring(0, eq).trim() else part
+            if (name.equals("max-age", ignoreCase = true)) {
+                sawMaxAge = true
+                val value = if (eq >= 0) part.substring(eq + 1).trim().toLongOrNull() else null
+                if (value != null && value <= MAX_AGE_SECONDS) part else cap
+            } else {
+                part
+            }
+        }
+        return if (sawMaxAge) out.joinToString(", ") else (out + cap).joinToString(", ")
+    }
+
     /** Query parameter names that mark a request as credential-carrying. */
     val TOKEN_PARAMS = setOf("token", "k", "key", "api_key", "apikey", "access_token")
 
@@ -62,6 +103,17 @@ object CachedHttp {
                 val dir = File(context.applicationContext.cacheDir, HttpCachePolicy.DIR_NAME)
                 val b = SharedHttp.base.newBuilder()
                     .cache(Cache(dir, HttpCachePolicy.CACHE_BYTES))
+                    // Age cap (round-10, item 23, see HttpCachePolicy):
+                    // a NETWORK interceptor, so it rewrites the
+                    // response exactly as it comes off the wire —
+                    // before the cache stores it — capping how long
+                    // the stored copy may be served as fresh.
+                    .addNetworkInterceptor { chain ->
+                        val response = chain.proceed(chain.request())
+                        response.newBuilder()
+                            .header("Cache-Control", HttpCachePolicy.capMaxAge(response.header("Cache-Control")))
+                            .build()
+                    }
                     .addInterceptor { chain ->
                         val req = chain.request()
                         // Credential-carrying requests bypass the cache

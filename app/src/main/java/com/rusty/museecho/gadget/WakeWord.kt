@@ -302,6 +302,11 @@ class WakeWord(
         // The input-side segment gate (round-7, item 2): holds its
         // own pre-roll and decides what reaches the recogniser.
         val segmentGate = SpeechSegmentGate()
+        // Silence batching into the recogniser (round-10, item 5,
+        // see SilenceBatcher): consecutive pure-silence frames the
+        // gate passes are combined into fewer acceptWaveForm calls;
+        // speech frames keep the per-frame path.
+        val silenceBatcher = SilenceBatcher()
         // The handoff ring (see recentAudio): the last ~1 s heard,
         // whatever the gate did with it.
         val recent = ChunkRing(RECENT_CHUNKS, chunk.size)
@@ -432,13 +437,34 @@ class WakeWord(
                     // The gate just opened on sustained speech:
                     // start a fresh utterance; the flushed frames
                     // carry the pre-roll, so the onset is whole.
+                    // Any silence batched before the reset belongs
+                    // to the discarded recogniser state: drop it.
+                    silenceBatcher.clear()
                     currentRec().reset()
                 }
                 preRoll.clear()
                 // Only finished utterances count (partial results are guesses that change as you speak),
                 // and only when Vosk is sure of every word of the phrase.
+                // Feeding goes through the silence batcher (round-10,
+                // item 5): a frame whose own level sits under the
+                // gate's bar is pure silence for this purpose — the
+                // same classification the gate itself used.
                 var accepted = false
-                for (f in feedFrames) accepted = currentRec().acceptWaveForm(f, f.size)
+                for (f in feedFrames) {
+                    val silent = rms(f, f.size) < bar
+                    for (out in silenceBatcher.offer(f, f.size, silent)) {
+                        accepted = currentRec().acceptWaveForm(out, out.size)
+                    }
+                }
+                if (!segmentGate.open) {
+                    // The gate closed on this frame: flush the held
+                    // tail now so the recogniser's endpointing sees
+                    // the utterance's whole silence before the
+                    // result is read below.
+                    for (out in silenceBatcher.drain()) {
+                        accepted = currentRec().acceptWaveForm(out, out.size)
+                    }
+                }
                 if (!accepted) continue
                 val json = currentRec().result
                 val text = textOf(json, "text").trim()
@@ -478,6 +504,7 @@ class WakeWord(
                 }
                 if (heard) {
                     segmentGate.reset()
+                    silenceBatcher.clear()
                     currentRec().reset()
                     // Park the microphone for the note recorder
                     // (round-5 lightweighting): stop it but don't

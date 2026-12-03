@@ -251,6 +251,36 @@ object DashboardWebViewHolder {
         wv.post { runCatching { wv.evaluateJavascript("if (window.__setDashActive) __setDashActive($active)", null) } }
     }
 
+    /**
+     * Pause/resume the WebView's timers (round-10 lightweighting,
+     * item 9): while the dashboard is not displayed — another root
+     * screen in front (the view is about to be destroyed anyway;
+     * this covers the gap), or the activity stopped with the
+     * screen off — the page's JS timers, animations and rAF stop
+     * burning CPU on a page nobody can see. [android.webkit.WebView.pauseTimers]
+     * is process-wide for WebViews; that is safe here because the
+     * only other WebView (the article viewer's) is never on screen
+     * at the same time as a hidden dashboard needs its timers.
+     * onPause/onResume ride along so the renderer also drops its
+     * own work; the page's state (DOM, storage, scroll) is kept —
+     * only its clocks stop. Null-checked throughout: since round 9
+     * the view is created lazily and may not exist yet.
+     */
+    fun setTimersPaused(paused: Boolean) {
+        val wv = webView ?: return
+        wv.post {
+            runCatching {
+                if (paused) {
+                    wv.onPause()
+                    wv.pauseTimers()
+                } else {
+                    wv.onResume()
+                    wv.resumeTimers()
+                }
+            }
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     fun get(context: Context): WebView {
         webView?.let { return it }
@@ -418,11 +448,33 @@ fun DashboardScreen() {
         // (and, the muse screen being in front, the holder is about
         // to destroy the view entirely — see IntegratedRoot).
         DashboardWebViewHolder.setPageActive(true)
+        DashboardWebViewHolder.setTimersPaused(false)
         onDispose {
             DashboardWebViewHolder.setPageActive(false)
+            DashboardWebViewHolder.setTimersPaused(true)
             DashboardWebViewHolder.fileChooserStarter = null
             com.rusty.museecho.dashboard.PhoneUpload.folderPickerStarter = null
         }
+    }
+
+    // Screen off / activity stopped (round-10, item 9): the
+    // dashboard may stay composed while the display sleeps (the
+    // Echo sits on its home screen all night) — pause the page's
+    // timers for exactly that span and resume them on STARTED.
+    // The lifecycle is the activity's, and this composable only
+    // exists while the dashboard is the front root, so STARTED
+    // here always means "dashboard displayed again".
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> DashboardWebViewHolder.setTimersPaused(true)
+                androidx.lifecycle.Lifecycle.Event.ON_START -> DashboardWebViewHolder.setTimersPaused(false)
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     // Deferred WebView creation (round-9 lightweighting, item 4):
@@ -446,6 +498,11 @@ fun DashboardScreen() {
     // wake word listening over music (or silent on the home screen).
     LaunchedEffect(webView) {
         val wv = webView ?: return@LaunchedEffect
+        // A (re)created view starts with timers running; make that
+        // explicit (round-10, item 9) so a pause recorded against
+        // its destroyed predecessor can't stick to it — pauseTimers
+        // is process-wide.
+        DashboardWebViewHolder.setTimersPaused(false)
         // A pager tap on the muse-echo screen may have asked for a page
         // mode before this screen (re)composed; apply it once the page
         // is up. After a WebView recreation (the holder destroys the

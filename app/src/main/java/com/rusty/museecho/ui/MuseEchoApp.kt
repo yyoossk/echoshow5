@@ -534,15 +534,66 @@ fun MuseEchoApp(actions: UiActions, autoOpenSetup: Boolean = true) {
     }
 }
 
+/**
+ * The home screen's clock island (round-10 lightweighting, item 20):
+ * the greeting, the date, the clock face, the weather line and the
+ * glance line, extracted from [IdleFace] into a composable that
+ * reads the shared per-second tick ([rememberNow]) ITSELF. Before
+ * this, IdleFace read the tick at its top level, so every second
+ * recomposed the entire home screen — the blob and its room, the
+ * friend layer, the cards — to change a minute-resolution clock.
+ * Now the tick's recomposition is scoped to this header; the rest
+ * of the home screen recomposes only when its own state changes.
+ * Everything rendered, and every gesture on the clock (tap for the
+ * time pad, 3 s hold for cleaning mode), is exactly as before.
+ */
+@Composable
+private fun HomeClockHeader(hasNote: Boolean, glanceText: String, glanceUntilMs: Long) {
+    val now = rememberNow()
+    val faceName by GadgetState.clockFace.collectAsStateWhileVisible()
+    // "Good evening, Rusty" and the date, set above the clock.
+    val looks by GadgetState.looks.collectAsStateWhileVisible()
+    val weather by GadgetState.weather.collectAsStateWhileVisible()
+    val hourNow = java.util.Calendar.getInstance().apply { time = now }.get(java.util.Calendar.HOUR_OF_DAY)
+    val greeting = when (hourNow) { in 5..11 -> "おはようございます"; in 12..16 -> "こんにちは"; in 17..21 -> "こんばんは"; else -> "こんばんは" }
+    val who = looks.userName.trim()
+    Text(if (hourNow in 5..21) { if (who.isEmpty()) greeting else "$greeting、${who}さん" } else "$greeting 🌙", color = Palette.ink, fontSize = if (hasNote) 17.sp else 20.sp,
+        fontWeight = FontWeight.Medium)
+    Text(SimpleDateFormat("M月d日（E）", Locale.JAPANESE).format(now), color = Palette.amber.copy(alpha = 0.85f), fontSize = 12.sp,
+        letterSpacing = 2.sp, modifier = Modifier.padding(bottom = 4.dp))
+    // Hold the clock for 3 seconds: the screen ignores touches for 30, so it can be wiped.
+    ClockFaceView(ClockFace.of(faceName), now, compact = hasNote, modifier = Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            // A quick tap opens the timer / alarm pad; holding 3 s starts cleaning mode.
+            val letGo = withTimeoutOrNull(CLEAN_HOLD_MS) { if (waitForUpOrCancellation() != null) 1 else 0 }
+            when (letGo) {
+                null -> GadgetState.startCleaning(CLEAN_SECONDS)
+                1 -> GadgetState.setTimePad(true)
+                else -> {}
+            }
+        }
+    })
+    if (faceName != ClockFace.CLASSIC.name) Spacer(Modifier.height(8.dp))
+    weather?.let { w ->
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+            WeatherIcon(skyOf(w.summary, hourNow !in 7..18), 28.dp)
+            Text("  ${Weather.toC(w.tempF)}° ${Weather.summaryJa(w.summary)}  ·  最高 ${Weather.toC(w.highF)}° 最低 ${Weather.toC(w.lowF)}°", color = Palette.ink.copy(alpha = 0.85f), fontSize = 17.sp)
+        }
+    }
+    val line = glanceText.takeIf { glanceUntilMs == 0L || now.time < glanceUntilMs }.orEmpty()
+    if (line.isNotEmpty()) {
+        Text(line, color = Palette.amber, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 2.dp))
+    }
+}
 @Composable
 private fun IdleFace(actions: UiActions) {
     val link by GadgetState.link.collectAsStateWhileVisible()
     val name by GadgetState.museName.collectAsStateWhileVisible()
-    val now = rememberNow()
 
     val note by actions.notes().collectAsStateWhileVisible()
     val glanceLine by actions.glance().collectAsStateWhileVisible()
-    val weather by GadgetState.weather.collectAsStateWhileVisible()
     val hasNote = (note.items.isNotEmpty() || note.title.isNotEmpty()) && !rememberGuest()
     // Where the screen was last tapped, in the blob's own coordinates, so its eyes can look there.
     var rowCoords by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
@@ -650,41 +701,9 @@ private fun IdleFace(actions: UiActions) {
         }
         Spacer(Modifier.width(if (hasNote) 20.dp else 36.dp))
         Column(Modifier.weight(1f)) {
-            val faceName by GadgetState.clockFace.collectAsStateWhileVisible()
-            // "Good evening, Rusty" and the date, set above the clock.
-            val looks by GadgetState.looks.collectAsStateWhileVisible()
-            val hourNow = java.util.Calendar.getInstance().apply { time = now }.get(java.util.Calendar.HOUR_OF_DAY)
-            val greeting = when (hourNow) { in 5..11 -> "おはようございます"; in 12..16 -> "こんにちは"; in 17..21 -> "こんばんは"; else -> "こんばんは" }
-            val who = looks.userName.trim()
-            Text(if (hourNow in 5..21) { if (who.isEmpty()) greeting else "$greeting、${who}さん" } else "$greeting 🌙", color = Palette.ink, fontSize = if (hasNote) 17.sp else 20.sp,
-                fontWeight = FontWeight.Medium)
-            Text(SimpleDateFormat("M月d日（E）", Locale.JAPANESE).format(now), color = Palette.amber.copy(alpha = 0.85f), fontSize = 12.sp,
-                letterSpacing = 2.sp, modifier = Modifier.padding(bottom = 4.dp))
-            // Hold the clock for 3 seconds: the screen ignores touches for 30, so it can be wiped.
-            ClockFaceView(ClockFace.of(faceName), now, compact = hasNote, modifier = Modifier.pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    // A quick tap opens the timer / alarm pad; holding 3 s starts cleaning mode.
-                    val letGo = withTimeoutOrNull(CLEAN_HOLD_MS) { if (waitForUpOrCancellation() != null) 1 else 0 }
-                    when (letGo) {
-                        null -> GadgetState.startCleaning(CLEAN_SECONDS)
-                        1 -> GadgetState.setTimePad(true)
-                        else -> {}
-                    }
-                }
-            })
-            if (faceName != ClockFace.CLASSIC.name) Spacer(Modifier.height(8.dp))
-            weather?.let { w ->
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                    WeatherIcon(skyOf(w.summary, hourNow !in 7..18), 28.dp)
-                    Text("  ${Weather.toC(w.tempF)}° ${Weather.summaryJa(w.summary)}  ·  最高 ${Weather.toC(w.highF)}° 最低 ${Weather.toC(w.lowF)}°", color = Palette.ink.copy(alpha = 0.85f), fontSize = 17.sp)
-                }
-            }
-            val line = glanceLine.text.takeIf { glanceLine.untilMs == 0L || now.time < glanceLine.untilMs }.orEmpty()
-            if (line.isNotEmpty()) {
-                Text(line, color = Palette.amber, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp))
-            }
+            // The clock island (round-10, item 20, see HomeClockHeader):
+            // the tick now recomposes only that header, not the whole home screen.
+            HomeClockHeader(hasNote = hasNote, glanceText = glanceLine.text, glanceUntilMs = glanceLine.untilMs)
             Spacer(Modifier.height(10.dp))
             // The how-to line fills the space only when there are no chips there.
             val internetUp by WatchState.internet.collectAsStateWhileVisible()
@@ -1395,7 +1414,15 @@ private fun HistoryPanel(actions: UiActions, onClose: () -> Unit) {
             if (items.isEmpty()) Body("まだ何もありません。", Palette.muted)
             // As a chat: what you said on the right, Pixel's answers on the left, days as little pills.
             LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(rows, key = { it.key }) { row ->
+                // Day pills and exchange rows are different kinds
+                // sharing one list (round-10, item 21): contentType
+                // lets Compose reuse each kind's slots for its own.
+                items(rows, key = { it.key }, contentType = { row ->
+                    when (row) {
+                        is HistoryRow.Day -> "day"
+                        is HistoryRow.Entry -> "entry"
+                    }
+                }) { row ->
                     when (row) {
                         is HistoryRow.Day -> Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                             Text(row.label, color = Palette.muted, fontSize = 12.sp, modifier = Modifier.glass(RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 4.dp))

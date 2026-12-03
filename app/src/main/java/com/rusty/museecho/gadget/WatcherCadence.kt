@@ -44,4 +44,36 @@ object WatcherCadence {
     /** The delay a watcher takes: its normal cadence, or the quiet-hours re-check while quiet. */
     fun delayFor(quiet: Boolean, normalMs: Long): Long =
         if (quiet) minOf(normalMs, QUIET_POLL_MS) else normalMs
+
+    // -- Shared schedule grid (round-10 lightweighting, item 15) ----------------
+    //
+    // The cadences above stay exactly as round 6 set them; what
+    // changes is the PHASE. Each watcher used to sleep a fixed
+    // cadence after each poll, so its phase was wherever its first
+    // (staggered) start happened to land, and poll durations slowly
+    // drifted it further — the watchers woke at unrelated moments
+    // all day. Now a watcher's delay runs to the next boundary of
+    // a grid shared by every watcher: multiples of its own cadence
+    // since the epoch. A 4-minute and a 5-minute watcher therefore
+    // share every 20-minute boundary, a 1-minute watcher lands on
+    // every minute, and wakeups batch onto the same instants
+    // instead of scattering. A poll that overruns a boundary simply
+    // targets the next one — no catch-up burst, and the effective
+    // rate never exceeds the cadence.
+
+    /**
+     * Delay from [nowMs] to the next grid boundary for a watcher
+     * with cadence [cadenceMs]: in (0, cadenceMs] — a caller
+     * exactly ON a boundary waits a full cadence, never zero (a
+     * zero delay would spin the loop). Pure and unit-tested.
+     */
+    fun gridDelayMs(nowMs: Long, cadenceMs: Long): Long {
+        if (cadenceMs <= 0L) return 0L
+        val rem = ((nowMs % cadenceMs) + cadenceMs) % cadenceMs
+        return if (rem == 0L) cadenceMs else cadenceMs - rem
+    }
+
+    /** The grid delay, or the quiet-hours re-check while quiet (the [delayFor] contract, on-grid). */
+    fun gridDelayFor(nowMs: Long, quiet: Boolean, normalMs: Long): Long =
+        if (quiet) minOf(normalMs, QUIET_POLL_MS) else gridDelayMs(nowMs, normalMs)
 }

@@ -1,8 +1,6 @@
 package com.rusty.museecho.integrations
 
-import com.rusty.museecho.gadget.AppExecutors
 import java.io.File
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -98,8 +96,15 @@ open class JsonFileState<T>(private val file: File, private val serializer: kotl
     @Volatile
     private var dirty = false
 
-    /** The pending coalesced write on the shared scheduler, if one is scheduled. */
-    private var pendingWrite: java.util.concurrent.ScheduledFuture<*>? = null
+    /**
+     * This store's key in the ONE shared write coalescer
+     * (round-10 lightweighting, item 16, see
+     * [com.rusty.museecho.gadget.WriteCoalescer]): every store
+     * registers its pending write there, so a burst across stores
+     * costs a single timer wakeup that flushes all of them, instead
+     * of one scheduled task per store.
+     */
+    private val coalescerKey: String get() = file.absolutePath
 
     init {
         register(this)
@@ -125,19 +130,17 @@ open class JsonFileState<T>(private val file: File, private val serializer: kotl
         val next = transform(_value.value)
         _value.value = next
         dirty = true
-        if (pendingWrite == null) {
-            pendingWrite = AppExecutors.scheduler.schedule({
-                flush()
-            }, WRITE_DEBOUNCE_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
-        }
+        // Register with the shared coalescer (round-10, item 16):
+        // re-registering the same key just replaces the action —
+        // the write still encodes whatever is current when it runs.
+        com.rusty.museecho.gadget.WriteCoalescer.shared.schedule(coalescerKey, WRITE_DEBOUNCE_MS) { flush() }
         return next
     }
 
     /** Write the current value to the file now, if it is newer than the file. */
     @Synchronized
     fun flush() {
-        pendingWrite?.cancel(false)
-        pendingWrite = null
+        com.rusty.museecho.gadget.WriteCoalescer.shared.cancel(coalescerKey)
         if (!dirty) return
         dirty = false
         val snapshot = _value.value

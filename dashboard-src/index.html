@@ -258,6 +258,10 @@ body.transcribing .eq i,body.transcribing .npeq i,body.transcribing .meq i{anima
    静止位置（キーフレームの低い側）で固定する。eqSync() が body に
    eqstop を付け外しする。 */
 body.eqstop .eq i,body.eqstop .npeq i,body.eqstop .meq i{animation:none;transform:scaleY(.26)}
+/* 軽量化第10弾14: 再生中のイコライザーがある画面（音楽/ラジオ、または
+   再生表示のあるホーム）が表示されていないときも完全に止める。
+   eqSync() が body に eqoff を付け外しする（eqstop とは独立）。 */
+body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:scaleY(.26)}
 /* ---------- 音楽ファイルプレイヤー ---------- */
 #scr-music{color:#fff;overflow:hidden;background:#0b0e1c}
 #scr-music .bgimg{position:absolute;inset:0;width:960px;height:480px;object-fit:cover}
@@ -698,6 +702,11 @@ function show(mode){
      されたときにだけ取得を開始する（読み込み中表示は静的HTML側に
      既にある）。 */
   if (mode === "dash" && !newsOpenedOnce) { newsOpenedOnce = true; loadNews(); }
+  /* 第10弾11: 初めてダッシュボードが表示されたら、取得先ホストへ
+     preconnect を張って次回以降の接続を温める。 */
+  if (mode === "dash") addPreconnects();
+  /* 第10弾14: 画面が変わったらイコライザーの表示可否を付け直す */
+  if (typeof eqSync === "function") { try { eqSync(); } catch(e){} }
   if (mode === "music" && typeof libMergePhone === "function") libMergePhone();
   if (mode === "music" && typeof libExtractMissingCovers === "function") libExtractMissingCovers();
   if (mode === "listen") { stopWake(); startListen(); } else { stopListen(); refreshWakeGate(); }
@@ -950,6 +959,75 @@ function garbageMap(){
 }
 schedEvery("clock", 60*1000, tick, null, 60000 - (Date.now() % 60000)); tick();
 
+/* ===== 取得先への preconnect（軽量化第10弾11） =====
+   ページは端末内の単一ファイルなので、事前の接続は HTML に書けない。
+   初めてダッシュボードが表示されたときに、実際に取得している
+   ホストへの <link rel="preconnect"> を動的に足す（1回だけ）。
+   ホストは取得 URL からそのまま拾ったもの:
+   天気 api.open-meteo.com、ニュース api.rss2json.com /
+   api.allorigins.win / api.codetabs.com、レーダー
+   api.rainviewer.com / tilecache.rainviewer.com（タイルの既定ホスト、
+   weather-maps.json の host で差し替わる場合がある）/
+   cyberjapandata.gsi.go.jp（地理院タイル）。 */
+var PRECONNECT_ORIGINS = [
+  { href: "https://api.open-meteo.com", cors: true },
+  { href: "https://api.rss2json.com", cors: true },
+  { href: "https://api.allorigins.win", cors: true },
+  { href: "https://api.codetabs.com", cors: true },
+  { href: "https://api.rainviewer.com", cors: true },
+  { href: "https://tilecache.rainviewer.com", cors: false },
+  { href: "https://cyberjapandata.gsi.go.jp", cors: false }
+];
+var preconnectDone = false;
+function addPreconnects(){
+  if (preconnectDone) return;
+  preconnectDone = true;
+  PRECONNECT_ORIGINS.forEach(function(o){
+    try {
+      var l = document.createElement("link");
+      l.rel = "preconnect";
+      l.href = o.href;
+      /* fetch（CORS・資格情報なし）で使うホストは crossorigin を
+         合わせないと接続を使い回せない。タイル等の <img> 用は付けない。 */
+      if (o.cors) l.setAttribute("crossorigin", "anonymous");
+      document.head.appendChild(l);
+    } catch(e){}
+  });
+}
+
+/* ===== 条件付き取得（軽量化第10弾10） =====
+   URL ごとに前回応答の ETag / Last-Modified を覚えておき、次回は
+   If-None-Match / If-Modified-Since で問い合わせる。304 が返れば
+   本文の受信も解釈もせず、今の表示をそのまま保つ。検証子は
+   today.json（第6弾）と同じ流儀で localStorage にも残す
+   （キー: LS + "-cond"、URL → {etag, lm} の JSON）。
+   WebView の HTTP キャッシュとは別に、ページ側で明示的に行う。 */
+var condValidators = {};
+try { condValidators = JSON.parse(localStorage.getItem(LS + "-cond") || "{}") || {}; } catch(e){ condValidators = {}; }
+function condHeadersFor(url){
+  var v = condValidators[url];
+  if (!v || (!v.etag && !v.lm)) return null;
+  var h = {};
+  if (v.etag) h["If-None-Match"] = v.etag;
+  if (v.lm) h["If-Modified-Since"] = v.lm;
+  return h;
+}
+function condStore(url, r){
+  if (!r || !r.headers || typeof r.headers.get !== "function") return;
+  var et = null, lm = null;
+  try { et = r.headers.get("ETag"); } catch(e){}
+  try { lm = r.headers.get("Last-Modified"); } catch(e){}
+  if (!et && !lm) return;
+  condValidators[url] = { etag: et || null, lm: lm || null };
+  try { localStorage.setItem(LS + "-cond", JSON.stringify(condValidators)); } catch(e){}
+}
+function condNotModifiedError(){
+  var e = new Error("not-modified");
+  e.cond304 = true;
+  return e;
+}
+function isCond304(e){ return !!(e && e.cond304); }
+
 /* ===== 天気 (Open-Meteo, キー不要) ===== */
 var WCODE = {0:"晴れ",1:"晴れ",2:"晴れ時々くもり",3:"くもり",45:"霧",48:"霧",
  51:"小雨",53:"雨",55:"雨",56:"雨",57:"雨",61:"雨",63:"雨",65:"大雨",66:"雨",67:"雨",
@@ -1123,10 +1201,18 @@ function loadWeather(){
     "&current=temperature_2m,relative_humidity_2m,weather_code" +
     "&hourly=temperature_2m,weather_code,precipitation_probability" +
     "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Asia%2FTokyo&forecast_days=3";
-  fetch(url).then(function(r){ return r.json(); }).then(function(j){
+  /* 第10弾10: 条件付き取得。304 のときは JSON の解釈も整形も
+     描き直しもせず、今の表示をそのまま保つ。 */
+  var wxHeaders = condHeadersFor(url);
+  fetch(url, wxHeaders ? { headers: wxHeaders } : undefined).then(function(r){
+    if (r && r.status === 304) return null;
+    condStore(url, r);
+    return r.json();
+  }).then(function(j){
+    if (!j) return null; /* 304: 未変更 */
     return shapeWeatherAsync(j);
   }).then(function(shaped){
-    applyWeather(shaped);
+    if (shaped) applyWeather(shaped);
   }).catch(function(){ document.getElementById("wx-cond").textContent = "取得できませんでした"; });
 }
 loadWeather(); schedEvery("weather", 30*60*1000, loadWeather, function(){ return dashActive; });
@@ -1375,9 +1461,22 @@ function fetchWithTimeout(url, ms, headers){
   return fetch(url, opts).then(function(r){ clearTimeout(t); return r; },
     function(e){ clearTimeout(t); throw e; });
 }
+/* 第10弾10: ニュース取得も条件付きにする（第10弾の condFetch）。
+   検証子がある URL では If-None-Match / If-Modified-Since を付け、
+   304 は専用エラー（cond304）で知らせる。呼び出し側はそれを
+   「未変更」として扱い、解釈も描き直しもしない。 */
+var NEWS_UNCHANGED = { unchanged: true };
+function condFetch(url, ms){
+  var h = condHeadersFor(url);
+  return fetchWithTimeout(url, ms, h || undefined).then(function(r){
+    if (r && r.status === 304) throw condNotModifiedError();
+    condStore(url, r);
+    return r;
+  });
+}
 function fetchNewsList(cat){
   // 1) rss2json (JSON) — Yahoo/ITmedia both block direct CORS reads.
-  return fetchWithTimeout("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(cat.url) + "&count=" + NEWS_LIMIT, 9000)
+  return condFetch("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(cat.url) + "&count=" + NEWS_LIMIT, 9000)
     .then(function(r){ return r.json(); })
     .then(function(j){
       var list = (j.items || []).map(function(it){ return { title: it.title, link: it.link || "" }; })
@@ -1385,9 +1484,10 @@ function fetchNewsList(cat){
       if (!list.length) throw new Error("empty");
       return list;
     })
-    .catch(function(){
+    .catch(function(e){
+      if (isCond304(e)) return NEWS_UNCHANGED; /* 未変更: 予備路にも行かない */
       // 2) allorigins raw XML
-      return fetchWithTimeout("https://api.allorigins.win/raw?url=" + encodeURIComponent(cat.url), 9000)
+      return condFetch("https://api.allorigins.win/raw?url=" + encodeURIComponent(cat.url), 9000)
         .then(function(r){ return r.text(); })
         .then(function(x){ return parseNewsAsync(x); })
         .then(function(list){
@@ -1395,14 +1495,19 @@ function fetchNewsList(cat){
           return list;
         });
     })
-    .catch(function(){
+    .catch(function(e){
+      if (isCond304(e)) return NEWS_UNCHANGED;
       // 3) codetabs proxy XML
-      return fetchWithTimeout("https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(cat.url), 9000)
+      return condFetch("https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(cat.url), 9000)
         .then(function(r){ return r.text(); })
         .then(function(x){ return parseNewsAsync(x); })
         .then(function(list){
           if (!list.length) throw new Error("empty");
           return list;
+        })
+        .catch(function(e3){
+          if (isCond304(e3)) return NEWS_UNCHANGED;
+          throw e3;
         });
     });
 }
@@ -1411,8 +1516,16 @@ function loadNews(){
   var cat = curCat();
   if (!cat) { renderNews([]); return; }
   if (newsCache[cat.url]) { renderNews(newsCache[cat.url]); return; }
-  document.getElementById("news-list").innerHTML = '<div class="nitem">読み込み中…</div>';
+  /* 第10弾10: 既に表示がある再取得では「読み込み中」で消さない。
+     304 が返れば表示はそのまま（下の unchanged 分岐）。 */
+  if (!lastNews.length) document.getElementById("news-list").innerHTML = '<div class="nitem">読み込み中…</div>';
   fetchNewsList(cat).then(function(list){
+    if (list && list.unchanged) {
+      /* 未変更: 解釈も描き直しもしない。定期実行で消された
+         キャッシュだけ、前回の表示分で戻しておく。 */
+      if (lastNews.length) newsCache[cat.url] = lastNews;
+      return;
+    }
     newsCache[cat.url] = list; if (curCat() && curCat().url === cat.url) renderNews(list);
   }).catch(function(){ if (curCat() && curCat().url === cat.url) renderNews([]); });
 }
@@ -1911,10 +2024,20 @@ function npToggle(){
 document.getElementById("np-toggle").addEventListener("click", npToggle);
 
 /* ===== 雨雲レーダー (RainViewer) ===== */
-/* レーダーの定期更新はスケジューラのジョブ（開いている間だけ有効）。
+/* 軽量化第10弾13: レーダーの初期化は、レーダー画面が初めて開かれる
+   ときまで行わない。ページ読み込み時は関数定義だけで、定期更新
+   ジョブの登録もタイル保持の用意も openRadar() 経由の
+   radarEnsureInit() で初めて行う（タイル要素自体は従来どおり
+   loadRadar() が初回取得時に作る）。
+   レーダーの定期更新はスケジューラのジョブ（開いている間だけ有効）。
    間隔は軽量化第5弾で10分→20分に延長（雨雲の動きは20分でも十分追える）。 */
-schedEvery("radar", 20*60*1000, function(){ loadRadar(); },
-  function(){ return dashActive && document.getElementById("radar").classList.contains("on"); });
+var radarInitDone = false;
+function radarEnsureInit(){
+  if (radarInitDone) return;
+  radarInitDone = true;
+  schedEvery("radar", 20*60*1000, function(){ loadRadar(); },
+    function(){ return dashActive && document.getElementById("radar").classList.contains("on"); });
+}
 function lonToTileX(lon, z){ return (lon + 180) / 360 * Math.pow(2, z); }
 function latToTileY(lat, z){
   var rad = lat * Math.PI / 180;
@@ -1994,6 +2117,7 @@ function loadRadar(){
     });
 }
 function openRadar(){
+  radarEnsureInit(); /* 第10弾13: 初めて開くときにだけ初期化する */
   document.getElementById("radar").classList.add("on");
   loadRadar();
 }
@@ -2067,6 +2191,16 @@ function eqSync(){
   var fpOn = !!(fp && fp.src && !fp.paused && !fp.muted && fp.volume > 0);
   var rpOn = !!(rp && typeof curPlay !== "undefined" && curPlay && curPlay.url && !rp.paused && !rp.muted && rp.volume > 0);
   document.body.classList.toggle("eqstop", !(fpOn || rpOn));
+  /* 軽量化第10弾14: イコライザーのある画面が見えていない間も止める。
+     音楽ファイルの eq は音楽画面とホームの再生表示（npeq）に、
+     ラジオの eq はラジオ画面とホームの再生表示にある。どちらが
+     鳴っていても、その画面のどれも表示されていなければ eqoff。
+     show() が画面切替のたびに eqSync() を呼び直す。 */
+  var mode = (typeof store !== "undefined" && store && store.mode) || "dash";
+  var fpEqVisible = mode === "music" || mode === "dash";
+  var rpEqVisible = mode === "radio" || mode === "dash";
+  var anyEqVisible = (fpOn && fpEqVisible) || (rpOn && rpEqVisible);
+  document.body.classList.toggle("eqoff", !anyEqVisible);
 }
 function setPlayingUI(){
   var playing = !player.paused && !!curPlay.url;

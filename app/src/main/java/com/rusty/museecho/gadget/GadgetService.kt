@@ -248,6 +248,9 @@ class GadgetService : Service() {
                 // retention-sized history below as well.
                 memoryClassMb = am.memoryClass
                 AppExecutors.install(am.memoryClass)
+                // The shared HTTP dispatcher's per-host cap follows
+                // the low-RAM flag (round-10, item 17, see SharedHttp).
+                SharedHttp.install(am.isLowRamDevice)
             }
         }
         // One shared per-second tick (round-5 lightweighting, see
@@ -1122,7 +1125,8 @@ class GadgetService : Service() {
                 GadgetState.log("サーバーの状態： ${status.overall}")
             }
             lastOverall = status?.overall
-            delay(WatcherCadence.SERVER_MS)
+            // On the shared grid (round-10, item 15, see WatcherCadence.gridDelayMs).
+            delay(WatcherCadence.gridDelayMs(System.currentTimeMillis(), WatcherCadence.SERVER_MS))
         }
     }
 
@@ -2734,7 +2738,7 @@ class GadgetService : Service() {
             val fresh = p?.visitors?.filter { greeted.add(it.mac) }.orEmpty()
             if (!first) fresh.lastOrNull()?.let { onVisitor(it.name) }
             if (p != null) first = false
-            delay(WatcherCadence.PRESENCE_MS)
+            delay(WatcherCadence.gridDelayMs(System.currentTimeMillis(), WatcherCadence.PRESENCE_MS))
         }
     }
 
@@ -2804,7 +2808,7 @@ class GadgetService : Service() {
                     GadgetState.log("ノートPCのデスクトップの色を更新しました")
                 }
             }
-            delay(WatcherCadence.DESKTOP_MS)
+            delay(WatcherCadence.gridDelayMs(System.currentTimeMillis(), WatcherCadence.DESKTOP_MS))
         }
     }
 
@@ -2859,7 +2863,7 @@ class GadgetService : Service() {
             // Longer cadence, and only a re-check during quiet hours
             // (round-6 lightweighting, see WatcherCadence): the poll
             // above already skipped its work while quiet.
-            delay(WatcherCadence.delayFor(isQuietNow(), WatcherCadence.LAPTOP_MS))
+            delay(WatcherCadence.gridDelayFor(System.currentTimeMillis(), isQuietNow(), WatcherCadence.LAPTOP_MS))
         }
     }
 
@@ -2871,7 +2875,7 @@ class GadgetService : Service() {
         while (true) {
             // Longer cadence, paused during quiet hours (round-6
             // lightweighting, see WatcherCadence).
-            delay(WatcherCadence.delayFor(isQuietNow(), WatcherCadence.FRAME_MS))
+            delay(WatcherCadence.gridDelayFor(System.currentTimeMillis(), isQuietNow(), WatcherCadence.FRAME_MS))
             if (isQuietNow()) {
                 wasQuiet = true
                 continue
@@ -3020,7 +3024,7 @@ class GadgetService : Service() {
             val ip = roku.savedIp
             val playing = if (ip == null) false else roku.playing(ip) == true
             WatchState.setTvPlaying(playing)
-            delay(if (playing) WatcherCadence.TV_PLAYING_MS else WatcherCadence.TV_IDLE_MS)
+            delay(WatcherCadence.gridDelayMs(System.currentTimeMillis(), if (playing) WatcherCadence.TV_PLAYING_MS else WatcherCadence.TV_IDLE_MS))
         }
     }
 

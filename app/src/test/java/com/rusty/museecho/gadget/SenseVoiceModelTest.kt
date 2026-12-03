@@ -63,8 +63,22 @@ class SenseVoiceModelTest {
         dir.write(SenseVoiceModel.TOKENS_FILE)
         // No stamp: the background SHA-256 check has not passed (yet).
         assertFalse(SenseVoiceModel.verifiedIn(dir))
-        File(dir, SenseVoiceModel.VERIFIED_FILE).writeText(SenseVoiceModel.stampOf(dir))
+        // Round-10 (item 7): stamps are now the v2 partial format —
+        // stampOf's legacy format is covered by legacyStampNeedsFullCheck.
+        File(dir, SenseVoiceModel.VERIFIED_FILE).writeText(SenseVoiceModel.stampV2Of(dir))
         assertTrue(SenseVoiceModel.verifiedIn(dir))
+    }
+
+    @Test
+    fun legacyStampNeedsFullCheck() {
+        val dir = tempDir()
+        dir.write(SenseVoiceModel.MODEL_FILE)
+        dir.write(SenseVoiceModel.TOKENS_FILE)
+        // A pre-v2 stamp is not accepted as proof (and is not a
+        // corruption verdict either): verifiedIn is false so the
+        // full SHA-256 check runs once and rewrites a v2 stamp.
+        File(dir, SenseVoiceModel.VERIFIED_FILE).writeText(SenseVoiceModel.stampOf(dir))
+        assertFalse(SenseVoiceModel.verifiedIn(dir))
     }
 
     @Test
@@ -72,7 +86,7 @@ class SenseVoiceModelTest {
         val dir = tempDir()
         dir.write(SenseVoiceModel.MODEL_FILE)
         dir.write(SenseVoiceModel.TOKENS_FILE)
-        File(dir, SenseVoiceModel.VERIFIED_FILE).writeText(SenseVoiceModel.stampOf(dir))
+        File(dir, SenseVoiceModel.VERIFIED_FILE).writeText(SenseVoiceModel.stampV2Of(dir))
         assertTrue(SenseVoiceModel.verifiedIn(dir))
         // Different bytes under the same name: size (part of the stamp) changes.
         File(dir, SenseVoiceModel.MODEL_FILE).writeText("longer content")
