@@ -128,7 +128,15 @@ internal fun AppBackgroundView(style: AppBackground, actions: UiActions) {
 
 /** Shrunk hard and stretched back up: a soft blur without RenderEffect (Android 11). */
 private fun blurred(f: java.io.File): ImageBitmap? = runCatching {
-    val bmp = android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 })
+    // Bounds-matched sampling (round-11 lightweighting, item 9):
+    // a FIXED inSampleSize of 8 still decoded a large desktop
+    // wallpaper at hundreds of thousands of pixels for a result
+    // that is immediately scaled to 40 px wide. Read the bounds
+    // and sample to a small box above that target instead.
+    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    android.graphics.BitmapFactory.decodeFile(f.path, bounds)
+    val sample = com.rusty.museecho.gadget.Downscale.sampleSize(bounds.outWidth, bounds.outHeight, 80, 80)
+    val bmp = android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
         ?: return@runCatching null
     android.graphics.Bitmap.createScaledBitmap(bmp, 40, (40f * bmp.height / bmp.width).toInt().coerceAtLeast(1), true).asImageBitmap()
 }.getOrNull()

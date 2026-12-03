@@ -110,6 +110,28 @@
             android:name=".integrations.InstallResultReceiver"
             android:exported="false" />
 
+        <!-- AndroidX Startup audit (round-11 lightweighting, item 2):
+             the merged manifest's InitializationProvider carried three
+             initialisers. EmojiCompatInitializer is REMOVED below: the
+             app never uses EmojiCompat (no AppCompat, no emoji spans —
+             its emoji are plain Unicode text in Compose), so its
+             background font download/load was pure startup cost.
+             ProcessLifecycleInitializer and
+             ProfileInstallerInitializer are KEPT deliberately:
+             lifecycle-runtime is a direct dependency whose
+             ProcessLifecycleOwner other AndroidX parts (CameraX
+             included) may consult, and ProfileInstaller's baseline
+             profiles are this slow CPU's cheapest startup win. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+                tools:node="remove" />
+        </provider>
+
         <receiver
             android:name=".BootReceiver"
             android:exported="true">

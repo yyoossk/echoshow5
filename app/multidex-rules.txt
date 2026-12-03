@@ -1,0 +1,3 @@
+com/rusty/museecho/MainActivity.class
+com/rusty/museecho/gadget/GadgetService.class
+com/rusty/museecho/gadget/SttService.class

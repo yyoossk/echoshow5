@@ -641,6 +641,7 @@ window.__setDashActive = function(b){
   var was = dashActive;
   dashActive = !!b;
   if (dashActive && !was) {
+    try { refreshMicBtn(); } catch(e){}
     try { loadWeather(); } catch(e){}
     try { loadNews(); } catch(e){}
     try { fetchToday(); } catch(e){}
@@ -697,7 +698,7 @@ function show(mode){
   document.getElementById("micbtn").style.display = (mode === "dash") ? "" : "none";
   if (mode === "dash") refreshMicBtn();
   if (window.MuseBridge) MuseBridge.onScreen(mode);
-  if (mode === "radio") { ensureStations(); refreshSoma(); }
+  if (mode === "radio") { radioEnsureInit(); ensureStations(); refreshSoma(); }
   /* 第9弾23: ニュースはホーム画面のブロック。初めてホームが表示
      されたときにだけ取得を開始する（読み込み中表示は静的HTML側に
      既にある）。 */
@@ -707,6 +708,7 @@ function show(mode){
   if (mode === "dash") addPreconnects();
   /* 第10弾14: 画面が変わったらイコライザーの表示可否を付け直す */
   if (typeof eqSync === "function") { try { eqSync(); } catch(e){} }
+  if (mode === "music") musicEnsureInit(); /* 第11弾11: 初めて開くときにだけ初期化する */
   if (mode === "music" && typeof libMergePhone === "function") libMergePhone();
   if (mode === "music" && typeof libExtractMissingCovers === "function") libExtractMissingCovers();
   if (mode === "listen") { stopWake(); startListen(); } else { stopListen(); refreshWakeGate(); }
@@ -804,9 +806,12 @@ paintMicBtn(); refreshMicBtn();
    時計は秒を表示しないので、分の境界に合わせて1分ごと。 */
 var schedJobs = {};
 var schedTimer = null;
-function schedEvery(name, ms, fn, active, firstIn) {
-  schedJobs[name] = { ms: ms, fn: fn, active: active || null,
-    next: Date.now() + (firstIn != null ? firstIn : ms) };
+function schedEvery(name, ms, fn, active, firstIn, alignMinute) {
+  var now0 = Date.now();
+  schedJobs[name] = { ms: ms, fn: fn, active: active || null, align: !!alignMinute,
+    /* 軽量化第11弾13: align 指定のジョブ（時計）は次の分の境界を締切にする */
+    next: alignMinute ? (Math.floor(now0 / 60000) + 1) * 60000
+                      : now0 + (firstIn != null ? firstIn : ms) };
   schedKick();
 }
 /* ===== 画面オフで定期処理を止める（軽量化第7弾28） =====
@@ -832,6 +837,7 @@ function setScreenOff(off){
     if (typeof apPoll !== "undefined" && apPoll) { clearInterval(apPoll); apPoll = null; }
   } else {
     try { tick(); } catch (e) {}
+    try { refreshMicBtn(); } catch (e) {} /* 第11弾12: 画面復帰でもマイク状態を読み直す */
     var ap = document.getElementById("addpage");
     if (ap && ap.style.display !== "none" && typeof apPoll !== "undefined" && !apPoll &&
         typeof libMergePhone === "function") apPoll = setInterval(libMergePhone, 3000);
@@ -860,13 +866,21 @@ function schedRun() {
     var j = schedJobs[k];
     if (!j || j.next > now) continue;
     if (screenOff && k !== "clock") continue; /* 締切は進めず復帰時に1回走らせる */
-    j.next = now + j.ms;
+    /* 第11弾13: align ジョブは実行時刻+間隔ではなく次の分の境界へ進める
+       （実行が遅れたぶんだけ位相がずれ続けるのを防ぐ） */
+    j.next = j.align ? (Math.floor(now / 60000) + 1) * 60000 : now + j.ms;
     if (j.active && !j.active()) continue;
     try { j.fn(); } catch (e) {}
   }
   schedKick();
 }
-schedEvery("micbtn", 5000, refreshMicBtn, function(){ return dashActive && store.mode === "dash"; });
+/* 軽量化第11弾12（ブリッジ polling 監査）: マイク状態 micOff() の
+   5秒ポーリングは廃止し、変化駆動にした。ページ内で micOff を変えるのは
+   このボタン自身だけで、クリック時に即描画する。ネイティブ側で変わった
+   場合は、ホーム表示への遷移点で読み直す: show("dash")（従来から
+   refreshMicBtn を呼ぶ）、ネイティブの押し込み __setDashActive(true)、
+   画面復帰 setScreenOff(false)。ブリッジに micOff の push は無いが、
+   ダッシュボードが前面に無い間の変化は上記の復帰点で必ず拾える。 */
 /* 初回描画の段階化（軽量化第4弾）: 時計と天気を先に描き、重い初期取得
    （ニュース・予定・カレンダー）は最初の描画が終わってから始める。
    スケジューラへの登録自体は今までどおり即時で、周期実行は変わらない。 */
@@ -957,7 +971,9 @@ function garbageMap(){
   });
   return map;
 }
-schedEvery("clock", 60*1000, tick, null, 60000 - (Date.now() % 60000)); tick();
+/* 第11弾13: 時計は分の境界に位相を合わせて登録する（従来は初回だけ
+   境界合わせで、以降は実行時刻+60秒の自由走行だった） */
+schedEvery("clock", 60*1000, tick, null, null, true); tick();
 
 /* ===== 取得先への preconnect（軽量化第10弾11） =====
    ページは端末内の単一ファイルなので、事前の接続は HTML に書けない。
@@ -2235,8 +2251,6 @@ function togglePlay(item){
   player.play().then(function(){ setPlayingUI(); refreshSoma(); }).catch(function(){ toast("再生できませんでした"); setPlayingUI(); });
   setPlayingUI();
 }
-player.addEventListener("play", setPlayingUI);
-player.addEventListener("pause", setPlayingUI);
 function musicStations(){
   var list = [];
   (cfg("radio") || CONFIG.radio).forEach(function(st, i){
@@ -2278,16 +2292,34 @@ function buildStations(){
   });
   setPlayingUI();
 }
+var npVol = document.getElementById("np-vol");
+
+/* ===== ラジオ画面の遅延初期化（軽量化第11弾11） =====
+   第10弾13 のレーダー（radarEnsureInit）と同じ形: ページ読み込み時は
+   関数と変数の定義だけで、ラジオ画面が初めて show("radio") で開かれる
+   ときに一度だけ初期化する。対象はプレイヤーの再生/停止リスナー、
+   再生ボタンのリスナー、音量の初期適用とリスナー、経過時間ジョブ
+   （elapsed: 従来は読み込み時から毎秒スケジューラを起こしていた）。
+   局リスト自体は第6弾から ensureStations() で遅延済み。
+   再生状態を読む側（renderNowPlaying / pauseAllPlayers / eqSync）は
+   要素と curPlay を直接見るだけなので、初期化前でも安全。 */
+var radioInitDone = false;
+function radioEnsureInit(){
+  if (radioInitDone) return;
+  radioInitDone = true;
+player.addEventListener("play", setPlayingUI);
+player.addEventListener("pause", setPlayingUI);
 document.getElementById("np-play").addEventListener("click", function(){
   if (!curPlay.url) { toast("先にカードから選んでください"); return; }
   togglePlay(curPlay);
 });
-var npVol = document.getElementById("np-vol");
 npVol.addEventListener("input", function(){
   player.volume = Number(npVol.value) / 100;
   store.musicVol = npVol.value; save();
   eqSync();
 });
+  if (store.musicVol != null) { npVol.value = store.musicVol; }
+  player.volume = Number(npVol.value) / 100;
 schedEvery("elapsed", 1000, function(){
   if (!player.paused && curPlay.url && playStartedAt) {
     var s = Math.floor((Date.now() - playStartedAt) / 1000);
@@ -2297,6 +2329,7 @@ schedEvery("elapsed", 1000, function(){
     refreshSoma();
   }
 }, function(){ return dashActive && store.mode === "radio"; });
+}
 
 /* ===== 音楽ファイルプレイヤー ===== */
 var fplayer = document.getElementById("fplayer");
@@ -2694,13 +2727,6 @@ function fpRender(){
 /* スクロールで窓をずらす（長いリストのときだけ意味を持つ）。
    窓の開始行が変わらなければ何もしないので、再描画でのスクロール
    イベントでループにはならない。 */
-document.getElementById("fp-list").addEventListener("scroll", function(){
-  var box = document.getElementById("fp-list");
-  if (fpList.length <= FP_WIN_THRESHOLD) return;
-  var ns = Math.floor((box.scrollTop || 0) / FP_ROW_H) - 5;
-  ns = Math.max(0, Math.min(ns, fpList.length - FP_WIN_SIZE));
-  if (ns !== fpWinStart) { fpWinStart = ns; fpRender(); }
-});
 function fpPlay(i){
   if (!fpList.length) return;
   fpIdx = ((i % fpList.length) + fpList.length) % fpList.length;
@@ -2729,25 +2755,6 @@ function fpUi(){
   renderNowPlaying();
   refreshWakeGate();
 }
-fplayer.addEventListener("play", fpUi);
-fplayer.addEventListener("pause", fpUi);
-fplayer.addEventListener("loadedmetadata", function(){
-  document.getElementById("fp-dur").textContent = fpFmt(fplayer.duration);
-});
-fplayer.addEventListener("timeupdate", function(){
-  if (fplayer.duration > 0) {
-    document.getElementById("fp-seek").value = Math.round(fplayer.currentTime / fplayer.duration * 1000);
-    document.getElementById("fp-cur").textContent = fpFmt(fplayer.currentTime);
-  }
-});
-fplayer.addEventListener("ended", function(){
-  if (!fpList.length) return;
-  if (fpRepeat === "one") { fpPlay(fpIdx); return; }
-  if (fpShuffle && fpList.length > 1) { var n = fpIdx; while (n === fpIdx) n = Math.floor(Math.random() * fpList.length); fpPlay(n); return; }
-  if (fpIdx < fpList.length - 1) { fpPlay(fpIdx + 1); return; }
-  if (fpRepeat === "all") { fpPlay(0); return; }
-  fpUi();
-});
 function libRemove(t){
   if (fpCur === t) {
     try { fplayer.pause(); } catch(e){}
@@ -2887,8 +2894,10 @@ function libFetchCover(t){
 /* 端末内蔵の曲の未抽出カバーは、音楽画面を開いたときに一度だけまとめて抜く
    （軽量化第5弾）: 以前はページ読み込み時に全曲分を走らせていた。 */
 var libCoversDone = false;
+var libLoaded = false; /* 第11弾11: libLoad() の完了印（遅延初期化に合わせた競合防止） */
 function libExtractMissingCovers(){
   if (libCoversDone) return;
+  if (!libLoaded) return; /* ライブラリ未読込なら印を付けず、次に音楽画面を開いたときにやり直す */
   libCoversDone = true;
   lib.forEach(function(t){
     if (t.src !== "idb" || t.coverBlob || !t.blob) return;
@@ -2909,6 +2918,7 @@ function libLoad(){
   try { playlists = JSON.parse(store.fplists || "[]"); } catch(e){ playlists = []; }
   if (!Array.isArray(playlists)) playlists = [];
   idbAll("tracks").then(function(recs){
+    libLoaded = true;
     recs.sort(function(a, b){ return (a.addedAt || 0) - (b.addedAt || 0); });
     recs.forEach(function(r){
       var t = {
@@ -3005,18 +3015,6 @@ function renderListPop(){
     box.appendChild(row);
   });
 }
-document.getElementById("fpp-close").addEventListener("click", function(){
-  document.getElementById("fplistpop").style.display = "none";
-});
-document.getElementById("fpp-create").addEventListener("click", function(){
-  var inp = document.getElementById("fpp-name");
-  var name = inp.value.trim();
-  if (!name) return;
-  playlists.push({ id: "pl" + Date.now(), name: name });
-  store.fplists = JSON.stringify(playlists); save();
-  inp.value = "";
-  renderListPop(); fpRenderViews();
-});
 
 /* --- ファイル追加ページ --- */
 var apPoll = null;
@@ -3052,12 +3050,80 @@ function openAddPage(){
     document.getElementById("ap-nophone").style.display = "";
   }
   if (apPoll) clearInterval(apPoll);
+  /* 第11弾12 監査: apPoll はポーリング継続。スマホからのアップロードは
+     ネイティブのサーバー側で完結し、ページへの push は無い
+     （EchoBridge は getUploadInfo / getPhoneTracks の getter のみ）。
+     「送った曲は自動で一覧に追加」が仕様なので、追加ページを開いている
+     間だけ 3 秒間隔で取りに行く。閉じれば止まり、画面オフでも止まる
+     （第7弾28 の setScreenOff が面倒を見る）。 */
   apPoll = setInterval(libMergePhone, 3000);
 }
 function closeAddPage(){
   document.getElementById("addpage").style.display = "none";
   if (apPoll) { clearInterval(apPoll); apPoll = null; }
 }
+var fpToastTimer = null;
+function fpModeToast(word){
+  var el = document.getElementById("fpmode-toast");
+  if (!el) return;
+  el.textContent = word;
+  el.classList.add("show");
+  if (fpToastTimer) clearTimeout(fpToastTimer);
+  fpToastTimer = setTimeout(function(){ el.classList.remove("show"); }, 1200);
+}
+
+var fpVol = document.getElementById("fp-vol");
+/* ===== 音楽画面の遅延初期化（軽量化第11弾11） =====
+   第10弾13 のレーダー（radarEnsureInit）と同じ形: ページ読み込み時は
+   関数と変数の定義だけで、音楽画面が初めて show("music") で開かれる
+   ときに一度だけ初期化する。対象はライブラリ読み込み libLoad()
+   （IndexedDB を開く一番重い初期化）、再生モード適用と一覧の初回描画、
+   プレイヤー/リスト/操作ボタン/追加ページ/プレイリスト窓の全リスナー、
+   音量の初期適用。再生状態を読む側（renderNowPlaying /
+   pauseAllPlayers / stopFilePlayer / eqSync）は要素と変数を直接見る
+   だけなので、初期化前でも安全（止める操作も要素直接で効く）。 */
+var musicInitDone = false;
+function musicEnsureInit(){
+  if (musicInitDone) return;
+  musicInitDone = true;
+document.getElementById("fp-list").addEventListener("scroll", function(){
+  var box = document.getElementById("fp-list");
+  if (fpList.length <= FP_WIN_THRESHOLD) return;
+  var ns = Math.floor((box.scrollTop || 0) / FP_ROW_H) - 5;
+  ns = Math.max(0, Math.min(ns, fpList.length - FP_WIN_SIZE));
+  if (ns !== fpWinStart) { fpWinStart = ns; fpRender(); }
+});
+fplayer.addEventListener("play", fpUi);
+fplayer.addEventListener("pause", fpUi);
+fplayer.addEventListener("loadedmetadata", function(){
+  document.getElementById("fp-dur").textContent = fpFmt(fplayer.duration);
+});
+fplayer.addEventListener("timeupdate", function(){
+  if (fplayer.duration > 0) {
+    document.getElementById("fp-seek").value = Math.round(fplayer.currentTime / fplayer.duration * 1000);
+    document.getElementById("fp-cur").textContent = fpFmt(fplayer.currentTime);
+  }
+});
+fplayer.addEventListener("ended", function(){
+  if (!fpList.length) return;
+  if (fpRepeat === "one") { fpPlay(fpIdx); return; }
+  if (fpShuffle && fpList.length > 1) { var n = fpIdx; while (n === fpIdx) n = Math.floor(Math.random() * fpList.length); fpPlay(n); return; }
+  if (fpIdx < fpList.length - 1) { fpPlay(fpIdx + 1); return; }
+  if (fpRepeat === "all") { fpPlay(0); return; }
+  fpUi();
+});
+document.getElementById("fpp-close").addEventListener("click", function(){
+  document.getElementById("fplistpop").style.display = "none";
+});
+document.getElementById("fpp-create").addEventListener("click", function(){
+  var inp = document.getElementById("fpp-name");
+  var name = inp.value.trim();
+  if (!name) return;
+  playlists.push({ id: "pl" + Date.now(), name: name });
+  store.fplists = JSON.stringify(playlists); save();
+  inp.value = "";
+  renderListPop(); fpRenderViews();
+});
 document.getElementById("fp-addbtn").addEventListener("click", openAddPage);
 document.getElementById("ap-back").addEventListener("click", closeAddPage);
 document.getElementById("ap-file").addEventListener("click", function(){ document.getElementById("fp-files").click(); });
@@ -3085,15 +3151,6 @@ document.getElementById("fp-next").addEventListener("click", function(){
   if (fpShuffle && fpList.length > 1) { var n = fpIdx; while (n === fpIdx) n = Math.floor(Math.random() * fpList.length); fpPlay(n); return; }
   fpPlay(fpIdx + 1);
 });
-var fpToastTimer = null;
-function fpModeToast(word){
-  var el = document.getElementById("fpmode-toast");
-  if (!el) return;
-  el.textContent = word;
-  el.classList.add("show");
-  if (fpToastTimer) clearTimeout(fpToastTimer);
-  fpToastTimer = setTimeout(function(){ el.classList.remove("show"); }, 1200);
-}
 document.getElementById("fp-shuffle").addEventListener("click", function(){
   fpShuffle = !fpShuffle; fpSaveMode(); fpTransportRender();
   fpModeToast(fpShuffle ? "シャッフル" : "オフ");
@@ -3106,8 +3163,6 @@ document.getElementById("fp-repeat").addEventListener("click", function(){
 document.getElementById("fp-seek").addEventListener("input", function(ev){
   if (fplayer.duration > 0) fplayer.currentTime = fplayer.duration * Number(ev.target.value) / 1000;
 });
-
-var fpVol = document.getElementById("fp-vol");
 if (store.fpVol) fpVol.value = store.fpVol;
 fplayer.volume = Number(fpVol.value) / 100;
 fpVol.addEventListener("input", function(){
@@ -3115,9 +3170,10 @@ fpVol.addEventListener("input", function(){
   store.fpVol = fpVol.value; save();
   eqSync();
 });
-libLoad();
-fpApplyMode();
-fpRender();
+  libLoad();
+  fpApplyMode();
+  fpRender();
+}
 
 /* ===== 画像（同梱ファイル or 設定で保存した画像） ===== */
 /* 壁紙は同梱プリセット固定（設定では変えません） */
@@ -3577,8 +3633,7 @@ document.getElementById("btn-wizard").addEventListener("click", function(){
    ラジオ設定のURL入力欄も第9弾5で遅延化し、設定タブの初回選択か
    保存時に ensureSetTab 経由で作るので、ここでは作らない） */
 applyImages();
-if (store.musicVol != null) { npVol.value = store.musicVol; }
-player.volume = Number(npVol.value) / 100;
+/* ラジオの音量初期適用は第11弾11で radioEnsureInit へ移した */
 eqSync(); /* 起動直後は無音: イコライザーは止めた状態から始める（第8弾20） */
 if (museWeatherAdopt()) loadWeather();
 var hashMode = (location.hash || "").replace("#", "");
@@ -4312,6 +4367,12 @@ function musePollOnce(){
   var log = document.getElementById("ms-log");
   if (log) log.innerHTML = s.log.map(mEsc).join("<br>");
 }
+/* 第11弾12 監査: musepoll はポーリング継続。拾うのはネイティブ起源の
+   変化（ペアリング完了・モデルの DL 進捗/完了メッセージ・BLE/音声状態の
+   文言・ログ）で、ブリッジに設定の push 通知は無い（push は字幕
+   __museLive だけ）。ページ側の書き込みは round7/9 のキャッシュ無効化で
+   既に変化駆動。実行条件は従来どおり「設定パネル表示中かつミューズ
+   タブ表示中」だけに絞ってある。 */
 schedEvery("musepoll", 3000, function(){
   var tab = document.getElementById("tab-muse");
   if (!tab || tab.style.display === "none") return;

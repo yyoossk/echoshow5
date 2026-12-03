@@ -138,6 +138,11 @@ class GithubUpdater(private val context: Context) {
                     if (!resp.isSuccessful) return@use GithubCheckResult.Failed("HTTP ${resp.code}")
                     val root = Json.parseToJsonElement(resp.body!!.string()) as? JsonArray
                         ?: return@use GithubCheckResult.Failed("応答を読み取れませんでした")
+                    // A successful check warms the update host's
+                    // DNS for the next one (round-11, item 10, see
+                    // HostWarmer): best-effort, off this thread's
+                    // result path.
+                    com.rusty.museecho.gadget.HostWarmer.warm(com.rusty.museecho.gadget.HostWarmer.UPDATE_HOST)
                     val found = GithubReleasePicker.select(root, currentTag, APK_ASSET)
                     if (found != null) GithubCheckResult.Newer(found) else GithubCheckResult.UpToDate
                 }

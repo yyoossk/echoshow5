@@ -343,7 +343,7 @@ class WakeWord(
                         runCatching { parked.record.release() }
                     }
                     val opened = reclaimed ?: run {
-                        val fresh = MicInput.openFrom(sourceOrder, openFromIndex, RATE, bufBytes, log)
+                        val fresh = MicInput.openForWake(sourceOrder, openFromIndex, RATE, bufBytes, log)
                             ?: throw IllegalStateException("マイクを開けませんでした")
                         fresh.record.startRecording()
                         fresh

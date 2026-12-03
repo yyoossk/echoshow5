@@ -1374,8 +1374,11 @@ private sealed class HistoryRow {
 @Composable
 private fun HistoryPanel(actions: UiActions, onClose: () -> Unit) {
     val items by actions.history().collectAsStateWhileVisible()
-    val day = SimpleDateFormat("M月d日（E）", Locale.JAPANESE)
-    val time = SimpleDateFormat("H:mm", Locale.JAPANESE)
+    // Display strings come from the entries themselves (round-11
+    // lightweighting, item 8, see HistoryDisplay): they were
+    // formatted once when the exchange was added; pre-round-11
+    // entries compute theirs on the spot inside displayDay /
+    // displayTime. No SimpleDateFormat runs per row any more.
     // Flattened rows with stable keys (round-4 lightweighting): the
     // panel used to compose EVERY exchange into a scrolled Column,
     // so a 50-exchange history cost 50 compositions on open and a
@@ -1395,7 +1398,7 @@ private fun HistoryPanel(actions: UiActions, onClose: () -> Unit) {
         val out = ArrayList<HistoryRow>()
         var lastDay = ""
         for ((e, k) in keyed.asReversed()) {
-            val d = day.format(Date(e.at))
+            val d = com.rusty.museecho.integrations.HistoryDisplay.displayDay(e)
             if (d != lastDay) {
                 out += HistoryRow.Day(d)
                 lastDay = d
@@ -1429,7 +1432,7 @@ private fun HistoryPanel(actions: UiActions, onClose: () -> Unit) {
                         }
                         is HistoryRow.Entry -> {
                             val e = row.e
-                            val at = time.format(Date(e.at))
+                            val at = com.rusty.museecho.integrations.HistoryDisplay.displayTime(e)
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (e.heard.isNotEmpty()) Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
                                     Text(e.heard, color = Palette.ink, fontSize = 16.sp, lineHeight = 22.sp,

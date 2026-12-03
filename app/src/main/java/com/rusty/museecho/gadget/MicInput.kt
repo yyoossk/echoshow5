@@ -87,6 +87,97 @@ object MicInput {
     fun open(rate: Int, bufferSize: Int, preferred: Int?, log: (String) -> Unit): Opened? =
         openFrom(order(preferred), 0, rate, bufferSize, log)
 
+    /**
+     * The AudioRecord performance mode the WAKE listener asks for
+     * (round-11 lightweighting, item 4): POWER_SAVING, because the
+     * wake path records 16 kHz mono all day and fidelity buys it
+     * nothing — Vosk hears the phrase either way, and thresholds /
+     * acceptance are untouched (the mode shapes the HAL's power
+     * profile, not the samples' scale). The talking/recording path
+     * (VoiceRecorder) does NOT use this: a note is short and wants
+     * the default path exactly as before. Mirrored as a plain Int
+     * constant so the choice is unit-testable without a device:
+     * AudioRecord.PERFORMANCE_MODE_POWER_SAVING == 2, and the mode
+     * exists from API 28 (the builder's setPerformanceMode too).
+     */
+    const val WAKE_PERFORMANCE_MODE = 2 // AudioRecord.PERFORMANCE_MODE_POWER_SAVING
+
+    /** The performance mode to request for a wake open on [sdkInt]; null = leave the platform default. */
+    fun wakePerformanceMode(sdkInt: Int): Int? = if (sdkInt >= 28) WAKE_PERFORMANCE_MODE else null
+
+    /**
+     * Open the microphone for the WAKE listener: like [openFrom],
+     * but each source is built through AudioRecord.Builder with
+     * the power-saving performance mode where supported (API 28+;
+     * older platforms take the plain constructor path, unchanged).
+     * A builder failure for one source falls back to the plain
+     * constructor for that source before moving on — the mode is an
+     * optimisation, never a reason to lose a working source.
+     */
+    @SuppressLint("MissingPermission") // the caller checks RECORD_AUDIO
+    fun openForWake(
+        order: List<Int>,
+        startIndex: Int,
+        rate: Int,
+        bufferSize: Int,
+        log: (String) -> Unit,
+    ): Opened? {
+        if (order.isEmpty()) return null
+        val mode = wakePerformanceMode(android.os.Build.VERSION.SDK_INT)
+        if (mode == null) return openFrom(order, startIndex, rate, bufferSize, log)
+        for (k in order.indices) {
+            val index = (startIndex + k) % order.size
+            val source = order[index]
+            val record = tryOpenWithMode(source, rate, bufferSize, mode, log)
+                ?: tryOpen(source, rate, bufferSize, log) ?: continue
+            log("マイクを開きました（音源： ${sourceName(source)}）")
+            return Opened(record, source, index)
+        }
+        return null
+    }
+
+    /** One source via the builder with [mode] applied, or null with the reason logged. */
+    @SuppressLint("MissingPermission") // the caller checks RECORD_AUDIO
+    private fun tryOpenWithMode(source: Int, rate: Int, bufferSize: Int, mode: Int, log: (String) -> Unit): AudioRecord? {
+        val record = try {
+            val builder = AudioRecord.Builder()
+                .setAudioSource(source)
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(rate)
+                        .build(),
+                )
+                .setBufferSizeInBytes(bufferSize)
+            // setPerformanceMode is applied REFLECTIVELY: the API
+            // (28+) exists on real devices — the Echo's Android 11
+            // included — but it is absent from this build
+            // environment's android.jar stubs (verified: neither
+            // the android-34 nor the android-36 stub jar contains
+            // the method or the PERFORMANCE_MODE constants), so a
+            // direct call does not compile here. A device whose
+            // framework lacks it simply builds without the mode —
+            // the caller's plain-constructor fallback is the same
+            // code path as before this item either way.
+            runCatching {
+                AudioRecord.Builder::class.java
+                    .getMethod("setPerformanceMode", Int::class.javaPrimitiveType)
+                    .invoke(builder, mode)
+            }
+            builder.build()
+        } catch (e: Exception) {
+            log("省電力モードでマイクを開けませんでした（音源： ${sourceName(source)}）： ${e.message}")
+            return null
+        }
+        if (record.state != AudioRecord.STATE_INITIALIZED) {
+            log("マイクを初期化できませんでした（音源： ${sourceName(source)}）")
+            record.release()
+            return null
+        }
+        return record
+    }
+
     /** One source, opened and initialised (not yet recording), or null with the reason logged. */
     @SuppressLint("MissingPermission") // the caller checks RECORD_AUDIO
     fun tryOpen(source: Int, rate: Int, bufferSize: Int, log: (String) -> Unit): AudioRecord? {

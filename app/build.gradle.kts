@@ -80,6 +80,14 @@ android {
         targetSdk = 34
         versionCode = gitCommitCount
         versionName = "0.3.$gitCommitCount"
+        // Primary-dex keep list (round-11 lightweighting, item 3):
+        // in the shipped multidex APK the launcher activity and the
+        // two services were NOT in classes.dex (MainActivity was in
+        // classes3.dex, GadgetService/SttService in classes5.dex —
+        // verified with dexdump on MuseHome.apk), so first launch
+        // and service starts pay extra dex loads. Keep the entry
+        // classes in the primary dex; see multidex-rules.txt.
+        multiDexKeepFile = file("multidex-rules.txt")
         buildConfigField("String", "BUILD_TAG", "\"" + buildTag.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
         buildConfigField("String", "WHATS_NEW", "\"" + whatsNew.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"")
         // Locale resources (round-6 lightweighting): the app itself
@@ -135,6 +143,16 @@ android {
             isReturnDefaultValues = true
         }
     }
+}
+
+// Compose stability configuration (round-11 lightweighting, item 5):
+// the listed types are data classes whose every property is a
+// primitive or a String (verified by hand — no List/Map/interface
+// properties), so the compiler may treat them as stable without the
+// @Immutable annotation round 5 already put on the GadgetState
+// payloads. See compose_compiler_config.conf.
+composeCompiler {
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose_compiler_config.conf"))
 }
 
 dependencies {

@@ -120,7 +120,17 @@ fun SetupPanel(actions: UiActions, onClose: () -> Unit) {
     val linkDetail by GadgetState.linkDetail.collectAsStateWhileVisible()
     val ble by GadgetState.ble.collectAsStateWhileVisible()
     val bleDetail by GadgetState.bleDetail.collectAsStateWhileVisible()
-    val log by GadgetState.log.collectAsStateWhileVisible()
+    // The connection log is NOT collected here (round-11
+    // lightweighting, item 15): it was, and every appended log line
+    // (the service logs constantly) recomposed this entire panel —
+    // both columns, every open section. The log column is its own
+    // composable now (SettingsLogColumn, below) and collects the
+    // log itself, so a log line recomposes only that column. The
+    // rest of this panel's top-level collects (link / ble / update /
+    // museName) change rarely and are read by many rows, so they
+    // stay hoisted; each section's own fast-changing state is
+    // already collected inside its section body, and closed
+    // sections compose nothing at all (see Section).
     // Re-read on each link change: pairing and token state live in files.
     val paired = remember(link, ble) { actions.isPaired() }
     var hasToken by remember(link, ble) { mutableStateOf(actions.hasToken()) }
@@ -1492,21 +1502,34 @@ fun SetupPanel(actions: UiActions, onClose: () -> Unit) {
                 }
             }
             Spacer(Modifier.width(16.dp))
-            Column(
-                Modifier.weight(1f).fillMaxHeight().glass(RoundedCornerShape(14.dp)).padding(10.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("ログ", color = Palette.amber, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { GadgetState.clearLog() }) { Text("ログを消す") }
-                }
-                Spacer(Modifier.height(4.dp))
-                log.asReversed().forEach { Mono(it) }
-            }
+            SettingsLogColumn(Modifier.weight(1f))
         }
         if (showQrReceive) PairingQrReceiveDialog(onDismiss = { showQrReceive = false })
         if (showQrSend) PairingQrSendDialog(onDismiss = { showQrSend = false })
+    }
+}
+
+/**
+ * The settings panel's log column (round-11 lightweighting,
+ * item 15): its own composable collecting the connection log
+ * itself, so an appended log line recomposes only this column —
+ * before, the log was collected at the panel root and every line
+ * recomposed the whole settings list. Same rows, same style.
+ */
+@Composable
+private fun SettingsLogColumn(modifier: Modifier) {
+    val log by GadgetState.log.collectAsStateWhileVisible()
+    Column(
+        modifier.fillMaxHeight().glass(RoundedCornerShape(14.dp)).padding(10.dp)
+            .verticalScroll(rememberScrollState()),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("ログ", color = Palette.amber, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { GadgetState.clearLog() }) { Text("ログを消す") }
+        }
+        Spacer(Modifier.height(4.dp))
+        log.asReversed().forEach { Mono(it) }
     }
 }
 
@@ -1599,7 +1622,18 @@ private fun FrameClockPicker(actions: UiActions) {
         photo = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             actions.framePhotos().randomOrNull()?.let { f ->
                 runCatching {
-                    android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 })?.asImageBitmap()
+                    // Bounds-matched sampling (round-11 lightweighting,
+                    // item 9): this on-demand decode (no display copy
+                    // is consulted for the picker miniature) used a
+                    // FIXED inSampleSize of 4, which leaves a large
+                    // phone photo at well over a megapixel for a
+                    // 205x92 miniature. Read the bounds first and
+                    // sample to the miniature's box (x2 for sharpness)
+                    // with the same Downscale maths as the slideshow.
+                    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    android.graphics.BitmapFactory.decodeFile(f.path, bounds)
+                    val sample = com.rusty.museecho.gadget.Downscale.sampleSize(bounds.outWidth, bounds.outHeight, 410, 184)
+                    android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
                 }.getOrNull()
             }
         }

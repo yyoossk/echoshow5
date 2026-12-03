@@ -26,8 +26,17 @@ object SlideCopies {
     /** The copies' folder inside the app cache. */
     const val DIR_NAME = "slide-copies"
 
-    /** Quality for the copies: they are shown at 960×480, never edited or enlarged. */
-    const val QUALITY = 82
+    /**
+     * Quality for the copies: they are shown at 960×480, never
+     * edited or enlarged. 78 since round 11 (item 16): one notch
+     * below the round-5 value of 82 — at display size on the
+     * Echo's panel the step is not visible (the copies are photos
+     * shown full-screen for 30 s, not pixel-peeped), and each copy
+     * is a few percent smaller on the card and cheaper to decode.
+     * Lossy WebP quality is a 0–100 scale; going further (≤70)
+     * starts to band skies, so 78 is the one notch this item takes.
+     */
+    const val QUALITY = 78
 
     /** The copies' file suffix (WebP since round 8; the name change also orphans old JPEG copies to the cache cap). */
     const val SUFFIX = ".webp"

@@ -85,7 +85,11 @@ internal fun frameOrder(all: List<File>, favs: Set<String>, hidden: Set<String>,
 private const val SCREEN_RATIO = 2f // the Echo Show 5 is 960 x 480
 private const val SLIDE_MS = 30_000L
 
-private suspend fun loadSlide(file: File, cacheDir: File): Slide? = withContext(Dispatchers.IO) {
+private suspend fun loadSlide(file: File, cacheDir: File): Slide? =
+    // Display-copy decode/generation runs on the capped store/copy
+    // dispatcher (round-11, item 6, see StoreDispatchers): at most
+    // two of these at once, however many slides are lined up.
+    withContext(com.rusty.museecho.gadget.StoreDispatchers.storeIo) {
     // A pre-downscaled copy in the cache (round-5 lightweighting,
     // see SlideCopies) is decoded instead of the full-size photo
     // when one exists: the copy is exactly display size, so its
@@ -309,7 +313,15 @@ private fun SlideView(s: Slide, night: Boolean) {
         translationX = s.panX * size.width * (e - 0.5f) * strength
         translationY = s.panY * size.height * (e - 0.5f) * strength
     }
-    Box(Modifier.fillMaxSize()) {
+    // The slide lives in its own graphics layer (round-11
+    // lightweighting, item 14, mirroring the round-9 waveform
+    // layering): the Crossfade above animates this layer's alpha
+    // and the drift below transforms it, so a transition redraws /
+    // recomposites only the slide region — the clock overlay and
+    // the menu, which sit outside this layer, are not redrawn for
+    // the fade. clip keeps the drifted (scaled) photo inside the
+    // slide's bounds, as the plain Box did implicitly.
+    Box(Modifier.fillMaxSize().graphicsLayer { clip = true }) {
         if (s.backdrop != null) {
             Image(s.backdrop, null, Modifier.fillMaxSize().drift(1.3f), contentScale = ContentScale.Crop,
                 filterQuality = FilterQuality.High, colorFilter = filter)

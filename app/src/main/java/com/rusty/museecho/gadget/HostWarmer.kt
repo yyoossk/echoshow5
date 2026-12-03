@@ -22,6 +22,19 @@ import java.net.InetAddress
  *    fetch will resolve it the ordinary way).
  */
 object HostWarmer {
+    /**
+     * The update-check host (round-11 lightweighting, item 10):
+     * the GitHub API the updater polls (see
+     * [com.rusty.museecho.update.GithubUpdater]). Pre-resolved
+     * after every successful check, exactly like the weather host
+     * after every successful fetch, so the next check — hours
+     * later — does not open with a cold DNS lookup on the Echo's
+     * radio. The download host (the release asset's CDN) is NOT
+     * warmed: its name varies per release and it is fetched once,
+     * immediately, so pre-resolving it would warm the wrong name.
+     */
+    const val UPDATE_HOST = "api.github.com"
+
     /** Resolve [host]'s addresses ahead of the next fetch, on the shared background pool. */
     fun warm(host: String) {
         AppExecutors.scheduler.execute {

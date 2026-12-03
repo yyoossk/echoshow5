@@ -229,10 +229,60 @@ class Notes(file: File) : JsonFileState<PinnedNote>(file, PinnedNote.serializer(
     }
 }
 
+/**
+ * The history row's display strings, precomputed at add time
+ * (round-11 lightweighting, item 8): the history panel used to run
+ * two SimpleDateFormat formats per row on every composition of the
+ * panel — once for the day pill, once for the row's time label —
+ * for every row the LazyColumn laid out, again on every new
+ * exchange. Now [History.add] formats them ONCE, when the exchange
+ * lands, and stores them on the entry ([Exchange.dayLabel] /
+ * [Exchange.timeLabel]); row binding just reads the strings.
+ *
+ * Backward compatibility is the design constraint: entries written
+ * by older builds have neither field, so both default to "" in the
+ * serialised shape (an absent field decodes as ""), and
+ * [displayDay]/[displayTime] fall back to formatting on the spot
+ * for exactly those entries — an old history file loads and shows
+ * identically, and its entries gain stored strings only if they
+ * were ever re-added (they are not rewritten in place).
+ *
+ * Pure and unit-tested; the formats are the panel's own
+ * ("M月d日（E）" / "H:mm", Japanese locale), unchanged.
+ */
+object HistoryDisplay {
+    private val dayFormat = java.text.SimpleDateFormat("M月d日（E）", java.util.Locale.JAPANESE)
+    private val timeFormat = java.text.SimpleDateFormat("H:mm", java.util.Locale.JAPANESE)
+
+    /** The day-pill label for a timestamp (synchronized: SimpleDateFormat is not thread-safe). */
+    @Synchronized
+    fun dayLabel(atMs: Long): String = dayFormat.format(java.util.Date(atMs))
+
+    /** The row's time label for a timestamp. */
+    @Synchronized
+    fun timeLabel(atMs: Long): String = timeFormat.format(java.util.Date(atMs))
+
+    /** [e]'s day label: the stored string, or computed for a pre-round-11 entry. */
+    fun displayDay(e: Exchange): String = e.dayLabel.ifEmpty { dayLabel(e.at) }
+
+    /** [e]'s time label: the stored string, or computed for a pre-round-11 entry. */
+    fun displayTime(e: Exchange): String = e.timeLabel.ifEmpty { timeLabel(e.at) }
+
+    /** A copy of [e] with its display strings filled in (idempotent). */
+    fun stamped(e: Exchange): Exchange =
+        if (e.dayLabel.isNotEmpty() && e.timeLabel.isNotEmpty()) e
+        else e.copy(dayLabel = dayLabel(e.at), timeLabel = timeLabel(e.at))
+}
+
 /** One exchange on the Echo, kept for the history screen. */
 @Serializable
 @androidx.compose.runtime.Immutable
-data class Exchange(val at: Long, val heard: String, val reply: String, val source: String? = null)
+data class Exchange(
+    val at: Long, val heard: String, val reply: String, val source: String? = null,
+    /** Precomputed display strings (round-11, item 8, see [HistoryDisplay]); "" in pre-round-11 files. */
+    val dayLabel: String = "",
+    val timeLabel: String = "",
+)
 
 class History(file: File, private val retention: Int = MAX) : JsonFileState<List<Exchange>>(file, ListSerializer(Exchange.serializer()), emptyList()) {
     /** Per-entry encode cache (round-9, item 20, see [EntryEncoder]); same Json instance as the store. */
@@ -240,7 +290,8 @@ class History(file: File, private val retention: Int = MAX) : JsonFileState<List
 
     override fun encode(value: List<Exchange>): String = entryEncoder.encodeList(value)
 
-    fun add(e: Exchange) = update { (it + e).takeLast(retention) }
+    /** Add an exchange, stamping its display strings first (round-11, item 8). */
+    fun add(e: Exchange) = update { (it + HistoryDisplay.stamped(e)).takeLast(retention) }
 
     companion object {
         /** Kept exchanges, oldest dropped past this (round-2 lightweighting: was 100). */

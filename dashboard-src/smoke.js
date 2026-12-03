@@ -43,6 +43,14 @@
  *     never parsed and keeps the current display) (10), and the
  *     equalizer is fully stopped on screens that do not show it and
  *     resumes when the user navigates back (14).
+ *   - round 11: music and radio initialisation is deferred until the
+ *     screens are first opened (radioEnsureInit / musicEnsureInit,
+ *     mirroring radar) and works identically on first open (11);
+ *     the mic-state bridge poll is gone — the button re-reads the
+ *     bridge when the dash is shown — while the muse-settings poll
+ *     is retained for native-originated changes (12); and the clock
+ *     job's deadline always lands on a minute boundary, including
+ *     after a run (13).
  * Exits non-zero on the first failed assertion.
  */
 "use strict";
@@ -337,6 +345,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const { dom } = makeDom("{}");
     const w = dom.window;
     await sleep(300);
+    w.show("music"); // round 11-11: the list (and its scroll listener) initialise on first open
     const tracks = [];
     for (let i = 0; i < 80; i++) {
       tracks.push({ id: "smoke" + i, name: "曲" + String(i).padStart(2, "0"), src: "srv", url: "",
@@ -531,6 +540,62 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     } else {
       assert(w.document.body.classList.contains("eqoff"), "eq is off-screen stopped while silent (round 10-14)");
     }
+    dom.window.close();
+  }
+
+  // --- round 11 (11): music/radio init is deferred until first open ---
+  {
+    const { dom } = makeDom("{}");
+    const w = dom.window;
+    await sleep(300);
+    assert(typeof w.radioEnsureInit === "function", "window.radioEnsureInit is a function (round 11-11)");
+    assert(typeof w.musicEnsureInit === "function", "window.musicEnsureInit is a function (round 11-11)");
+    assert(w.radioInitDone === false, "radio is not initialised at page load (round 11-11)");
+    assert(w.musicInitDone === false, "music is not initialised at page load (round 11-11)");
+    assert(!w.schedJobs.elapsed, "elapsed job is not registered at page load (round 11-11)");
+    assert(w.document.getElementById("fp-list").children.length === 0, "music list is not rendered at page load (round 11-11)");
+    w.show("radio");
+    assert(w.radioInitDone === true, "first radio open runs radioEnsureInit (round 11-11)");
+    assert(!!w.schedJobs.elapsed, "elapsed job is registered on first radio open (round 11-11)");
+    assert(w.document.getElementById("mgrid").children.length > 0, "station grid is built on first radio open after deferred init (round 11-11)");
+    const npv = w.document.getElementById("np-vol");
+    npv.value = "30";
+    npv.dispatchEvent(new w.Event("input"));
+    assert(w.store.musicVol === "30" && Math.abs(w.player.volume - 0.3) < 1e-9, "radio volume slider works on first open (round 11-11)");
+    const elapsedJob = w.schedJobs.elapsed;
+    w.radioEnsureInit();
+    assert(w.schedJobs.elapsed === elapsedJob, "radioEnsureInit is idempotent (round 11-11)");
+    w.show("music");
+    assert(w.musicInitDone === true, "first music open runs musicEnsureInit (round 11-11)");
+    await sleep(100);
+    assert(w.document.querySelector("#fp-list .fempty") !== null, "music library renders its empty state on first open (round 11-11)");
+    const fpv = w.document.getElementById("fp-vol");
+    fpv.value = "40";
+    fpv.dispatchEvent(new w.Event("input"));
+    assert(w.store.fpVol === "40" && Math.abs(w.fplayer.volume - 0.4) < 1e-9, "music volume slider works on first open (round 11-11)");
+    w.document.getElementById("fp-shuffle").click();
+    assert(w.document.getElementById("fp-shuffle").classList.contains("on"), "music shuffle toggle works on first open (round 11-11)");
+    dom.window.close();
+  }
+
+  // --- round 11 (13/12): clock minute alignment; mic poll converted ---
+  {
+    const { dom } = makeDom("{}", true);
+    const w = dom.window;
+    await sleep(300);
+    assert(w.schedJobs.clock && w.schedJobs.clock.align === true, "clock job is registered minute-aligned (round 11-13)");
+    assert(w.schedJobs.clock.next % 60000 === 0, "clock deadline lands on a minute boundary (round 11-13)");
+    w.schedJobs.clock.next = Date.now() - 1000;
+    w.schedRun();
+    assert(w.schedJobs.clock.next % 60000 === 0 && w.schedJobs.clock.next > Date.now(),
+      "clock reschedules onto the next minute boundary after running (round 11-13)");
+    assert(!w.schedJobs.micbtn, "mic state is no longer polled on a timer (round 11-12)");
+    assert(!!w.schedJobs.musepoll, "muse settings poll is retained for native-originated changes (round 11-12)");
+    w.MuseBridge.micOff = () => true;
+    w.show("listen");
+    w.show("dash");
+    assert(w.document.getElementById("micbtn").classList.contains("off"),
+      "mic button re-reads the bridge state when the dash is shown (round 11-12)");
     dom.window.close();
   }
 

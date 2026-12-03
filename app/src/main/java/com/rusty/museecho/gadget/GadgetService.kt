@@ -435,6 +435,11 @@ class GadgetService : Service() {
         // with it. Their objects are constructed above, so any early
         // command still finds them; only their loops wait.
         scope.launch {
+            // The service's start instant, for the watchers'
+            // first-check gate (round-11, item 18, see
+            // WatcherStartGate): captured here, at stage two's
+            // launch, which is within milliseconds of onCreate.
+            val serviceStartMs = System.currentTimeMillis()
             delay(STAGE_TWO_DELAY_MS)
             // The work StartupDeferral keeps off the first frame
             // (round-7, item 21): the error prune and the stale
@@ -449,21 +454,32 @@ class GadgetService : Service() {
             // Private model copies go once the shared folder is
             // verified in use (round-8, see reclaimPrivateModelCopies).
             runCatching { reclaimPrivateModelCopies() }
-            scope.launch { watchTv() }
-            scope.launch { watchServer() }
-            scope.launch { watchMuseElsewhere() }
-            scope.launch { watchLaptop() }
+            // The watcher loops' first checks wait out the
+            // first-check gate (round-11, item 18): stage two's
+            // own delay plus whatever of the gate remains, so the
+            // first polls land after the first screen is up.
+            // Their cadences afterwards are unchanged — each loop
+            // delays between its own polls exactly as before.
+            scope.launch {
+                delay(WatcherStartGate.remainingMs(serviceStartMs, System.currentTimeMillis()))
+                scope.launch { watchTv() }
+                scope.launch { watchServer() }
+                scope.launch { watchMuseElsewhere() }
+                scope.launch { watchLaptop() }
+                scope.launch { watchPresence() }
+                scope.launch { watchDesktop() }
+                scope.launch { watchAlerts() }
+                scope.launch { watchReminders() }
+                scope.launch { watchFrame() }
+            }
             scope.launch { pickQuickActions() }
             scope.launch { runRoutines() }
             scope.launch { wellnessNudges() }
-            scope.launch { watchPresence() }
-            scope.launch { watchDesktop() }
             runCatching { life.start() }
             scope.launch { postJournal() }
             runCatching { chores.start() }
-            scope.launch { watchAlerts() }
-            scope.launch { watchReminders() }
-            scope.launch { watchFrame() }
+            // watchAlerts / watchReminders / watchFrame start with
+            // the gated watcher group above (round-11, item 18).
             // A boot / keep-alive start defers the model checks to
             // here too (entry-point-aware init): nobody is standing
             // at the device, and the check's job — flagging a broken
