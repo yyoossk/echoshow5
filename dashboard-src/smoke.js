@@ -24,7 +24,12 @@
  *     populated the first time show('radio') runs — round 6;
  *   - fetchToday is conditional: it stores the response ETag,
  *     sends If-None-Match next time, and a 304 leaves the data
- *     (and the JSON parser) untouched — round 6.
+ *     (and the JSON parser) untouched — round 6;
+ *   - round 7: parseNewsAsync matches parseNews (worker fallback in
+ *     jsdom), the music library windows long lists to 30 rows with
+ *     spacers, muse settings are cached in-page until a bridge write
+ *     or panel reopen, and __setScreenOff stops scheduler jobs
+ *     (except the clock) until the screen returns.
  * Exits non-zero on the first failed assertion.
  */
 "use strict";
@@ -71,8 +76,10 @@ function makeDom(storeJson, withBridge) {
       if (withBridge) {
         window.__smokeActions = [];
         window.__smokeModelsClosed = false;
+        window.__smokeSettingsReads = 0;
         window.MuseBridge = {
-          getMuseSettings: () => JSON.stringify(MUSE_FIXTURE),
+          getMuseSettings: () => { window.__smokeSettingsReads++; return JSON.stringify(MUSE_FIXTURE); },
+          getAllMuseSettings: () => { window.__smokeSettingsReads++; return JSON.stringify(MUSE_FIXTURE); },
           setMuseSetting: () => "",
           museAction: (a) => { window.__smokeActions.push(a); return ""; },
           micOff: () => false,
@@ -110,7 +117,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const { dom } = makeDom("{}");
     const w = dom.window;
     await sleep(300);
-    for (const fn of ["show", "tick", "loadWeather", "loadNews", "parseNews", "loadRadar", "openRadar", "waveLoop", "afterFirstPaint", "pauseAllPlayers", "schedEvery"]) {
+    for (const fn of ["show", "tick", "loadWeather", "loadNews", "parseNews", "parseNewsAsync", "newsWorkerMain", "setScreenOff", "loadRadar", "openRadar", "waveLoop", "afterFirstPaint", "pauseAllPlayers", "schedEvery"]) {
       assert(typeof w[fn] === "function", "window." + fn + " is a function");
     }
     assert(typeof w.__museLive === "function", "window.__museLive is a function");
@@ -131,6 +138,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     assert(items[0] && items[0].title === "一面の見出し" && items[0].link === "https://example.com/a", "parseNews item 1 title/link");
     assert(items[1] && items[1].title === "CDATAの見出し", "parseNews CDATA title");
     assert(items[2] && items[2].title === "A&B の見出し", "parseNews entity title");
+
+    // Round 7 (27): the worker-backed async parse returns the same items
+    // (jsdom has no Worker, so this exercises the synchronous fallback;
+    // the worker source itself must exist and be a real function).
+    const aItems = await w.parseNewsAsync(RSS_FIXTURE);
+    assert(aItems.length === 3 && aItems[0].title === "一面の見出し" && aItems[1].title === "CDATAの見出し",
+      "parseNewsAsync returns the same 3 items as parseNews");
+    assert(typeof w.__setScreenOff === "function", "window.__setScreenOff is a function");
+
+    // Round 7 (15/20): the shipped CSS carries content-visibility for the
+    // scrollable card lists, and generated/static images carry async
+    // decoding hints (jsdom has no layout, so this is a source check).
+    assert(html.includes("content-visibility:auto"), "content-visibility:auto is in the page CSS (round 7-15)");
+    assert(html.includes("contain-intrinsic-size:auto 68px"), "station cards carry a contain-intrinsic-size (round 7-15)");
+    assert(html.includes('decoding="async"'), "images carry decoding=async hints (round 7-20)");
 
     // Wave bars: transform, not height.
     const bar = w.document.querySelector("#wave i");
@@ -230,6 +252,77 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     assert(calls.length === 2 && calls[1].headers["If-None-Match"] === '"v1"', "second fetchToday sends the stored ETag");
     assert(jsonCalls === 1, "a 304 body is never parsed (json calls: " + jsonCalls + ")");
     assert(w.todayData === dataAfterFirst, "a 304 leaves today's data untouched");
+    dom.window.close();
+  }
+
+  // --- round 7 (16): the music library list is virtualised when long ---
+  {
+    const { dom } = makeDom("{}");
+    const w = dom.window;
+    await sleep(300);
+    const tracks = [];
+    for (let i = 0; i < 80; i++) {
+      tracks.push({ id: "smoke" + i, name: "曲" + String(i).padStart(2, "0"), src: "srv", url: "",
+        coverUrl: null, coverBlob: null, fav: false, lists: [], addedAt: i });
+    }
+    w.lib = tracks; w.fpView = "all";
+    w.fpRebuildView(); w.fpRender();
+    const box = w.document.getElementById("fp-list");
+    let rows = box.querySelectorAll(".frow");
+    assert(rows.length === 30, "virtualised library renders only a 30-row window (got " + rows.length + " of 80)");
+    assert(!!box.querySelector(".fspacer"), "virtualised library uses spacer(s) for the off-window rows");
+    assert(box.textContent.includes("曲00"), "virtualised window starts at the first track");
+    box.scrollTop = 66 * 50;
+    box.dispatchEvent(new w.Event("scroll"));
+    rows = box.querySelectorAll(".frow");
+    assert(rows.length === 30, "window stays 30 rows after scrolling (got " + rows.length + ")");
+    assert(box.textContent.includes("曲50"), "scrolling moves the window to the scrolled-to tracks");
+    assert(!box.textContent.includes("曲00"), "the first track is no longer in the DOM after scrolling away");
+    dom.window.close();
+  }
+
+  // --- round 7 (18): muse settings are cached in-page while the panel
+  // is open; a bridge write or a panel reopen invalidates the cache.
+  // (Fully synchronous after load so the 3s status poll cannot interleave.)
+  {
+    const { dom } = makeDom("{}", true);
+    const w = dom.window;
+    await sleep(300);
+    assert(w.MuseBridge.__cacheWrapped === true, "bridge write methods are wrapped for cache invalidation");
+    w.museRenderMode = "models"; // the bridge fixture only carries the model fields
+    const r0 = w.__smokeSettingsReads;
+    w.museRender();
+    assert(w.__smokeSettingsReads === r0 + 1, "first museRender reads the bridge once (reads: " + w.__smokeSettingsReads + ")");
+    w.museRender();
+    assert(w.__smokeSettingsReads === r0 + 1, "second museRender is served from the settings cache");
+    assert(w.museSettingsCache && w.museSettingsCache.valid === true, "settings cache object holds a valid entry");
+    w.MuseBridge.setMuseSetting("micOff", "1");
+    w.museRender();
+    assert(w.__smokeSettingsReads === r0 + 2, "a setMuseSetting write invalidates the cache (re-read on next render)");
+    w.document.getElementById("gear").click();
+    const rGear = w.__smokeSettingsReads;
+    w.museRender();
+    assert(w.__smokeSettingsReads === rGear + 1, "reopening the panel invalidates the cache (re-read on next render)");
+    dom.window.close();
+  }
+
+  // --- round 7 (28): screen-off stops scheduler jobs except the clock ---
+  {
+    const { dom } = makeDom("{}");
+    const w = dom.window;
+    await sleep(300);
+    let runs = 0;
+    w.schedEvery("smoketest", 300, () => { runs++; });
+    await sleep(750);
+    assert(runs >= 1, "test job runs while the screen is on (runs: " + runs + ")");
+    w.__setScreenOff(true);
+    assert(w.screenOff === true, "__setScreenOff(true) sets screenOff");
+    const atOff = runs;
+    await sleep(900);
+    assert(runs === atOff, "test job does not run while the screen is off (runs: " + runs + ")");
+    w.__setScreenOff(false);
+    await sleep(750);
+    assert(runs > atOff, "test job resumes when the screen returns (runs: " + runs + ")");
     dom.window.close();
   }
 

@@ -136,6 +136,16 @@ class MuseBridge(context: Context) {
     @JavascriptInterface
     fun getMuseSettings(): String = settings.getSettingsJson()
 
+    /**
+     * The batched settings read (round-7 lightweighting, item 17):
+     * one call returning every setting the embedded muse panel
+     * needs, as one JSON object. Same payload as [getMuseSettings];
+     * the page's panel-open path should call THIS so the contract
+     * (one call, all settings) is explicit at the bridge surface.
+     */
+    @JavascriptInterface
+    fun getAllMuseSettings(): String = settings.getAllSettingsJson()
+
     /** Writes one muse-echo setting (same stores as the native SetupPanel). Returns a message or "". */
     @JavascriptInterface
     fun setMuseSetting(key: String, value: String): String = settings.setSetting(key, value)

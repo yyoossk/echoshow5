@@ -72,7 +72,12 @@ class QuickActionTimes(file: File) : JsonFileState<QuickActionSets>(file, QuickA
  * Photos for the idle slideshow: files pushed to the app's `frame/` folder
  * (adb or the laptop) plus pictures Muse adds by URL, cached locally.
  */
-class PhotoFrame(val dir: File, private val http: OkHttpClient = com.rusty.museecho.gadget.SharedHttp.client(callSeconds = 60)) {
+class PhotoFrame(
+    val dir: File,
+    private val http: OkHttpClient = com.rusty.museecho.gadget.SharedHttp.client(callSeconds = 60),
+    /** The app cache dir for import-time display copies (round-7, item 12); null disables generation here. */
+    private val cacheDir: File? = null,
+) {
     init {
         dir.mkdirs()
     }
@@ -97,7 +102,10 @@ class PhotoFrame(val dir: File, private val http: OkHttpClient = com.rusty.musee
             }
             val name = "url-" + MessageDigest.getInstance("SHA-1").digest(url.toByteArray())
                 .joinToString("") { "%02x".format(it) }.take(12) + "." + ext
-            File(dir, name).writeBytes(bytes)
+            val saved = File(dir, name)
+            saved.writeBytes(bytes)
+            // Import-time display copy (round-7, item 12).
+            cacheDir?.let { com.rusty.museecho.gadget.SlideCopies.generateCopy(it, saved) }
             name
         }
     }

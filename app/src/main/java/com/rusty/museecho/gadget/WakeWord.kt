@@ -44,6 +44,8 @@ class WakeWord(
     private val preferredSource: () -> Int? = { null },
     /** A source delivered real (non-zero) input: remember it as the preferred one. */
     private val onWorkingSource: (Int) -> Unit = {},
+    /** Where the compiled-grammar cache lives (round-7, item 1); null disables the cache. */
+    private val grammarCacheDir: File? = null,
 ) {
     @Volatile
     private var running = false
@@ -181,6 +183,29 @@ class WakeWord(
     }
 
     /**
+     * Quiet hours (round-7 lightweighting, item 23): while quiet,
+     * the grammar narrows past even the playback shape — only the
+     * stop-family words and [unk] remain, so the only thing the
+     * listener can hear overnight is "stop" (for a ringing timer or
+     * a voice that should stop). Reuses the same rebuild-on-flip
+     * mechanism as [setPlaybackActive]; the full grammar returns
+     * when quiet hours end. Set by GadgetService's quiet state.
+     */
+    @Volatile
+    private var quietNarrow = false
+
+    fun setQuietHoursActive(active: Boolean) {
+        quietNarrow = active
+    }
+
+    /** Whether the current grammar should be the quiet-hours (stop-only) one. */
+    private fun grammarNarrowMode(): Int = when {
+        quietNarrow -> 2
+        playbackNarrow -> 1
+        else -> 0
+    }
+
+    /**
      * The microphone this listener just stopped because the wake
      * phrase fired (round-5 lightweighting): parked instead of
      * released, so the note recorder can take the already-open
@@ -204,22 +229,33 @@ class WakeWord(
         // grammar at construction, so a flip means a new Recognizer
         // over the same model — cheap next to loading the model.
         var rec: Recognizer? = null
-        var recNarrow: Boolean? = null
+        var recNarrow: Int? = null
         fun currentRec(): Recognizer {
-            val narrow = playbackNarrow
+            val mode = grammarNarrowMode()
             val cur = rec
-            if (cur != null && recNarrow == narrow) return cur
+            if (cur != null && recNarrow == mode) return cur
             cur?.close()
             // Everyday words sit alongside the phrases so ordinary speech has somewhere else to
             // land, instead of being squeezed into the closest thing to a phrase — except while
-            // music/radio plays, when the grammar narrows to the phrases alone (see above).
-            val grammar = JsonArray(
-                grammarEntriesMulti(phrases, sensitivity, includeDistractors = !narrow)
-                    .map { JsonPrimitive(it) }).toString()
+            // music/radio plays, when the grammar narrows to the phrases alone, and during
+            // quiet hours, when it narrows to the stop family alone (see above).
+            val entries = when (mode) {
+                2 -> (STOP_FAMILY + "[unk]").distinct()
+                else -> grammarEntriesMulti(phrases, sensitivity, includeDistractors = mode == 0)
+            }
+            // The compiled grammar is cached on disk (round-7,
+            // item 1, see WakeGrammarCache): same inputs, same
+            // grammar string, no rebuild. The fingerprint covers
+            // the entries and the model's on-disk stamp.
+            val fingerprint = WakeGrammarCache.fingerprint(entries, WakeGrammarCache.modelStampOf(modelDir))
+            val grammar = grammarCacheDir?.let { WakeGrammarCache.load(it, fingerprint) }
+                ?: JsonArray(entries.map { JsonPrimitive(it) }).toString().also { built ->
+                    grammarCacheDir?.let { WakeGrammarCache.store(it, fingerprint, built) }
+                }
             val r = Recognizer(m, RATE.toFloat(), grammar)
             r.setWords(true)
             rec = r
-            recNarrow = narrow
+            recNarrow = mode
             return r
         }
         val bufBytes = WakeMemory.audioBufferBytes(
@@ -244,11 +280,13 @@ class WakeWord(
         // heard, all day — the ring allocates once, here, and the
         // steady-state listen loop allocates nothing per buffer.
         val preRoll = ChunkRing(WakeMemory.preRollChunks(lowMemory), chunk.size)
+        // The input-side segment gate (round-7, item 2): holds its
+        // own pre-roll and decides what reaches the recogniser.
+        val segmentGate = SpeechSegmentGate()
         // The handoff ring (see recentAudio): the last ~1 s heard,
         // whatever the gate did with it.
         val recent = ChunkRing(RECENT_CHUNKS, chunk.size)
         recentRing = recent
-        var feedUntil = 0L
         try {
             while (running) {
                 if (paused) {
@@ -353,29 +391,35 @@ class WakeWord(
                 // Track the floor: fall fast toward quiet, rise slowly with steady noise (a fan, a TV).
                 noiseFloor = if (level < noiseFloor) noiseFloor * 0.7 + level * 0.3 else noiseFloor * 0.995 + level * 0.005
                 noiseFloor = noiseFloor.coerceIn(5.0, 2_000.0)
-                if (WakeGate.isLoud(level, sensitivity.gateRms, noiseFloor, sensitivity.overFloor)) {
-                    if (now >= feedUntil) {
-                        // Waking from quiet: replay the pre-roll first.
-                        // acceptWaveForm consumes each buffer before
-                        // the next push can reuse its slot.
-                        currentRec().reset()
-                        val gateRec = currentRec()
-                        preRoll.forEachInOrder { buf, len -> gateRec.acceptWaveForm(buf, len) }
-                    }
-                    feedUntil = now + HOLD_MS
-                }
-                if (now >= feedUntil) {
-                    preRoll.push(chunk, n)
-                    continue
+                // The input-side segment gate (round-7, item 2, see
+                // SpeechSegmentGate): Vosk is fed only sustained
+                // speech-like energy above the same calibrated bar
+                // WakeGate used to apply chunk-by-chunk, with the
+                // gate's own pre-roll so onsets aren't clipped. A
+                // lone loud chunk (a bang, a click) no longer opens
+                // the feed at all. The gate's threshold is exactly
+                // the old WakeGate bar, so what counts as loud is
+                // unchanged — only the sustaining is new.
+                val bar = maxOf(sensitivity.gateRms, noiseFloor * sensitivity.overFloor)
+                val wasOpen = segmentGate.open
+                val feedFrames = segmentGate.offer(level, bar, chunk, n)
+                if (feedFrames.isEmpty()) continue
+                if (!wasOpen) {
+                    // The gate just opened on sustained speech:
+                    // start a fresh utterance; the flushed frames
+                    // carry the pre-roll, so the onset is whole.
+                    currentRec().reset()
                 }
                 preRoll.clear()
                 // Only finished utterances count (partial results are guesses that change as you speak),
                 // and only when Vosk is sure of every word of the phrase.
-                if (!currentRec().acceptWaveForm(chunk, n)) continue
+                var accepted = false
+                for (f in feedFrames) accepted = currentRec().acceptWaveForm(f, f.size)
+                if (!accepted) continue
                 val json = currentRec().result
                 val text = textOf(json, "text").trim()
                 // "stop" only as a whole utterance, so it isn't picked out of a longer phrase.
-                if (text == STOP_WORD) {
+                if (text in STOP_FAMILY) {
                     onStopWord()
                     continue
                 }
@@ -409,6 +453,7 @@ class WakeWord(
                     log("wake word: heard \"$text\" but only %.0f%% sure; ignored".format(100 * best))
                 }
                 if (heard) {
+                    segmentGate.reset()
                     currentRec().reset()
                     // Park the microphone for the note recorder
                     // (round-5 lightweighting): stop it but don't
@@ -536,6 +581,20 @@ class WakeWord(
         model = null
     }
 
+    /**
+     * Mic OFF (round-7 lightweighting, item 3): stop listening AND
+     * unload the wake model, whatever the low-memory setting says —
+     * a microphone that is off has no use for a resident model, and
+     * the ~48 MB goes back to the device. Mic ON reloads it: [start]
+     * builds the model lazily when [model] is null, as it always
+     * has. SenseVoice / :stt are separate and untouched.
+     */
+    fun releaseModel() {
+        stop()
+        model?.close()
+        model = null
+    }
+
     companion object {
         /** RMS (16-bit) that counts as a bang, whatever the room's floor. */
         const val LOUD_RMS = 4_000.0
@@ -543,6 +602,9 @@ class WakeWord(
         const val RATE = 16_000
         const val MODEL_DIR_NAME = "vosk-model"
         const val STOP_WORD = "ストップ"
+
+        /** The stop family (round-7, item 23): the words that count as "stop", whole-utterance only. */
+        val STOP_FAMILY = listOf(STOP_WORD, "止めて", "とめて", "止まれ", "とまれ")
 
         /**
          * Split a wake phrase into the tokens the Japanese Vosk model emits:

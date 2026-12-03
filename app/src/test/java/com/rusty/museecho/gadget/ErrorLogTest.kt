@@ -24,7 +24,9 @@ class ErrorLogTest {
     @Test
     fun survivesReopenAndClears() {
         val file = Files.createTempFile("errors", ".json").toFile()
-        ErrorLog(file).add("boom")
+        // Round-7 (item 30): writes are buffered; flush() is the
+        // documented point where they land on disk.
+        ErrorLog(file).apply { add("boom"); flush() }
         assertEquals(1, ErrorLog(file).read().size)
         ErrorLog(file).clear()
         assertTrue(ErrorLog(file).read().isEmpty())

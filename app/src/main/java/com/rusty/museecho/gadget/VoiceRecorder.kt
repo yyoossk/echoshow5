@@ -39,9 +39,18 @@ class VoiceRecorder(
     /** The note's bytes, kept across notes (its capacity is the largest note so far). */
     private val pcm = PcmBuffer()
 
-    /** Read buffers, allocated once and reused by every note's worker. */
-    private val readBuf = ShortArray(RATE / 20)
-    private val readBytes = ByteBuffer.allocate(RATE / 20 * 2).order(ByteOrder.LITTLE_ENDIAN)
+    /**
+     * Read buffers, from a small fixed pool (round-7 lightweighting,
+     * item 7; round 2 kept them as single fields): the worker
+     * acquires its pair at start and releases it at the end, so the
+     * steady state allocates no per-read (and no per-note) buffers.
+     */
+    private class ReadBuffers {
+        val shorts = ShortArray(RATE / 20)
+        val bytes: ByteBuffer = ByteBuffer.allocate(RATE / 20 * 2).order(ByteOrder.LITTLE_ENDIAN)
+    }
+
+    private val readPool = BufferPool(2) { ReadBuffers() }
 
     /** Whether speech was heard in a hands-free note (set while recording). */
     @Volatile
@@ -235,8 +244,9 @@ class VoiceRecorder(
             // lightweighting): audio priority, so a busy UI can't
             // make it drop buffers mid-note.
             AudioThreads.pinAudioPriority()
-            val buf = readBuf
-            val bytes = readBytes
+            val bufs = readPool.acquire()
+            val buf = bufs.shorts
+            val bytes = bufs.bytes
             val started = System.currentTimeMillis()
             var heardSpeech = false
             var quietSince = 0L
@@ -340,6 +350,7 @@ class VoiceRecorder(
                     summary = "ハンズフリーのメモ： ノイズ床 %.0f、最大 %.0f、発話しきい値 %.0f、%s で終了（%.1f 秒）"
                         .format(noiseFloor, peakRms, speechAbove(), reason, (System.currentTimeMillis() - started) / 1000.0)
                 }
+                readPool.release(bufs)
             }
         }
         return true

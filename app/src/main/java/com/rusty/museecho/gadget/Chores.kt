@@ -391,6 +391,9 @@ class Chores(
                 val tmp = File(frame.dir, "phone_$id.jpg.part")
                 tmp.writeBytes(bytes)
                 tmp.renameTo(f)
+                // Import-time display copy (round-7, item 12): the
+                // slideshow decodes the copy, not the original.
+                com.rusty.museecho.gadget.SlideCopies.generateCopy(context.cacheDir, f)
             }
             GadgetState.say("スマホからスライドショー用の新しい写真 🖼️", 8)
         }
@@ -414,6 +417,8 @@ class Chores(
                 val tmp = File(dir, "$local.part")
                 tmp.writeBytes(bytes)
                 tmp.renameTo(f)
+                // Import-time display copy (round-7, item 12).
+                com.rusty.museecho.gadget.SlideCopies.generateCopy(context.cacheDir, f)
                 added++
             }
         }

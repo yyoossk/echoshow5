@@ -55,6 +55,13 @@ class Speaker(
 
     private val pending = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
     private val appContext = context.applicationContext
+
+    /**
+     * The fixed-phrase speech cache (round-7 lightweighting, item 9,
+     * see [FixedPhrases]): only exact allowlist phrases ever reach
+     * it; everything else speaks live exactly as before.
+     */
+    private val fixedPhrases = FixedPhrasePlayer(context)
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
     // The init callback can fire inside the constructor (on failure), before
@@ -198,6 +205,17 @@ class Speaker(
         when (route()) {
             TtsRoute.SYSTEM -> {
                 lastSilentReason = null
+                // A fixed phrase with a cached recording plays from
+                // the file instead of re-synthesising (round-7, item
+                // 9). No file yet: speak live this once, and record
+                // the phrase for next time in the background.
+                if (FixedPhrases.isCacheable(text)) {
+                    current = text
+                    GadgetState.setSpeaking(true)
+                    if (fixedPhrases.play(text) { GadgetState.setSpeaking(false); current = "" }) return
+                    GadgetState.setSpeaking(false)
+                    fixedPhrases.synthesize(tts, text)
+                }
                 applySpeechRate()
                 applySpeechPitch()
                 current = text
@@ -338,6 +356,7 @@ class Speaker(
     }
 
     fun stop() {
+        fixedPhrases.stop()
         tts.stop()
         GadgetState.setSpeaking(false)
         GadgetState.clearSpeechProgress()

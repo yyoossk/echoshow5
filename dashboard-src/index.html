@@ -323,6 +323,20 @@ body.transcribing .eq i,body.transcribing .npeq i,body.transcribing .meq i{anima
 #wizard .chips input{width:auto;margin:0}
 #wizard .status{font-size:12.5px;margin-top:8px;color:#9fd8c9;min-height:16px}
 #wizard .note{font-size:11.5px;opacity:.65;margin-top:14px;line-height:1.6}
+/* ---------- 軽量化第7弾15: content-visibility ----------
+   スクロールで画面外になるカード・行・隠しタブページは、近くに来るまで
+   レイアウト/描画を省く。contain-intrinsic-size は省かれている間の
+   仮の高さ（行/カードの実寸に合わせた値）で、スクロールバーの位置が
+   ずれないようにする。画面そのもの (.screen) は display で出し分ける
+   全面レイヤーで、表示中は常に画面内なので対象にしない（付けても
+   効果がなく、切替時の描画を遅らせる恐れがあるため）。 */
+#scr-radio .mcard{content-visibility:auto;contain-intrinsic-size:auto 68px}
+#scr-music .frow{content-visibility:auto;contain-intrinsic-size:auto 58px}
+#panel .tabpage{content-visibility:auto;contain-intrinsic-size:auto 600px}
+#panel .nset-row{content-visibility:auto;contain-intrinsic-size:auto 34px}
+#daypop .dp-row{content-visibility:auto;contain-intrinsic-size:auto 37px}
+#prefpop .pf-row{content-visibility:auto;contain-intrinsic-size:auto 41px}
+#rempage #rp-list .nset-row{content-visibility:auto;contain-intrinsic-size:auto 34px}
 </style>
 </head>
 <body>
@@ -330,7 +344,7 @@ body.transcribing .eq i,body.transcribing .npeq i,body.transcribing .meq i{anima
 
   <!-- 画面1 ダッシュボード -->
   <section class="screen" id="scr-dash">
-    <img class="bgimg" id="dash-bg" alt="" src="wp-dash-1.webp">
+    <img class="bgimg" id="dash-bg" alt="" src="wp-dash-1.webp" decoding="async">
     <div class="shade"></div>
     <div id="dash-col">
       <div class="head" id="nowplaying" style="display:none"><span class="npeq"><i></i><i></i><i></i></span><span id="np-title"></span><button id="np-toggle" type="button">停止</button></div>
@@ -360,7 +374,7 @@ body.transcribing .eq i,body.transcribing .npeq i,body.transcribing .meq i{anima
   <section class="screen" id="scr-listen">
     <div class="lhead">
       <button class="back" id="listen-back">‹ ホーム</button>
-      <div class="who"><img id="listen-face" alt=""><div><div class="nm" id="listen-name">Sarah</div><div class="st">聞いています</div></div></div>
+      <div class="who"><img id="listen-face" alt="" decoding="async"><div><div class="nm" id="listen-name">Sarah</div><div class="st">聞いています</div></div></div>
       <div class="ltime" id="listen-time">--:--</div>
     </div>
     <div class="prompt">声で話しかけてください。</div>
@@ -370,11 +384,11 @@ body.transcribing .eq i,body.transcribing .npeq i,body.transcribing .meq i{anima
 
   <!-- 音楽ファイル -->
   <section class="screen" id="scr-music">
-    <img class="bgimg" data-bg="wp-player.webp" alt="">
+    <img class="bgimg" data-bg="wp-player.webp" alt="" decoding="async">
     <div class="shade"></div>
     <div class="mtitle">MUSIC PLAYER</div>
     <div class="fpanel">
-      <div class="fpcover" id="fp-cover"><img id="fp-coverimg" alt=""><span id="fp-initial">♪</span><div class="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      <div class="fpcover" id="fp-cover"><img id="fp-coverimg" alt="" decoding="async"><span id="fp-initial">♪</span><div class="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
       <div class="fpname" id="fp-name">ファイルを選んでください</div>
       <div class="fpsub" id="fp-sub">端末の中の音楽ファイルを再生します</div>
       <div class="fpprog"><span id="fp-cur">0:00</span><input id="fp-seek" type="range" min="0" max="1000" value="0"><span id="fp-dur">0:00</span></div>
@@ -397,7 +411,7 @@ body.transcribing .eq i,body.transcribing .npeq i,body.transcribing .meq i{anima
 
   <!-- ラジオ -->
   <section class="screen" id="scr-radio">
-    <img class="bgimg" data-bg="wp-music.webp" alt="">
+    <img class="bgimg" data-bg="wp-music.webp" alt="" decoding="async">
     <div class="shade"></div>
     <div class="mtitle">RADIO</div>
     <div class="np">
@@ -698,10 +712,8 @@ function refreshMicBtn(){
   if (!window.MuseBridge) return;
   try {
     if (MuseBridge.micOff) { micOffState = !!MuseBridge.micOff(); paintMicBtn(); return; }
-    if (MuseBridge.getMuseSettings) {
-      var s = JSON.parse(MuseBridge.getMuseSettings());
-      if (typeof s.micOff === "boolean") { micOffState = s.micOff; paintMicBtn(); }
-    }
+    var s = (typeof museReadAllSettings === "function") ? museReadAllSettings() : null;
+    if (s && typeof s.micOff === "boolean") { micOffState = s.micOff; paintMicBtn(); }
   } catch(e) {}
 }
 document.getElementById("micbtn").addEventListener("click", function(){
@@ -729,11 +741,48 @@ function schedEvery(name, ms, fn, active, firstIn) {
     next: Date.now() + (firstIn != null ? firstIn : ms) };
   schedKick();
 }
+/* ===== 画面オフで定期処理を止める（軽量化第7弾28） =====
+   画面オフの知り方の監査: ネイティブから画面のオン/オフを直接知らせる
+   ブリッジ呼び出しは無い。ページが使える既存の仕組みは2つ —
+   (1) document の visibilitychange（端末の画面が消えると WebView が
+       hidden になる）、(2) ネイティブがダッシュボード前面/背面を伝える
+       __setDashActive（これは画面オフではなく画面切替なので別扱い）。
+   ここでは (1) を正とし、将来ネイティブが直接呼べるよう
+   window.__setScreenOff も公開する（smoke からも使う）。
+   オフの間はスケジューラのジョブを時計（clock）以外すべて止める。
+   時計だけは分の境界で起こして描き直すので、画面が戻った瞬間に
+   時刻が合っている。止めたジョブの締切は進めない: 復帰時に
+   期限切れとして1回だけまとめて走る（連射はしない）。 */
+var screenOff = false;
+function setScreenOff(off){
+  off = !!off;
+  if (screenOff === off) return;
+  screenOff = off;
+  if (screenOff) {
+    /* スケジューラ外の唯一の定期タイマー（追加ページの電話ライブラリ
+       取り込みポーリング）も止める。 */
+    if (typeof apPoll !== "undefined" && apPoll) { clearInterval(apPoll); apPoll = null; }
+  } else {
+    try { tick(); } catch (e) {}
+    var ap = document.getElementById("addpage");
+    if (ap && ap.style.display !== "none" && typeof apPoll !== "undefined" && !apPoll &&
+        typeof libMergePhone === "function") apPoll = setInterval(libMergePhone, 3000);
+  }
+  schedKick();
+}
+window.__setScreenOff = setScreenOff;
+document.addEventListener("visibilitychange", function(){ setScreenOff(document.hidden); });
 function schedKick() {
   if (schedTimer) { clearTimeout(schedTimer); schedTimer = null; }
   var now = Date.now(), wait = 5000;
-  for (var k in schedJobs) { var d = schedJobs[k].next - now; if (d < wait) wait = d; }
-  wait = Math.max(250, Math.min(5000, wait));
+  if (screenOff) {
+    /* オフ中は時計の締切まで長く寝る（5秒上限を外す）。 */
+    var cj = schedJobs.clock;
+    wait = cj ? Math.max(250, Math.min(65000, cj.next - now)) : 65000;
+  } else {
+    for (var k in schedJobs) { var d = schedJobs[k].next - now; if (d < wait) wait = d; }
+    wait = Math.max(250, Math.min(5000, wait));
+  }
   schedTimer = setTimeout(schedRun, wait);
 }
 function schedRun() {
@@ -742,6 +791,7 @@ function schedRun() {
   for (var k in schedJobs) {
     var j = schedJobs[k];
     if (!j || j.next > now) continue;
+    if (screenOff && k !== "clock") continue; /* 締切は進めず復帰時に1回走らせる */
     j.next = now + j.ms;
     if (j.active && !j.active()) continue;
     try { j.fn(); } catch (e) {}
@@ -897,8 +947,9 @@ function museWeatherPush(lat, lon){
   try { MuseBridge.setMuseSetting("weather", JSON.stringify({ lat: String(lat), lon: String(lon) })); } catch(e) {}
 }
 function museWeatherAdopt(){
-  if (!window.MuseBridge || !MuseBridge.getMuseSettings) return false;
-  var s; try { s = JSON.parse(MuseBridge.getMuseSettings()); } catch(e) { return false; }
+  if (!window.MuseBridge) return false;
+  var s = museReadAllSettings();
+  if (!s) return false;
   if (!s || !s.weatherSet) return false;
   var la = parseFloat(s.weatherLat), lo = parseFloat(s.weatherLon);
   if (isNaN(la) || isNaN(lo)) return false;
@@ -948,6 +999,89 @@ function parseNews(xmlText){
     if (t && t.textContent) out.push({ title: t.textContent.trim(), link: l ? l.textContent.trim() : "" });
   });
   return out;
+}
+/* ===== ニュース解析を Web Worker へ（軽量化第7弾27） =====
+   フィード本文の走査は、フィードが大きいとメインスレッドを止める。
+   文字列走査の部分（parseNews の本体）を Blob ワーカーで実行し、
+   結果だけを受け取る。ページは単一ファイルなのでワーカーのソースは
+   関数を文字列化して作る。ワーカー側は DOMParser を使わない走査のみで、
+   1件も取れなかった場合だけメイン側の parseNews（DOMParser 予備路を
+   含む）に任せる。ワーカーが使えない環境（jsdom 等）・失敗・
+   タイムアウト時も同じ予備路に落ちるので、結果は従来と同一になる。 */
+function newsWorkerMain(){
+  function xmlFieldOfW(block, tag){
+    var open = "<" + tag + ">", close = "</" + tag + ">";
+    var i = block.indexOf(open); if (i < 0) return "";
+    var j = block.indexOf(close, i + open.length); if (j < 0) return "";
+    var raw = block.slice(i + open.length, j);
+    if (raw.indexOf("<![CDATA[") === 0 && raw.slice(-3) === "]]>") return raw.slice(9, -3);
+    return raw.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+      .replace(/&#(\d+);/g, function(m, n){ return String.fromCharCode(+n); })
+      .replace(/&#x([0-9a-fA-F]+);/g, function(m, n){ return String.fromCharCode(parseInt(n, 16)); })
+      .replace(/&amp;/g, "&");
+  }
+  self.onmessage = function(ev){
+    var xmlText = String((ev.data && ev.data.xml) || "");
+    var limit = (ev.data && ev.data.limit) || 3;
+    var out = [], pos = 0;
+    while (out.length < limit) {
+      var start = xmlText.indexOf("<item>", pos); if (start < 0) break;
+      var end = xmlText.indexOf("</item>", start); if (end < 0) break;
+      var block = xmlText.slice(start + 6, end);
+      var title = xmlFieldOfW(block, "title").trim();
+      if (title) out.push({ title: title, link: xmlFieldOfW(block, "link").trim() });
+      pos = end + 7;
+    }
+    self.postMessage({ items: out });
+  };
+}
+var newsWorker = null, newsWorkerSeq = 0, newsWorkerPending = {};
+function newsWorkerGet(){
+  if (newsWorker) return newsWorker;
+  if (typeof Worker === "undefined" || typeof Blob === "undefined" || !window.URL || !URL.createObjectURL) return null;
+  try {
+    var src = "(" + newsWorkerMain.toString() + ")();";
+    newsWorker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+    newsWorker.onmessage = function(ev){
+      /* 要求は parseNewsAsync 側で直列化しているので、保留中の
+         最も古い1件をこの結果で解決する。 */
+      var keys = Object.keys(newsWorkerPending);
+      if (!keys.length) return;
+      var p = newsWorkerPending[keys[0]];
+      delete newsWorkerPending[keys[0]];
+      if (p) p((ev.data && ev.data.items) || []);
+    };
+    newsWorker.onerror = function(){
+      var pend = newsWorkerPending; newsWorkerPending = {};
+      try { newsWorker.terminate(); } catch (e) {}
+      newsWorker = null;
+      for (var k in pend) pend[k](null);
+    };
+  } catch (e) { newsWorker = null; }
+  return newsWorker;
+}
+/* 要求は1件ずつ送る単純な直列方式にする（ニュース取得は同時に走らない）。
+   混んでいる場合は待たずにメイン側の parseNews に落とす。 */
+var newsWorkerBusy = false;
+function parseNewsAsync(xmlText){
+  return new Promise(function(resolve){
+    var w = newsWorkerGet();
+    if (!w) { resolve(parseNews(xmlText)); return; }
+    var done = false;
+    var timer = setTimeout(function(){ finish(null); }, 4000);
+    function finish(items){
+      if (done) return; done = true;
+      clearTimeout(timer);
+      newsWorkerBusy = false;
+      if (items && items.length) resolve(items);
+      else resolve(parseNews(xmlText));
+    }
+    if (newsWorkerBusy) { finish(null); return; }
+    newsWorkerBusy = true;
+    newsWorkerPending["q"] = finish;
+    try { w.postMessage({ xml: xmlText, limit: NEWS_LIMIT }); }
+    catch (e) { finish(null); }
+  });
 }
 var NEWS_PRESETS = [
   { label:"全体", src:"Yahoo!ニュース", url:"https://news.yahoo.co.jp/rss/topics/top-picks.xml" },
@@ -1055,8 +1189,8 @@ function fetchNewsList(cat){
       // 2) allorigins raw XML
       return fetchWithTimeout("https://api.allorigins.win/raw?url=" + encodeURIComponent(cat.url), 9000)
         .then(function(r){ return r.text(); })
-        .then(function(x){
-          var list = parseNews(x);
+        .then(function(x){ return parseNewsAsync(x); })
+        .then(function(list){
           if (!list.length) throw new Error("empty");
           return list;
         });
@@ -1065,8 +1199,8 @@ function fetchNewsList(cat){
       // 3) codetabs proxy XML
       return fetchWithTimeout("https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(cat.url), 9000)
         .then(function(r){ return r.text(); })
-        .then(function(x){
-          var list = parseNews(x);
+        .then(function(x){ return parseNewsAsync(x); })
+        .then(function(list){
           if (!list.length) throw new Error("empty");
           return list;
         });
@@ -1607,8 +1741,11 @@ function loadRadar(){
         var tileLeft = offX + (dx + 1) * 256, tileTop = offY + (dy + 1) * 256;
         if (tileLeft + 256 <= 0 || tileLeft >= 880 || tileTop + 256 <= 0 || tileTop >= 396) continue;
         var pos = 'left:' + ((dx+1)*256) + 'px;top:' + ((dy+1)*256) + 'px';
-        html += '<img alt="" src="https://cyberjapandata.gsi.go.jp/xyz/pale/' + z + '/' + tx + '/' + ty + '.png" style="' + pos + ';opacity:.75">';
-        html += '<img alt="" src="' + rbase + '/256/' + z + '/' + tx + '/' + ty + '/4/1_1.png" style="' + pos + '">';
+        /* 画像のデコードは非同期に（軽量化第7弾20）。タイルは表示前提で
+           作るので loading=lazy は付けない（画面外タイルは第4弾で生成自体を
+           省いている）。サイズ別URLは提供元に無いので作らない。 */
+        html += '<img alt="" decoding="async" src="https://cyberjapandata.gsi.go.jp/xyz/pale/' + z + '/' + tx + '/' + ty + '.png" style="' + pos + ';opacity:.75">';
+        html += '<img alt="" decoding="async" src="' + rbase + '/256/' + z + '/' + tx + '/' + ty + '/4/1_1.png" style="' + pos + '">';
       }
       box.innerHTML = html;
       var d = new Date(fr.time * 1000);
@@ -2081,15 +2218,24 @@ function fpRenderViews(){
     chip(p.name + " (" + lib.filter(function(t){ return (t.lists || []).indexOf(p.id) >= 0; }).length + ")", "pl:" + p.id);
   });
 }
-function fpRender(){
-  fpRenderViews();
-  var box = document.getElementById("fp-list"); box.innerHTML = "";
-  if (!fpList.length) {
-    var e = document.createElement("div"); e.className = "fempty";
-    e.textContent = lib.length ? "この表示には曲がありません。" : "まだ曲がありません。「ファイルを追加」から、端末の中の音楽やスマホの音楽を入れてください。";
-    box.appendChild(e); return;
-  }
-  fpList.forEach(function(it, i){
+/* ===== 長いリストの仮想化（軽量化第7弾16） =====
+   ページ内のリストの監査: ニュースは最大3件、今日の予定は最大4行、
+   ラジオ局は既定6局+追加6局=最大12件（設定で増えても局数ぶんの入力欄が
+   上限）、カレンダーは42セル、リマインダーは実用上少数 — いずれも
+   短く・上限がある。一覧として無制限に伸びるのは音楽ライブラリ
+   （fpList）だけなので、仮想化はここにだけ入れる。
+   24件までは従来どおり全件描く。それを超えたら、見えている範囲+
+   前後の窓（30行）だけ DOM を作り、上下は行の高さぶんのスペーサーで
+   置き換える。スクロールで窓をずらす。行の高さは .frow の実寸
+   （サムネイル38px+上下パディング20px=58px、gap 8px）で 66px。 */
+var FP_WIN_THRESHOLD = 24, FP_WIN_SIZE = 30, FP_ROW_H = 66;
+var fpWinStart = 0;
+function fpSpacer(h){
+  var d = document.createElement("div");
+  d.className = "fspacer"; d.style.height = h + "px"; d.style.flex = "none";
+  return d;
+}
+function fpRenderRow(it, i){
     var row = document.createElement("div"); row.className = "frow" + (it === fpCur ? " on" : "");
     var thumb;
     if (it.coverUrl) {
@@ -2118,9 +2264,47 @@ function fpRender(){
     row.appendChild(thumb); row.appendChild(fn); row.appendChild(meq);
     row.appendChild(fav); row.appendChild(lst); row.appendChild(del);
     row.addEventListener("click", function(){ fpPlay(i); });
-    box.appendChild(row);
-  });
+    return row;
 }
+function fpRender(){
+  fpRenderViews();
+  var box = document.getElementById("fp-list");
+  var keepScroll = box.scrollTop || 0;
+  box.innerHTML = "";
+  if (!fpList.length) {
+    var e = document.createElement("div"); e.className = "fempty";
+    e.textContent = lib.length ? "この表示には曲がありません。" : "まだ曲がありません。「ファイルを追加」から、端末の中の音楽やスマホの音楽を入れてください。";
+    box.appendChild(e); return;
+  }
+  if (fpList.length <= FP_WIN_THRESHOLD) {
+    fpWinStart = 0;
+    fpList.forEach(function(it, i){ box.appendChild(fpRenderRow(it, i)); });
+    return;
+  }
+  /* 窓の位置: 再生中の曲が窓の外なら、その曲を含む位置へ寄せる。
+     それ以外は今の窓位置を保つ（スクロール側が fpWinStart を動かす）。 */
+  var start = fpWinStart;
+  if (fpIdx >= 0 && (fpIdx < start || fpIdx >= start + FP_WIN_SIZE)) {
+    start = Math.max(0, Math.min(fpIdx - 5, fpList.length - FP_WIN_SIZE));
+  }
+  start = Math.max(0, Math.min(start, fpList.length - FP_WIN_SIZE));
+  fpWinStart = start;
+  var end = Math.min(fpList.length, start + FP_WIN_SIZE);
+  if (start > 0) box.appendChild(fpSpacer(start * FP_ROW_H));
+  for (var i = start; i < end; i++) box.appendChild(fpRenderRow(fpList[i], i));
+  if (end < fpList.length) box.appendChild(fpSpacer((fpList.length - end) * FP_ROW_H));
+  box.scrollTop = keepScroll;
+}
+/* スクロールで窓をずらす（長いリストのときだけ意味を持つ）。
+   窓の開始行が変わらなければ何もしないので、再描画でのスクロール
+   イベントでループにはならない。 */
+document.getElementById("fp-list").addEventListener("scroll", function(){
+  var box = document.getElementById("fp-list");
+  if (fpList.length <= FP_WIN_THRESHOLD) return;
+  var ns = Math.floor((box.scrollTop || 0) / FP_ROW_H) - 5;
+  ns = Math.max(0, Math.min(ns, fpList.length - FP_WIN_SIZE));
+  if (ns !== fpWinStart) { fpWinStart = ns; fpRender(); }
+});
 function fpPlay(i){
   if (!fpList.length) return;
   fpIdx = ((i % fpList.length) + fpList.length) % fpList.length;
@@ -2804,6 +2988,7 @@ document.addEventListener("pointerdown", function(){
 /* ===== 設定パネル ===== */
 var panel = document.getElementById("panel");
 document.getElementById("gear").addEventListener("click", function(){
+  museSettingsInvalidate(); /* パネルの開き直しで設定キャッシュを落とす（第7弾18） */
   if (museWeatherAdopt()) loadWeather();
   document.getElementById("in-locname").value = store.locName || "";
   buildGarbageRows("in-garbage-rows", store.garbage || GARBAGE_DEFAULT);
@@ -3005,11 +3190,55 @@ function mEsc(s){
     .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 function mBridgeOk(){
-  return !!(window.MuseBridge && MuseBridge.getMuseSettings);
+  return !!(window.MuseBridge && (MuseBridge.getAllMuseSettings || MuseBridge.getMuseSettings));
 }
-function museFetch(){
+/* 設定の一括読み取り（軽量化第7弾17）: ネイティブ側の
+   getAllMuseSettings（全設定を1回のブリッジ呼び出しで返す）を
+   優先し、無い環境では従来の getMuseSettings に落とす。
+   どちらも同じ JSON を返すので、呼び出し側は結果だけを見る。 */
+function museReadAllSettings(){
+  if (!window.MuseBridge) return null;
+  var fn = MuseBridge.getAllMuseSettings || MuseBridge.getMuseSettings;
+  if (!fn) return null;
+  try { return JSON.parse(fn.call(MuseBridge)); } catch (e) { return null; }
+}
+/* ===== 設定値のページ内キャッシュ（軽量化第7弾18） =====
+   設定パネルを開いている間、ブリッジ経由の設定読み取りはこの
+   キャッシュで受ける。無効化の条件は明示的に2つだけ:
+   (1) 書き込み — MuseBridge.setMuseSetting / museAction は下で
+       包んであり、ページ内のどこから書いても（マイクボタン・天気の
+       共有書き込み・初回確定も含む）キャッシュが落ちる。
+   (2) パネルの開き直し — ⚙ボタンのハンドラが落とす。
+   musePollOnce はネイティブ側の変化（ペアリング完了・DL進捗）を
+   拾うのが仕事なので、そこだけ museFetch(true) で最新を取りに行く。
+   その最新値はキャッシュにも入り、直後の museRender は読み直さない。
+   ダッシュボード側の設定は元々 store（メモリ上のオブジェクト）が
+   正なので、ブリッジ読み取りはミューズ設定だけが対象。 */
+var museSettingsCache = { value: null, valid: false };
+function museSettingsInvalidate(){ museSettingsCache.valid = false; museSettingsCache.value = null; }
+(function(){
+  if (!window.MuseBridge || MuseBridge.__cacheWrapped) return;
+  try {
+    var origSet = MuseBridge.setMuseSetting, origAct = MuseBridge.museAction;
+    if (origSet) MuseBridge.setMuseSetting = function(k, v){
+      var r = origSet.call(MuseBridge, k, v);
+      museSettingsInvalidate();
+      return r;
+    };
+    if (origAct) MuseBridge.museAction = function(a, arg){
+      var r = origAct.call(MuseBridge, a, arg);
+      museSettingsInvalidate();
+      return r;
+    };
+    MuseBridge.__cacheWrapped = true;
+  } catch (e) {}
+})();
+function museFetch(forceFresh){
   if (!mBridgeOk()) return null;
-  try { return JSON.parse(MuseBridge.getMuseSettings()); } catch(e) { return null; }
+  if (!forceFresh && museSettingsCache.valid) return museSettingsCache.value;
+  var s = museReadAllSettings();
+  if (s) { museSettingsCache.value = s; museSettingsCache.valid = true; }
+  return s;
 }
 function mSec(t){ return '<h3 class="psec">' + mEsc(t) + '</h3>'; }
 function mNote(t){ return '<p class="note">' + mEsc(t) + '</p>'; }
@@ -3631,7 +3860,7 @@ museBoxEl.addEventListener("input", function(ev){
 /* 状態表示だけを定期更新（入力中の欄は壊さない） */
 function musePollOnce(){
   if (!museState) return;
-  var s = museFetch();
+  var s = museFetch(true); /* 状態ポーリングは最新を取り、キャッシュも更新する */
   if (!s) return;
   if (s.wakeModelMessage) museWakeMsg = s.wakeModelMessage;
   if (s.senseVoiceMessage) museSenseMsg = s.senseVoiceMessage;

@@ -48,6 +48,34 @@ object WakeModel {
     /** Same check [WakeWord.modelPresent] does, without needing the service. */
     fun present(context: Context): Boolean = presentIn(dir(context))
 
+    // -- Verification stamp (round-7 lightweighting, item 24) ----------------
+    // Same verified-stamp approach as SenseVoiceModel: a stamp file
+    // whose content is the fingerprint of the files it was written
+    // for. GadgetService's startup completeness check already skips
+    // its scan when the stored fingerprint matches (the
+    // "model_check_fp" preference, round 5); this gives WakeModel
+    // its own in-folder stamp so a successful download records the
+    // proof with the model itself, and any replaced/truncated part
+    // invalidates it exactly like SenseVoice's.
+
+    const val VERIFIED_FILE = "verified.stamp"
+
+    /** A fingerprint of the installed model's parts (names, presence, mtimes). */
+    fun stampOf(modelDir: File): String = WakeGrammarCache.modelStampOf(modelDir)
+
+    /** True when [modelDir]'s stamp file matches its current parts. */
+    fun verifiedIn(modelDir: File): Boolean {
+        if (!presentIn(modelDir)) return false
+        val stamp = File(modelDir, VERIFIED_FILE)
+        if (!stamp.isFile) return false
+        return runCatching { stamp.readText().trim() }.getOrNull() == stampOf(modelDir)
+    }
+
+    /** Record a successful install/verification of [modelDir]'s files. Best-effort. */
+    fun writeStamp(modelDir: File) {
+        runCatching { File(modelDir, VERIFIED_FILE).writeText(stampOf(modelDir)) }
+    }
+
     private val http = SharedHttp.client(connectSeconds = 20, readSeconds = 120)
 
     /**
@@ -181,6 +209,10 @@ object WakeModel {
                 if (tmp.exists()) tmp.deleteRecursively()
             }
             if (!present(appCtx)) return@withContext "モデルを置けませんでした"
+            // The download verified the model as it installed it:
+            // stamp it, so later starts can skip re-verifying the
+            // unchanged files (round-7, item 24).
+            writeStamp(modelDir)
             GadgetState.log("ウェイクワードの音声モデルをダウンロードしました")
             installed = true
             null

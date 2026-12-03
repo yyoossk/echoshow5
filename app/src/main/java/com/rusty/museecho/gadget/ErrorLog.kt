@@ -51,6 +51,31 @@ class ErrorLog(private val file: File) {
         cacheStamp = fileStamp()
     }
 
+    // -- Write buffering (round-7 lightweighting, item 30) -------------------
+    // Entries are batched in memory and flushed to disk when any of
+    // these points is reached:
+    //   * [FLUSH_COUNT] entries are pending, or
+    //   * the oldest pending entry is [FLUSH_MS] old (checked on add), or
+    //   * a SEVERE entry arrives (crash / failure wording, see
+    //     [ErrorSeverity]) — flushed immediately, or
+    //   * [flush] is called explicitly (GadgetService.onDestroy, the
+    //     crash handler path via the severe rule, prune/clear below).
+    // No silent loss: [read] always includes pending entries (they
+    // live in the cache from the moment they are added), and a
+    // failed flush falls back to a direct whole-file write; if even
+    // that fails the entries stay pending and the next add/flush
+    // retries — they are only dropped from the pending set once a
+    // write has actually landed.
+    private var pendingCount = 0
+    private var firstPendingMs = 0L
+
+    /** Whether [entry] must hit disk at once (see [ErrorSeverity]). */
+    fun isSevere(entry: String): Boolean = ErrorSeverity.of(entry) != ErrorSeverity.WARNING
+
+    /** The batching decision, kept pure for tests. */
+    fun shouldFlush(pendingCount: Int, oldestPendingAgeMs: Long, severe: Boolean): Boolean =
+        severe || pendingCount >= FLUSH_COUNT || oldestPendingAgeMs >= FLUSH_MS
+
     @Synchronized
     fun add(message: String) {
         // What the user was just doing rides along (see LastContext), so a
@@ -61,21 +86,60 @@ class ErrorLog(private val file: File) {
         // An error storm (the same failure retried in a loop) writes
         // the same line over and over: one copy per DEDUPE_WINDOW_MS
         // is enough to know it happened, and the file stops churning.
-        if (isDuplicate(list.lastOrNull(), entry, System.currentTimeMillis())) return
+        val now = System.currentTimeMillis()
+        if (isDuplicate(list.lastOrNull(), entry, now)) return
         val next = (list + entry).takeLast(MAX)
-        runCatching {
-            if (legacyFormat || file.length() > ROTATE_BYTES) {
-                // One-time migration off the array format, or the
-                // size rotation: rewrite with just the kept entries.
-                writeAll(next)
-            } else {
-                FileOutputStream(file, true).use { it.write((encodeLine(entry) + "\n").toByteArray(Charsets.UTF_8)) }
-            }
-        }
         storeCache(next.toMutableList())
+        if (pendingCount == 0) firstPendingMs = now
+        pendingCount++
+        if (shouldFlush(pendingCount, now - firstPendingMs, isSevere(entry))) flushLocked()
         // Let the service react (the error cue sound, see ErrorCue). Best
         // effort only: this also runs on the crash path, on a dying thread.
         runCatching { onAdded?.invoke() }
+    }
+
+    /** Write every pending entry to disk now (see the flush points above). */
+    @Synchronized
+    fun flush() {
+        load()
+        flushLocked()
+    }
+
+    /**
+     * The flush itself: appends the pending lines (the cache's last
+     * [pendingCount] entries), or rewrites the whole file when the
+     * format/rotation rules demand it. On failure it retries once
+     * as a direct whole-file write; if that also fails the pending
+     * set is kept for the next attempt.
+     */
+    private fun flushLocked() {
+        if (pendingCount == 0) return
+        val entries = cache ?: return
+        val pending = entries.takeLast(minOf(pendingCount, entries.size))
+        val appended = runCatching {
+            if (legacyFormat || file.length() > ROTATE_BYTES) {
+                writeAll(entries)
+            } else {
+                FileOutputStream(file, true).use { out ->
+                    for (e in pending) out.write((encodeLine(e) + "\n").toByteArray(Charsets.UTF_8))
+                }
+            }
+            true
+        }.getOrDefault(false)
+        if (appended) {
+            pendingCount = 0
+            firstPendingMs = 0L
+            cacheStamp = fileStamp()
+            return
+        }
+        // Fallback: a direct whole-file write of everything the
+        // cache holds. Only a success clears the pending set.
+        val direct = runCatching { writeAll(entries); true }.getOrDefault(false)
+        if (direct) {
+            pendingCount = 0
+            firstPendingMs = 0L
+            cacheStamp = fileStamp()
+        }
     }
 
     @Synchronized
@@ -123,6 +187,8 @@ class ErrorLog(private val file: File) {
     @Synchronized
     fun clear() {
         runCatching { writeAll(emptyList()) }
+        pendingCount = 0
+        firstPendingMs = 0L
         storeCache(mutableListOf())
     }
 
@@ -141,6 +207,8 @@ class ErrorLog(private val file: File) {
         val dropped = entries.size - kept.size
         if (dropped > 0) {
             runCatching { writeAll(kept) }
+            pendingCount = 0
+            firstPendingMs = 0L
             storeCache(kept.toMutableList())
         }
         return dropped
@@ -183,6 +251,12 @@ class ErrorLog(private val file: File) {
 
         /** Past this size an [add] rotates the file back to the kept entries instead of appending. */
         const val ROTATE_BYTES = 32 * 1024L
+
+        /** Buffered entries flush at this count (round-7, item 30). */
+        const val FLUSH_COUNT = 5
+
+        /** ...or when the oldest buffered entry reaches this age, checked on add. */
+        const val FLUSH_MS = 30_000L
 
         /** The same entry inside this window is recorded once (see [isDuplicate]). */
         const val DEDUPE_WINDOW_MS = 10_000L

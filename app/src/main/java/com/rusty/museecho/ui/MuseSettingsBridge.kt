@@ -400,6 +400,18 @@ class MuseSettingsBridge(private val context: Context) {
     }
 
     /**
+     * ALL muse settings as one JSON object (round-7 lightweighting,
+     * item 17): the batched read the embedded muse settings panel
+     * opens with. It is the same payload as [getSettingsJson] —
+     * that method already built the whole object in one call; this
+     * name states the contract the page should rely on, so the
+     * panel-open path makes ONE bridge call instead of any per-key
+     * reads. (Writes stay per-key through [setSetting]: they are
+     * user edits, not reads.)
+     */
+    fun getAllSettingsJson(): String = getSettingsJson()
+
+    /**
      * The mic-off state alone, for the dashboard home's mic button.
      * (A full [getSettingsJson] read consumes one-shot messages meant
      * for the settings tab, so the button polls this instead.)

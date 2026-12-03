@@ -119,14 +119,17 @@ class GadgetService : Service() {
     private lateinit var specialDays: com.rusty.museecho.integrations.SpecialDays
     private lateinit var reminders: com.rusty.museecho.integrations.Reminders
     private lateinit var assignments: com.rusty.museecho.integrations.Assignments
-    private val weatherAlerts = com.rusty.museecho.integrations.WeatherAlerts()
+    private lateinit var weatherAlerts: com.rusty.museecho.integrations.WeatherAlerts
     lateinit var quickActions: com.rusty.museecho.integrations.QuickActions
         private set
     lateinit var quickSets: com.rusty.museecho.integrations.QuickActionTimes
         private set
     lateinit var routines: com.rusty.museecho.integrations.Routines
         private set
-    private val weather = com.rusty.museecho.integrations.Weather()
+    private lateinit var weather: com.rusty.museecho.integrations.Weather
+
+    /** The learned one-shot/streaming boundary (round-7, item 4); restored in onCreate, persisted after each one-shot decode. */
+    private val noteThreshold = AdaptiveNoteThreshold()
     lateinit var hub: com.rusty.museecho.integrations.Hub
         private set
 
@@ -177,6 +180,15 @@ class GadgetService : Service() {
         // foregroundStarted is false.
         startInForeground()
         errors = ErrorLog(java.io.File(filesDir, "errors.json")).also { it.installCrashHandler(this) }
+        // Weather-family clients carry the bounded HTTP disk cache
+        // (round-7 lightweighting, item 10, see CachedHttp): built
+        // here, not in field initialisers, because the cache lives
+        // in this service's cache dir.
+        weather = com.rusty.museecho.integrations.Weather(CachedHttp.client(this, callSeconds = 15))
+        weatherAlerts = com.rusty.museecho.integrations.WeatherAlerts(CachedHttp.client(this, callSeconds = 20))
+        // The learned note boundary (round-7, item 4) restores its
+        // rolling RTF samples from the last run.
+        noteThreshold.restore(AdaptiveNoteThreshold.parseSamples(Prefs(this).noteGateSamples))
         // Error entries carry what the user was just doing (screen / last
         // action), so a reported failure can be placed, not just read.
         ErrorLog.contextProvider = { GadgetState.contextDescription() }
@@ -191,19 +203,11 @@ class GadgetService : Service() {
                 }
             }
         }
-        // Housekeeping: error entries older than 30 days go at startup (and
-        // daily in the watchdog), so the log stays about what's wrong now.
-        runCatching { errors.pruneOld(System.currentTimeMillis()) }
-        // Transcription staging files a crash left behind (round 4):
-        // the :stt process sweeps its own cache too; this covers the
-        // main process's staging names. Only stale files go (see
-        // SttFileSweep) — a live note's file is seconds old.
-        runCatching {
-            val now = System.currentTimeMillis()
-            cacheDir.listFiles()?.forEach { f ->
-                if (SttFileSweep.isStagingName(f.name) && SttFileSweep.isStale(f.lastModified(), now)) f.delete()
-            }
-        }
+        // Deferred past the first frame (round-7 lightweighting,
+        // item 21, see StartupDeferral): the startup error prune and
+        // the stale staging sweep run in stage two below — neither
+        // is something the first frame waits on, and both also run
+        // on their own cadences (daily prune, :stt's own sweep).
         // Size the decoded-image cache for this device's memory
         // class (round-5 lightweighting, see ImageCachePolicy): the
         // Echo's small heap gets a small cap, a roomy phone a bigger
@@ -250,6 +254,20 @@ class GadgetService : Service() {
         history = com.rusty.museecho.integrations.History(java.io.File(filesDir, "history.json"))
         glance = com.rusty.museecho.integrations.Glance(java.io.File(filesDir, "glance.json"))
         GadgetState.setMicOff(Prefs(this).micOff)
+        // The last parsed weather, restored at once (round-7
+        // lightweighting, item 11, see ParsedWeatherStore): the
+        // native weather surfaces show it immediately and
+        // refreshWeather replaces it in the background. Its atMs is
+        // the fetch time — a stale restore is logged as stale,
+        // never presented as fresh.
+        runCatching {
+            ParsedWeatherStore.load(java.io.File(filesDir, ParsedWeatherStore.FILE_NAME))?.let { stored ->
+                GadgetState.setWeather(stored)
+                if (ParsedWeatherStore.isStale(stored.atMs, System.currentTimeMillis())) {
+                    GadgetState.log("保存していた天気を表示しています（取得から時間が経っているため、更新中です）")
+                }
+            }
+        }
         GadgetState.setReduceAnimations(Prefs(this).reduceAnimations)
         WatchState.setServerPill(Prefs(this).showServerPill)
         GadgetState.setBlobEnergy(Prefs(this).blobEnergy)
@@ -268,7 +286,7 @@ class GadgetService : Service() {
         specialDays = com.rusty.museecho.integrations.SpecialDays(java.io.File(filesDir, "countdowns.json"))
         reminders = com.rusty.museecho.integrations.Reminders(java.io.File(filesDir, "reminders.json"))
         assignments = com.rusty.museecho.integrations.Assignments(java.io.File(filesDir, "assignments.json"))
-        frame = com.rusty.museecho.integrations.PhotoFrame(java.io.File(getExternalFilesDir(null), "frame"))
+        frame = com.rusty.museecho.integrations.PhotoFrame(java.io.File(getExternalFilesDir(null), "frame"), cacheDir = cacheDir)
         quickActions = com.rusty.museecho.integrations.QuickActions(java.io.File(filesDir, "quick_actions.json"))
         quickSets = com.rusty.museecho.integrations.QuickActionTimes(java.io.File(filesDir, "quick_action_sets.json"))
         routines = com.rusty.museecho.integrations.Routines(java.io.File(filesDir, "routines.json"))
@@ -303,6 +321,7 @@ class GadgetService : Service() {
             onLevel = { rms -> GadgetState.pushMicLevel(MicWaveform.normalizeRms(rms)) },
             preferredSource = { Prefs(this@GadgetService).micSource.takeIf { it >= 0 } },
             onWorkingSource = { src -> Prefs(this@GadgetService).micSource = src },
+            grammarCacheDir = cacheDir,
         )
         applyWakeWord()
         // While music or the TV plays, the wake grammar narrows to
@@ -370,6 +389,16 @@ class GadgetService : Service() {
         // command still finds them; only their loops wait.
         scope.launch {
             delay(STAGE_TWO_DELAY_MS)
+            // The work StartupDeferral keeps off the first frame
+            // (round-7, item 21): the error prune and the stale
+            // transcription-staging sweep from early onCreate.
+            runCatching { errors.pruneOld(System.currentTimeMillis()) }
+            runCatching {
+                val now = System.currentTimeMillis()
+                cacheDir.listFiles()?.forEach { f ->
+                    if (SttFileSweep.isStagingName(f.name) && SttFileSweep.isStale(f.lastModified(), now)) f.delete()
+                }
+            }
             scope.launch { watchTv() }
             scope.launch { watchServer() }
             scope.launch { watchMuseElsewhere() }
@@ -545,6 +574,9 @@ class GadgetService : Service() {
         lightListener?.let { getSystemService(android.hardware.SensorManager::class.java)?.unregisterListener(it) }
         stopPairing(null)
         stopChime()
+        // A documented ErrorLog flush point (round-7, item 30):
+        // buffered entries land on disk before the service goes.
+        if (::errors.isInitialized) runCatching { errors.flush() }
         recorder.cancel()
         recorder.releasePrepared()
         wakeWord.release()
@@ -935,7 +967,10 @@ class GadgetService : Service() {
         delay(PeriodicStagger.offsetMs("refreshWeather", 60_000L))
         while (true) {
             val prefs = Prefs(this)
-            weather.fetch(prefs.weatherLat, prefs.weatherLon)?.let { GadgetState.setWeather(it) }
+            weather.fetch(prefs.weatherLat, prefs.weatherLon)?.let {
+                GadgetState.setWeather(it)
+                ParsedWeatherStore.store(java.io.File(filesDir, ParsedWeatherStore.FILE_NAME), it)
+            }
             delay(if (GadgetState.weather.value == null) 2 * 60_000L else 30 * 60_000L)
         }
     }
@@ -1010,7 +1045,10 @@ class GadgetService : Service() {
     fun reloadWeather() {
         scope.launch {
             val prefs = Prefs(this@GadgetService)
-            weather.fetch(prefs.weatherLat, prefs.weatherLon)?.let { GadgetState.setWeather(it) }
+            weather.fetch(prefs.weatherLat, prefs.weatherLon)?.let {
+                GadgetState.setWeather(it)
+                ParsedWeatherStore.store(java.io.File(filesDir, ParsedWeatherStore.FILE_NAME), it)
+            }
         }
     }
 
@@ -1544,7 +1582,7 @@ class GadgetService : Service() {
         noteStream?.abort()
         noteStream = null
         noteGate = null
-        val gate = if (trimLive) ShortNoteGate() else null
+        val gate = if (trimLive) ShortNoteGate(thresholdBytes = noteThreshold.currentBytes()) else null
         noteGate = gate
         recorder.sealedConsumer = gate?.let { g -> { segment -> onSealedSegment(g, segment) } }
         val ok = recorder.start(endOnSilence = true, noiseFloor = wakeWord.noiseFloor, trimLive = trimLive) { scope.launch { stopTalking() } }
@@ -1714,10 +1752,22 @@ class GadgetService : Service() {
                             // tail is decoded now, and the fallback
                             // audio is the reassembled whole note.
                             stream != null -> stream.finish(pcm)
-                            else -> SenseVoice.transcribe(
-                                this@GadgetService, pcm, recorder.lastFrameRms(),
-                                ambientRms = wakeWord.noiseFloor.toDouble(),
-                            )
+                            else -> {
+                                // Learn the one-shot/streaming
+                                // boundary from this decode (round-7,
+                                // item 4): its RTF joins the rolling
+                                // samples and is persisted for the
+                                // next start.
+                                val decodeStart = System.currentTimeMillis()
+                                val text = SenseVoice.transcribe(
+                                    this@GadgetService, pcm, recorder.lastFrameRms(),
+                                    ambientRms = wakeWord.noiseFloor.toDouble(),
+                                )
+                                noteThreshold.recordDecode(pcm.size, System.currentTimeMillis() - decodeStart)
+                                Prefs(this@GadgetService).noteGateSamples =
+                                    AdaptiveNoteThreshold.encodeSamples(noteThreshold.snapshot())
+                                text
+                            }
                         }
                     }.getOrNull()
                 }
@@ -2832,15 +2882,31 @@ class GadgetService : Service() {
         val paused = WakePause.isActive(prefs.wakePauseUntil, System.currentTimeMillis())
         val quiet = QuietHours.isQuiet(prefs)
         val gateOpen = VoiceGate.isOpen()
+        // The listener's grammar follows quiet hours (round-7,
+        // item 23): narrowed to the stop family while quiet.
+        wakeWord.setQuietHoursActive(quiet)
         if (paused) {
             wakeWord.stop()
             publishWakeState(paused, prefs, quiet, gateOpen, micAllowed = true, startError = null)
             return null
         }
+        // Mic OFF releases the recogniser AND unloads the wake
+        // model (round-7, item 3): an off microphone keeps no model
+        // resident. Mic ON reloads through the start below (the
+        // model is built lazily when absent). SenseVoice is a
+        // separate process/model and is not touched here.
+        if (prefs.micOff) {
+            wakeWord.releaseModel()
+            publishWakeState(paused, prefs, quiet, gateOpen, micAllowed = true, startError = null)
+            return null
+        }
         // Integrated build: the wake word also stays off unless the voice
         // gate is open (dashboard home with no audio playing, or the
-        // muse-echo screen in front). See VoiceGate.
-        if (!prefs.wakeWordEnabled || quiet || prefs.micOff || !gateOpen) {
+        // muse-echo screen in front). See VoiceGate. Quiet hours no
+        // longer stop the listener outright (round-7, item 23): it
+        // starts with the stop-only grammar set above, so "stop"
+        // still works overnight and nothing else can wake it.
+        if (!prefs.wakeWordEnabled || !gateOpen) {
             wakeWord.stop()
             publishWakeState(paused, prefs, quiet, gateOpen, micAllowed = true, startError = null)
             return null
@@ -2857,7 +2923,11 @@ class GadgetService : Service() {
             (getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
         val error = wakeWord.start(prefs.wakePhrase, prefs.wakeSensitivity, prefs.wakePhrase2, lowMem)
         if (error != null) GadgetState.log("ウェイクワード： $error")
-        publishWakeState(paused, prefs, quiet, gateOpen, micAllowed = true, startError = error)
+        // In quiet hours a successfully started listener is the
+        // stop-only one (round-7, item 23): report it as listening,
+        // not as quiet-stopped. A failed start keeps the quiet
+        // reason, as before.
+        publishWakeState(paused, prefs, if (quiet && error == null) false else quiet, gateOpen, micAllowed = true, startError = error)
         return error
     }
 
@@ -3616,6 +3686,11 @@ class Prefs(context: Context) {
     var showServerPill: Boolean
         get() = prefs.getBoolean("show_server_pill", true)
         set(v) = prefs.edit().putBoolean("show_server_pill", v).apply()
+
+    /** Rolling RTF samples for the learned note boundary (round-7, item 4; see AdaptiveNoteThreshold). */
+    var noteGateSamples: String?
+        get() = prefs.getString("note_gate_samples", null)
+        set(v) = prefs.edit().putString("note_gate_samples", v).apply()
 
     var micOff: Boolean
         get() = prefs.getBoolean("mic_off", MIC_OFF_DEFAULT)

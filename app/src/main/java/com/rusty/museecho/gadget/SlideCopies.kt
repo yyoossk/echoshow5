@@ -44,6 +44,27 @@ object SlideCopies {
         copyFile(cacheDir, source).takeIf { it.isFile && it.length() > 0L }
 
     /**
+     * Generate [source]'s copy NOW (round-7 lightweighting, item
+     * 12): decode the source at display size and write the copy, so
+     * an imported photo never pays its full-size decode at display
+     * time. Called by the photo import paths (phone photo, hub
+     * sync, URL add) on their background threads. Returns the copy,
+     * or null on any failure — the display path then falls back to
+     * generating it on first display, exactly as before.
+     */
+    fun generateCopy(cacheDir: File, source: File): File? {
+        if (freshCopy(cacheDir, source) != null) return freshCopy(cacheDir, source)
+        val bmp = runCatching {
+            com.rusty.museecho.gadget.ImageCache.cached(
+                source,
+                com.rusty.museecho.gadget.EchoCommands.SCREEN_W,
+                com.rusty.museecho.gadget.EchoCommands.SCREEN_H,
+            )
+        }.getOrNull() ?: return null
+        return writeCopy(cacheDir, source, bmp)
+    }
+
+    /**
      * Write [bitmap] (the display-sized decode of [source]) as
      * [source]'s copy. Returns the copy on success, null on any
      * failure. Called on a background thread by the slideshow.

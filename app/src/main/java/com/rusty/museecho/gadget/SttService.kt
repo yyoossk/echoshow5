@@ -59,6 +59,37 @@ class SttService : Service() {
     }.apply { start() }
     private val cancelled = CancelTracker()
 
+    /** When the last decode finished (round-7, item 6: the decode thread's idle priority). */
+    @Volatile
+    private var lastDecodeEndMs = System.currentTimeMillis()
+
+    /** Whether a decode is running on the decode thread right now. */
+    @Volatile
+    private var decoding = false
+
+    /**
+     * Re-apply the decode thread's priority for its current state
+     * (see [SttIdlePriority]): audio priority while decoding or
+     * shortly after, background priority once long idle. Called on
+     * the decode thread itself (priority is per-thread).
+     */
+    private fun applyThreadPriority() {
+        val idleMs = System.currentTimeMillis() - lastDecodeEndMs
+        runCatching { Process.setThreadPriority(SttIdlePriority.priorityFor(decoding, idleMs)) }
+    }
+
+    /** Bracket a decode: restore audio priority before, stamp the end after. */
+    private fun <T> withDecodePriority(block: () -> T): T {
+        decoding = true
+        applyThreadPriority()
+        try {
+            return block()
+        } finally {
+            decoding = false
+            lastDecodeEndMs = System.currentTimeMillis()
+        }
+    }
+
     /** In-flight streamed transcriptions (see [SttProtocol.MSG_STREAM_PART]). */
     private val streams = SttStreams()
 
@@ -159,9 +190,16 @@ class SttService : Service() {
          * to the end for a result that will be thrown away.
          */
         private fun decodeBytes(id: Int, pcm: ByteArray): String =
-            runCatching {
-                SenseVoiceEngine.transcribe(applicationContext, pcm) { cancelled.isCancelled(id) }
-            }.getOrDefault("")
+            withDecodePriority {
+                runCatching {
+                    // A part of an open stream decodes on the
+                    // streaming path's thread count (round-7, item
+                    // 29); a one-shot request (or a stream's tail,
+                    // which finishes the note) on the one-shot count.
+                    val streaming = streams.isOpen(id) && pcm.size < STREAM_PART_MAX_BYTES
+                    SenseVoiceEngine.transcribe(applicationContext, pcm, streaming) { cancelled.isCancelled(id) }
+                }.getOrDefault("")
+            }
 
         private fun replyResult(replyTo: Messenger?, id: Int, text: String) {
             if (replyTo == null || id < 0) return
@@ -187,6 +225,10 @@ class SttService : Service() {
             } ?: Long.MAX_VALUE
             SenseVoiceEngine.releaseIfIdle(System.currentTimeMillis(), avail)
             watchOwnMemory()
+            // The decode thread drops to background priority once
+            // long idle (round-7, item 6): the check runs on that
+            // thread (via the handler) because priority is per-thread.
+            handler.post { applyThreadPriority() }
             handler.postDelayed(this, IDLE_TICK_MS)
         }
     }
@@ -268,5 +310,8 @@ class SttService : Service() {
 
     private companion object {
         const val IDLE_TICK_MS = 60_000L
+
+        /** Parts larger than this on a stream are treated as one-shot-sized for threading (a stream's tail can be long). */
+        const val STREAM_PART_MAX_BYTES = 15 * 32_000
     }
 }

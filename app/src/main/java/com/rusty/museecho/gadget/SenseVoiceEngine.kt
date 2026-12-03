@@ -139,7 +139,17 @@ object SenseVoiceEngine {
      * ones. A cancelled decode returns "" (its result would be
      * discarded by the caller anyway).
      */
-    fun transcribe(context: Context, pcm16le: ByteArray, cancelled: () -> Boolean = { false }): String {
+    fun transcribe(context: Context, pcm16le: ByteArray, cancelled: () -> Boolean = { false }): String =
+        transcribe(context, pcm16le, streaming = false, cancelled = cancelled)
+
+    /**
+     * As [transcribe], for one decode on the given path (round-7
+     * lightweighting, item 29, see [RecognizerThreads]): a streamed
+     * part is decoded with fewer threads than a one-shot note,
+     * because it runs alongside the recording. The thermal cap
+     * still applies at recogniser build time, as before.
+     */
+    fun transcribe(context: Context, pcm16le: ByteArray, streaming: Boolean, cancelled: () -> Boolean = { false }): String {
         if (!SenseVoiceModel.present(context)) return ""
         // Memory gate: with little memory free, holding or loading the
         // model risks the whole process; free it and let the note go
@@ -150,15 +160,15 @@ object SenseVoiceEngine {
         }
         useLock.readLock().lock()
         try {
-            return transcribeLocked(context, pcm16le, cancelled)
+            return transcribeLocked(context, pcm16le, streaming, cancelled)
         } finally {
             useLock.readLock().unlock()
         }
     }
 
-    private fun transcribeLocked(context: Context, pcm16le: ByteArray, cancelled: () -> Boolean): String {
+    private fun transcribeLocked(context: Context, pcm16le: ByteArray, streaming: Boolean, cancelled: () -> Boolean): String {
         val seconds = pcm16le.size / 2 / VoiceRecorder.RATE
-        val rec = recognizer(context, SenseVoiceConfig.threadsFor(Runtime.getRuntime().availableProcessors(), seconds)) ?: return ""
+        val rec = recognizer(context, RecognizerThreads.forPath(Runtime.getRuntime().availableProcessors(), seconds, streaming)) ?: return ""
         lastUsedMs = System.currentTimeMillis()
         val totalSamples = pcm16le.size / 2
         val ranges = VoiceChunks.splitRanges(totalSamples, VoiceTrim.frameRms(pcm16le), VoiceTrim.FRAME_SAMPLES)

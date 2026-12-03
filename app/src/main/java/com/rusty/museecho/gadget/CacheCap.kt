@@ -23,6 +23,53 @@ object CacheCap {
     /** Total cache budget: the SenseVoice staged download alone is ~239 MB at its peak. */
     const val CAP_BYTES = 512L * 1024 * 1024
 
+    /**
+     * Sub-caps (round-7 lightweighting, item 26): the total stays
+     * [CAP_BYTES], but images and everything else now each get half,
+     * so a flood of slideshow copies can no longer evict the model
+     * staging (or the other way round). [sweep] applies
+     * [evictionsSplit]; the plain [evictions] total-cap policy is
+     * unchanged for its existing callers/tests.
+     */
+    const val IMAGE_CAP_BYTES = CAP_BYTES / 2
+    const val OTHER_CAP_BYTES = CAP_BYTES - IMAGE_CAP_BYTES
+
+    enum class Category { IMAGE, OTHER }
+
+    /** Which sub-cap a cache path belongs to: the slideshow copies and the decoded-image staging are images. */
+    fun categoryOf(path: String): Category = when {
+        path.contains(SlideCopies.DIR_NAME) || path.contains("/images/") || path.contains("fixed-phrases") -> Category.IMAGE
+        path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") || path.endsWith(".webp") -> Category.IMAGE
+        else -> Category.OTHER
+    }
+
+    /**
+     * Evictions under the sub-caps: each category is brought under
+     * its own cap (oldest first, same [MIN_AGE_MS] protection as
+     * [evictions]), and if the total still exceeds [capBytes]
+     * afterwards, the plain total-cap policy runs over what remains.
+     */
+    fun evictionsSplit(
+        entries: List<Entry>,
+        nowMs: Long,
+        imageCapBytes: Long = IMAGE_CAP_BYTES,
+        otherCapBytes: Long = OTHER_CAP_BYTES,
+        capBytes: Long = CAP_BYTES,
+    ): List<String> {
+        val out = mutableListOf<String>()
+        val gone = mutableSetOf<String>()
+        for ((category, cap) in listOf(Category.IMAGE to imageCapBytes, Category.OTHER to otherCapBytes)) {
+            val sub = entries.filter { categoryOf(it.path) == category }
+            for (path in evictions(sub, nowMs, cap)) {
+                out += path
+                gone += path
+            }
+        }
+        val rest = entries.filter { it.path !in gone }
+        for (path in evictions(rest, nowMs, capBytes)) out += path
+        return out
+    }
+
     /** Nothing younger than this is ever evicted: in-flight work is untouchable. */
     const val MIN_AGE_MS = 60L * 60_000L
 
@@ -64,7 +111,7 @@ object CacheCap {
         if (files.isEmpty()) return 0L
         val entries = files.map { Entry(it.absolutePath, it.length(), it.lastModified()) }
         var freed = 0L
-        for (path in evictions(entries, nowMs)) {
+        for (path in evictionsSplit(entries, nowMs)) {
             val f = File(path)
             val size = f.length()
             if (runCatching { f.delete() }.getOrDefault(false)) freed += size
