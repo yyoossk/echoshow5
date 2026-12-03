@@ -30,6 +30,12 @@
  *     spacers, muse settings are cached in-page until a bridge write
  *     or panel reopen, and __setScreenOff stops scheduler jobs
  *     (except the clock) until the screen returns.
+ *   - round 8: radar reloads reuse the same tile elements (19), the
+ *     equalizer starts fully stopped while silent (20), the only
+ *     keyframes animate transform and no transition moves layout
+ *     (17 audit), fit() is memoised on viewport size (23), and
+ *     shapeWeatherAsync agrees with shapeWeather (26), and the
+ *     weather icons are inline SVG, not emoji or external images (18).
  * Exits non-zero on the first failed assertion.
  */
 "use strict";
@@ -117,7 +123,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const { dom } = makeDom("{}");
     const w = dom.window;
     await sleep(300);
-    for (const fn of ["show", "tick", "loadWeather", "loadNews", "parseNews", "parseNewsAsync", "newsWorkerMain", "setScreenOff", "loadRadar", "openRadar", "waveLoop", "afterFirstPaint", "pauseAllPlayers", "schedEvery"]) {
+    for (const fn of ["show", "tick", "loadWeather", "loadNews", "parseNews", "parseNewsAsync", "newsWorkerMain", "setScreenOff", "loadRadar", "openRadar", "waveLoop", "afterFirstPaint", "pauseAllPlayers", "schedEvery", "eqSync", "shapeWeather", "shapeWeatherAsync", "weatherWorkerMain", "radarTileKeep", "fit"]) {
       assert(typeof w[fn] === "function", "window." + fn + " is a function");
     }
     assert(typeof w.__museLive === "function", "window.__museLive is a function");
@@ -171,6 +177,70 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const tys = new Set();
     imgs.forEach((im) => { const m = im.src.match(/\/8\/\d+\/(\d+)\.png/); if (m) tys.add(m[1]); });
     assert(tys.has("100") && tys.has("101") && !tys.has("99"), "radar (Tokyo) loads tile rows 100+101, not 99 (got " + [...tys].join(",") + ")");
+
+    // Round 8 (19): reloading the radar with the same frame reuses the
+    // very same img elements — nothing is rebuilt or refetched.
+    const before = [...w.document.querySelectorAll("#radar-tiles img")];
+    w.loadRadar();
+    await sleep(100);
+    const after = [...w.document.querySelectorAll("#radar-tiles img")];
+    assert(after.length === before.length && after.every((im, i) => im === before[i]),
+      "radar reload reuses the same tile elements (round 8-19)");
+
+    // Round 8 (20): nothing is playing at load, so the equalizer is
+    // fully stopped (body.eqstop), not merely slowed.
+    assert(w.document.body.classList.contains("eqstop"), "equalizer starts fully stopped when silent (round 8-20)");
+    assert(html.includes("body.eqstop .eq i"), "eqstop CSS is in the page (round 8-20)");
+
+    // Round 8 (17): the page's only keyframe animation is transform-
+    // based; no transition animates a layout property.
+    assert(html.includes("@keyframes eqb{0%,100%{transform:scaleY(.26)}50%{transform:scaleY(1)}}"),
+      "the only keyframes animate transform only (round 8-17 audit)");
+    assert(!/transition:[^;}]*\b(width|height|top|left|margin|padding)\b/.test(html),
+      "no transition animates layout properties (round 8-17 audit)");
+
+    // Round 8 (23): fit() memoises on the viewport size (source check —
+    // jsdom cannot observe a skipped style write).
+    assert(html.includes("fitLastW"), "fit() is memoised on viewport size (round 8-23)");
+    w.fit();
+    assert(w.document.getElementById("stage").style.transform.indexOf("scale(") === 0,
+      "fit() sets the stage scale transform");
+
+    // Round 8 (26): weather shaping — the synchronous fallback (jsdom
+    // has no Worker) produces the full shaped result, and the async
+    // entry point agrees with it.
+    const wxNow = new Date(2026, 5, 15, 14, 30).getTime();
+    const wxTimes = [];
+    for (let h = 0; h < 24; h++) wxTimes.push("2026-06-15T" + String(h).padStart(2, "0") + ":00");
+    const wxFixture = {
+      current: { temperature_2m: 21.4, relative_humidity_2m: 55, weather_code: 0 },
+      daily: { weather_code: [0], temperature_2m_max: [25.6], temperature_2m_min: [15.2] },
+      hourly: {
+        time: wxTimes,
+        temperature_2m: wxTimes.map((_, i) => 10 + i),
+        weather_code: wxTimes.map(() => 0),
+        precipitation_probability: wxTimes.map(() => null),
+      },
+    };
+    const shaped = w.shapeWeather(wxFixture, wxNow);
+    assert(shaped.temp === 21 && shaped.cond === "晴れ" && shaped.hi === 26 && shaped.lo === 15 && shaped.hum === 55,
+      "shapeWeather rounds and labels the current weather (round 8-26)");
+    assert((shaped.cards.match(/hcard/g) || []).length === 4,
+      "shapeWeather builds the 4 reachable hour cards (got " + (shaped.cards.match(/hcard/g) || []).length + ")");
+    // Round 8 (18): weather icons are inline SVG markup — no emoji,
+    // no external icon fetch.
+    assert(shaped.icon.indexOf("<svg") === 0 && shaped.icon.indexOf("</svg>") > 0,
+      "weather icon is inline SVG (round 8-18)");
+    assert(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(shaped.icon),
+      "weather icon carries no emoji (round 8-18)");
+    assert(shaped.cards.includes("<svg"), "hour cards carry inline SVG icons (round 8-18)");
+    assert(!html.includes("WICON = {"), "the old emoji icon map is gone (round 8-18)");
+    const shapedAsync = await w.shapeWeatherAsync(wxFixture);
+    // (The hour cards depend on the wall clock the async path reads
+    // for itself, so only the time-independent fields are compared.)
+    assert(shapedAsync.temp === shaped.temp && shapedAsync.cond === shaped.cond &&
+      shapedAsync.hi === shaped.hi && shapedAsync.lo === shaped.lo && shapedAsync.hum === shaped.hum,
+      "shapeWeatherAsync agrees with shapeWeather (round 8-26)");
     dom.window.close();
   }
 

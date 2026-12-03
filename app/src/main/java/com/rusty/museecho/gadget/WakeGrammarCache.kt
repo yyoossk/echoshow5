@@ -59,6 +59,17 @@ object WakeGrammarCache {
         if (fp != fingerprint || grammar.isBlank()) null else grammar
     }.getOrNull()
 
+    /**
+     * Drop the cached grammar (round-8 lightweighting): the deepest
+     * memory-pressure stage releases it; the next listener start
+     * rebuilds it from the model (or re-stores it), exactly as on a
+     * cache miss. Best-effort.
+     */
+    fun clear(cacheDir: File) {
+        runCatching { File(cacheDir, FILE_NAME).delete() }
+        runCatching { File(cacheDir, "$FILE_NAME.tmp").delete() }
+    }
+
     /** Store [grammar] under [fingerprint]; best-effort, failures are silent misses next time. */
     fun store(cacheDir: File, fingerprint: String, grammar: String) {
         runCatching {

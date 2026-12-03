@@ -2,6 +2,7 @@ package com.rusty.museecho.gadget
 
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -35,6 +36,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
@@ -136,6 +138,17 @@ class GadgetService : Service() {
     private val startedAt = System.currentTimeMillis()
     private var disconnectedSince = 0L
     private lateinit var wakeWord: WakeWord
+
+    /** The device's memory class (MB of heap per app), captured in onCreate; 0 until then. */
+    @Volatile
+    private var memoryClassMb = 0
+
+    /**
+     * Fired when the wake-word listener's Vosk model has loaded
+     * (round-8 lightweighting): the SenseVoice preload awaits it
+     * (bounded), so startup never expands both models at once.
+     */
+    private val wakeModelReady = java.util.concurrent.CountDownLatch(1)
     lateinit var life: BlobLife
     private var chime: android.media.Ringtone? = null
 
@@ -214,7 +227,15 @@ class GadgetService : Service() {
         // one. Before the first decode of the run.
         runCatching {
             val am = getSystemService(android.app.ActivityManager::class.java)
-            if (am != null) ImageCache.install(am.memoryClass)
+            if (am != null) {
+                ImageCache.install(am.memoryClass)
+                // The device's memory class also sizes the shared
+                // executor pools (round-8 lightweighting, see
+                // AppExecutorPolicy) — captured here for the
+                // retention-sized history below as well.
+                memoryClassMb = am.memoryClass
+                AppExecutors.install(am.memoryClass)
+            }
         }
         // One shared per-second tick (round-5 lightweighting, see
         // SecondTick): the UI's clocks and countdown labels collect
@@ -251,7 +272,13 @@ class GadgetService : Service() {
         importDroppedSettings()
         GadgetState.setMuseName(Prefs(this).museName)
         notes = com.rusty.museecho.integrations.Notes(java.io.File(filesDir, "notes.json"))
-        history = com.rusty.museecho.integrations.History(java.io.File(filesDir, "history.json"))
+        history = com.rusty.museecho.integrations.History(
+            java.io.File(filesDir, "history.json"),
+            // Retention follows the memory class (round-8
+            // lightweighting, see History.retentionFor): the full
+            // 50 on a roomy device, fewer on a small one.
+            retention = com.rusty.museecho.integrations.History.retentionFor(memoryClassMb),
+        )
         glance = com.rusty.museecho.integrations.Glance(java.io.File(filesDir, "glance.json"))
         GadgetState.setMicOff(Prefs(this).micOff)
         // The last parsed weather, restored at once (round-7
@@ -322,6 +349,10 @@ class GadgetService : Service() {
             preferredSource = { Prefs(this@GadgetService).micSource.takeIf { it >= 0 } },
             onWorkingSource = { src -> Prefs(this@GadgetService).micSource = src },
             grammarCacheDir = cacheDir,
+            // Startup serialisation (round-8 lightweighting): the
+            // SenseVoice preload waits for the wake model to be
+            // loaded, so the two never expand at once.
+            onModelLoaded = { wakeModelReady.countDown() },
         )
         applyWakeWord()
         // While music or the TV plays, the wake grammar narrows to
@@ -399,6 +430,9 @@ class GadgetService : Service() {
                     if (SttFileSweep.isStagingName(f.name) && SttFileSweep.isStale(f.lastModified(), now)) f.delete()
                 }
             }
+            // Private model copies go once the shared folder is
+            // verified in use (round-8, see reclaimPrivateModelCopies).
+            runCatching { reclaimPrivateModelCopies() }
             scope.launch { watchTv() }
             scope.launch { watchServer() }
             scope.launch { watchMuseElsewhere() }
@@ -661,6 +695,7 @@ class GadgetService : Service() {
                 GadgetState.log(if (quiet) "おやすみ時間を開始しました" else "おやすみ時間を終了しました")
                 applyWakeWord()
             } else if (prefs.wakeWordEnabled && !quiet && !wakeWord.listening && micAllowed() &&
+                store.loadPairing() != null &&
                 !WakePause.isActive(prefs.wakePauseUntil, System.currentTimeMillis()) &&
                 GadgetState.talk.value != Talk.LISTENING
             ) {
@@ -704,6 +739,7 @@ class GadgetService : Service() {
                 runCatching { maybeWeeklyRestart(prefs, quiet) }
                 runCatching { maybeAutoSensitivity(prefs) }
                 runCatching { maybePruneErrors() }
+                runCatching { maybeTrimWebViewCache() }
                 // The app cache as a whole is capped (round-5
                 // lightweighting, see CacheCap): slideshow copies
                 // and transcription staging can't grow it without
@@ -751,6 +787,67 @@ class GadgetService : Service() {
 
     @Volatile
     private var lastErrorPruneMs = 0L
+
+    /**
+     * Reclaim the private model copies (round-8 lightweighting,
+     * see [PrivateModelReclaim]): when the SHARED model folder
+     * holds a verified copy that this app is actually resolving
+     * to, the app's old private copies (wake + SenseVoice,
+     * ~290 MB together) are dead weight and go. The decision is
+     * per model and all-or-nothing safe: shared unverified, the
+     * private dir IS the resolved dir, or nothing private present
+     * — nothing is deleted. Runs from stage two; the freed space
+     * is logged, failures are silent (a later start retries).
+     */
+    private fun reclaimPrivateModelCopies() {
+        var freed = 0L
+        runCatching {
+            val resolved = WakeModel.dir(this)
+            val priv = WakeModel.privateDir(this)
+            if (PrivateModelReclaim.shouldReclaim(priv, resolved, WakeModel.verifiedIn(resolved), WakeModel.presentIn(priv))) {
+                freed += PrivateModelReclaim.deleteRecursively(priv)
+            }
+        }
+        runCatching {
+            val resolved = SenseVoiceModel.dir(this)
+            val priv = SenseVoiceModel.privateDir(this)
+            if (PrivateModelReclaim.shouldReclaim(priv, resolved, SenseVoiceModel.verifiedIn(resolved), SenseVoiceModel.presentIn(priv))) {
+                freed += PrivateModelReclaim.deleteRecursively(priv)
+            }
+        }
+        if (freed > 0) {
+            GadgetState.log("共有モデルに移行済みのため、アプリ内のモデルコピーを削除して ${freed / (1024 * 1024)} MB を空けました")
+        }
+    }
+
+    @Volatile
+    private var lastWebViewCacheCheckMs = 0L
+
+    /**
+     * The dashboard WebView's cache cap (round-8 lightweighting,
+     * see [WebViewCacheCap]): measured at most once a day from
+     * housekeeping (the walk is IO); over the cap, the live
+     * WebView's HTTP cache is cleared on the main thread. Page
+     * storage is untouched. When no WebView exists the cache is
+     * not growing — the next dashboard open rebuilds it — so
+     * there is nothing to do.
+     */
+    private fun maybeTrimWebViewCache() {
+        val now = System.currentTimeMillis()
+        if (now - lastWebViewCacheCheckMs < 24 * 3600_000L) return
+        lastWebViewCacheCheckMs = now
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val total = runCatching {
+                java.io.File(dataDir, "app_webview").walkTopDown().sumOf { if (it.isFile) it.length() else 0L }
+            }.getOrDefault(0L)
+            if (!WebViewCacheCap.shouldClear(total)) return@launch
+            val wv = com.rusty.museecho.ui.DashboardWebViewHolder.webView ?: return@launch
+            withContext(kotlinx.coroutines.Dispatchers.Main) {
+                runCatching { wv.clearCache(true) }
+                GadgetState.log("ダッシュボードのキャッシュが上限を超えたため消去しました（${total / (1024 * 1024)} MB）")
+            }
+        }
+    }
 
     /** Once a day, drop error-log entries older than 30 days (see [ErrorLog.pruneOld]). */
     private fun maybePruneErrors() {
@@ -967,11 +1064,20 @@ class GadgetService : Service() {
         delay(PeriodicStagger.offsetMs("refreshWeather", 60_000L))
         while (true) {
             val prefs = Prefs(this)
-            weather.fetch(prefs.weatherLat, prefs.weatherLon)?.let {
-                GadgetState.setWeather(it)
-                ParsedWeatherStore.store(java.io.File(filesDir, ParsedWeatherStore.FILE_NAME), it)
+            val fetched = weather.fetch(prefs.weatherLat, prefs.weatherLon)
+            if (fetched != null) {
+                GadgetState.setWeather(fetched)
+                ParsedWeatherStore.store(java.io.File(filesDir, ParsedWeatherStore.FILE_NAME), fetched)
+                // Source-cycle cadence (round-8 lightweighting, see
+                // FetchCadence): the source publishes on an hourly
+                // cycle, so the next fetch waits for the cycle to
+                // turn past this data instead of re-asking on the
+                // bare floor and getting the same numbers back.
+                HostWarmer.warm(FetchCadence.WEATHER_HOST)
+                delay(FetchCadence.afterSuccessMs(fetched.atMs, System.currentTimeMillis()))
+            } else {
+                delay(if (GadgetState.weather.value == null) 2 * 60_000L else FetchCadence.WEATHER_FLOOR_MS)
             }
-            delay(if (GadgetState.weather.value == null) 2 * 60_000L else 30 * 60_000L)
         }
     }
 
@@ -1101,7 +1207,28 @@ class GadgetService : Service() {
                     speaker.speak(TimerCountdown.word(n))
                 }
             }
-            delay(1_000)
+            // Screen-off coarsening (round-8 lightweighting, see
+            // TimerTickPolicy): with the screen off and nothing
+            // due soon, the 1-second wakeups stretch toward the
+            // nearest deadline — the tick never sleeps past it,
+            // so the deadline tick still lands exactly as before.
+            // A change to the items (a timer set or cancelled from
+            // a command) cuts the long sleep short.
+            val nearestDue = TimerTickPolicy.nearestDueInMs(
+                timers.items.value.map { it.dueAtMs }, System.currentTimeMillis())
+            val sleepMs = TimerTickPolicy.delayMs(
+                screenOff = getSystemService(android.os.PowerManager::class.java)?.isInteractive != true,
+                nearestDueInMs = nearestDue,
+                ringing = timers.ringing.value.isNotEmpty(),
+            )
+            if (sleepMs <= TimerTickPolicy.FINE_MS) {
+                delay(sleepMs)
+            } else {
+                val snapshot = timers.items.value
+                kotlinx.coroutines.withTimeoutOrNull(sleepMs) {
+                    timers.items.first { it !== snapshot }
+                }
+            }
         }
     }
 
@@ -1834,8 +1961,27 @@ class GadgetService : Service() {
     fun preloadSenseVoice() {
         scope.launch {
             if (Prefs(this@GadgetService).transcribeOnDevice) {
+                awaitWakeModelLoaded()
                 runCatching { SenseVoice.preload(this@GadgetService) }
             }
+        }
+    }
+
+    /**
+     * The startup serialisation gate (round-8 lightweighting):
+     * when the wake listener is meant to run, wait (bounded) for
+     * its model load to finish before the SenseVoice preload
+     * expands the second model. When the listener is off or its
+     * model absent there is nothing to serialise against, and a
+     * model that never finishes must not block the preload
+     * forever — the wait is capped and the preload proceeds.
+     */
+    private suspend fun awaitWakeModelLoaded() {
+        val prefs = Prefs(this@GadgetService)
+        if (!prefs.wakeWordEnabled || prefs.micOff || !WakeModel.present(this)) return
+        if (wakeModelReady.count == 0L) return
+        withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { wakeModelReady.await(30, java.util.concurrent.TimeUnit.SECONDS) }
         }
     }
 
@@ -1897,12 +2043,36 @@ class GadgetService : Service() {
         // sheds the decoded-image cache first — pure CPU to rebuild —
         // and only real pressure also hands the recogniser back.
         when (MemoryStages.stageFor(level)) {
+            MemoryStages.STAGE_DEEP -> {
+                // The deepest stage (round-8 lightweighting): the
+                // STAGE_ALL actions plus the retained holders that
+                // are cheap to rebuild — the recorded-sound cache
+                // (decoded on demand) and the wake grammar cache
+                // (rebuilt from the model, or re-read from its
+                // cache file next start).
+                ImageCache.clear()
+                if (Prefs(this).transcribeOnDevice) SenseVoice.releaseForTrim(level)
+                blobSounds.clearCache()
+                runCatching { WakeGrammarCache.clear(cacheDir) }
+            }
             MemoryStages.STAGE_ALL -> {
                 ImageCache.clear()
                 if (Prefs(this).transcribeOnDevice) SenseVoice.releaseForTrim(level)
             }
             MemoryStages.STAGE_IMAGES -> ImageCache.evictHalf()
             else -> if (Prefs(this).transcribeOnDevice) SenseVoice.releaseForTrim(level)
+        }
+        // The dashboard WebView joins the ladder under its own
+        // policy (round-8, see WebViewTrimPolicy): released when
+        // the UI is hidden, or at deep pressure while another
+        // screen is in front — never out from under the user.
+        if (WebViewTrimPolicy.shouldRelease(
+                level,
+                dashboardInFront = com.rusty.museecho.ui.DashboardNav.root.value ==
+                    com.rusty.museecho.ui.DashboardNav.Root.DASHBOARD,
+            )
+        ) {
+            com.rusty.museecho.ui.DashboardWebViewHolder.release()
         }
     }
 
@@ -2191,7 +2361,7 @@ class GadgetService : Service() {
     suspend fun sendToLaptop(text: String): Boolean {
         val ok = laptop.command("SET_CLIPBOARD", stringArg = text)
         if (ok) {
-            val preview = text.replace(Regex("\\s+"), " ").take(120)
+            val preview = text.replace(WS_RUN, " ").take(120)
             laptop.command("DISPLAY_MESSAGE", stringArg = "From ${GadgetState.museName.value} (copied to the clipboard): $preview" +
                 if (text.length > 120) "…" else "")
             GadgetState.log("ノートPCに返信を送りました")
@@ -2900,6 +3070,19 @@ class GadgetService : Service() {
             publishWakeState(paused, prefs, quiet, gateOpen, micAllowed = true, startError = null)
             return null
         }
+        // First-run setup (round-8 lightweighting): with no pairing
+        // yet the app is still in its setup flow — permissions,
+        // pairing, the model-download step — so the wake model is
+        // not loaded until pairing completes (the completion path
+        // re-runs this method). Normal starts after setup have a
+        // pairing and are unaffected. Note the first-run flow does
+        // its pairing BEFORE the model step, so nothing in setup
+        // waits on this.
+        if (store.loadPairing() == null) {
+            wakeWord.stop()
+            publishWakeState(paused, prefs, quiet, gateOpen, micAllowed = true, startError = null)
+            return null
+        }
         // Integrated build: the wake word also stays off unless the voice
         // gate is open (dashboard home with no audio playing, or the
         // muse-echo screen in front). See VoiceGate. Quiet hours no
@@ -3121,6 +3304,9 @@ class GadgetService : Service() {
                     delay(2_000) // let the final status notification reach the phone
                     stopPairing(null)
                     runner.poke()
+                    // Pairing exists now: the wake listener may
+                    // start (it was held back during setup, round-8).
+                    applyWakeWord()
                 }
             },
             log = { GadgetState.log("セットアップ： $it") },
@@ -3273,6 +3459,9 @@ class GadgetService : Service() {
     }
 
     companion object {
+        /** Whitespace runs, compiled once (round-8 lightweighting). */
+        private val WS_RUN = Regex("\\s+")
+
         const val WAKE_GRACE_MS = 2_500L
         const val GOODNIGHT_DIM = 0.03f
         /** System brightness level (fraction of 255) while quiet hours dim the screen. */

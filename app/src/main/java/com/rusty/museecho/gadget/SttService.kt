@@ -97,6 +97,15 @@ class SttService : Service() {
     @Volatile
     private var releasedForMemory = false
 
+    /**
+     * When this process last did transcription work (a decode or
+     * a preload); 0 until the first request. The idle exit
+     * ([SttIdleExit]) reads it — written on the decode thread,
+     * read on the same thread's ticker.
+     */
+    @Volatile
+    private var lastActivityMs = 0L
+
     private val handler = object : Handler(thread.looper) {
         override fun handleMessage(msg: Message) {
             when (msg.what) {
@@ -105,7 +114,9 @@ class SttService : Service() {
                     val replyTo = msg.replyTo
                     var text = ""
                     if (!cancelled.isCancelled(id)) {
-                        payloadBytes(msg.data)?.let { text = decodeBytes(id, it) }
+                        payloadBytes(msg.data)?.let {
+                            text = decodeBytes(id, it, msg.data.getDoubleArray(SttProtocol.KEY_FRAME_RMS))
+                        }
                     } else {
                         discardPayload(msg.data)
                     }
@@ -136,7 +147,10 @@ class SttService : Service() {
                     // client sends the note as audio, as always.
                     replyResult(replyTo, id, text ?: "")
                 }
-                SttProtocol.MSG_PRELOAD -> runCatching { SenseVoiceEngine.preload(applicationContext) }
+                SttProtocol.MSG_PRELOAD -> {
+                    lastActivityMs = System.currentTimeMillis()
+                    runCatching { SenseVoiceEngine.preload(applicationContext) }
+                }
                 SttProtocol.MSG_RELEASE -> SenseVoiceEngine.release()
                 SttProtocol.MSG_CANCEL -> {
                     msg.data.getIntArray(SttProtocol.KEY_IDS)?.forEach {
@@ -189,17 +203,19 @@ class SttService : Service() {
          * talked over stops starting new chunks instead of running
          * to the end for a result that will be thrown away.
          */
-        private fun decodeBytes(id: Int, pcm: ByteArray): String =
-            withDecodePriority {
+        private fun decodeBytes(id: Int, pcm: ByteArray, frameRms: DoubleArray? = null): String {
+            lastActivityMs = System.currentTimeMillis()
+            return withDecodePriority {
                 runCatching {
                     // A part of an open stream decodes on the
                     // streaming path's thread count (round-7, item
                     // 29); a one-shot request (or a stream's tail,
                     // which finishes the note) on the one-shot count.
                     val streaming = streams.isOpen(id) && pcm.size < STREAM_PART_MAX_BYTES
-                    SenseVoiceEngine.transcribe(applicationContext, pcm, streaming) { cancelled.isCancelled(id) }
+                    SenseVoiceEngine.transcribe(applicationContext, pcm, streaming, frameRms) { cancelled.isCancelled(id) }
                 }.getOrDefault("")
             }
+        }
 
         private fun replyResult(replyTo: Messenger?, id: Int, text: String) {
             if (replyTo == null || id < 0) return
@@ -225,6 +241,23 @@ class SttService : Service() {
             } ?: Long.MAX_VALUE
             SenseVoiceEngine.releaseIfIdle(System.currentTimeMillis(), avail)
             watchOwnMemory()
+            // Whole-process idle exit (round-8 lightweighting, see
+            // SttIdleExit): long after the recogniser's own idle
+            // release, with nothing resident and no stream open,
+            // the process itself goes — the client's next request
+            // rebinds (restarting it) through the existing path,
+            // exactly as after an OS reclaim. stopSelf first so
+            // the service bookkeeping unwinds the ordinary way.
+            if (SttIdleExit.shouldExit(
+                    lastActivityMs = lastActivityMs,
+                    nowMs = System.currentTimeMillis(),
+                    recognizerResident = SenseVoiceEngine.recognizerResident,
+                    streamsOpen = streams.openCount() > 0,
+                )
+            ) {
+                stopSelf()
+                Process.killProcess(Process.myPid())
+            }
             // The decode thread drops to background priority once
             // long idle (round-7, item 6): the check runs on that
             // thread (via the handler) because priority is per-thread.

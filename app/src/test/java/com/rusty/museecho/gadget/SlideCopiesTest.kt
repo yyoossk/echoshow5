@@ -23,10 +23,10 @@ class SlideCopiesTest {
     }
 
     @Test
-    fun nameIsAJpegFileName() {
+    fun nameIsAWebPFileName() {
         val n = SlideCopies.copyName(File("/photos/a.jpg"))
-        assertTrue(n.endsWith(".jpg"))
-        assertEquals(24 + 4, n.length)
+        assertTrue(n.endsWith(".webp"))
+        assertEquals(24 + 5, n.length)
     }
 
     @Test

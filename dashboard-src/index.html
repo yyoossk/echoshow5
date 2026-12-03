@@ -32,7 +32,9 @@ button{font-family:inherit;cursor:pointer}
 #scr-dash .wxnow{position:absolute;left:307px;top:60px;width:246px;border-left:1px solid rgba(255,255,255,.22);padding:2px 0 0 14px;text-shadow:0 1px 6px rgba(0,0,0,.85)}
 #scr-dash .wxnow .whead{font-size:15px;margin-bottom:2px}
 #scr-dash .wxnow .wrow{display:flex;align-items:center;gap:6px}
-#scr-dash .wxnow .wicon{font-size:38px;line-height:1}
+#scr-dash .wxnow .wicon{line-height:1;color:#ffd76a}
+#scr-dash .wxnow .wicon svg{width:38px;height:38px;display:block}
+#scr-dash .hourly .hcard .hi svg{width:18px;height:18px;display:inline-block;vertical-align:-3px;color:#ffd76a}
 #scr-dash .wxnow .temp{font-size:60px;font-weight:800;line-height:1}
 #scr-dash .wxnow .cond{font-size:14px;line-height:1.35;max-width:62px}
 #scr-dash .wxnow .hilo{font-size:16px;margin-top:12px}
@@ -243,6 +245,11 @@ button{font-family:inherit;cursor:pointer}
 #capbox .cap-reply{font-size:16.5px;line-height:1.45;max-height:118px;overflow:hidden}
 /* 文字起こし中はイコライザーなどのアニメーションを止めてCPUを認識に回す */
 body.transcribing .eq i,body.transcribing .npeq i,body.transcribing .meq i{animation-play-state:paused !important}
+/* 軽量化第8弾20: 音が出ていない（停止中・音量ゼロ）ときはイコライザーを
+   完全に止める。第6弾の半速化ではなく animation 自体を外し、バーは
+   静止位置（キーフレームの低い側）で固定する。eqSync() が body に
+   eqstop を付け外しする。 */
+body.eqstop .eq i,body.eqstop .npeq i,body.eqstop .meq i{animation:none;transform:scaleY(.26)}
 /* ---------- 音楽ファイルプレイヤー ---------- */
 #scr-music{color:#fff;overflow:hidden;background:#0b0e1c}
 #scr-music .bgimg{position:absolute;inset:0;width:960px;height:480px;object-fit:cover}
@@ -359,7 +366,7 @@ body.transcribing .eq i,body.transcribing .npeq i,body.transcribing .meq i{anima
     </div>
     <div class="wxnow">
       <div class="whead">📍 天気</div>
-      <div class="wrow"><span class="wicon" id="wx-icon">🌤️</span><span class="temp" id="wx-temp">--°</span><span class="cond" id="wx-cond">取得中…</span></div>
+      <div class="wrow"><span class="wicon" id="wx-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="7" r="2.6"/><path d="M8 1.8v1M2.8 7h1M4.3 3.3l.8.8M11.7 3.3l-.8.8"/><path d="M8 21h9.5a3.8 3.8 0 0 0 .7-7.5A5.6 5.6 0 0 0 7.4 12 4.3 4.3 0 0 0 8 21z"/></svg></span><span class="temp" id="wx-temp">--°</span><span class="cond" id="wx-cond">取得中…</span></div>
       <div class="hilo"><b>↑ <span id="wx-hi">--°</span></b>　<span style="color:#8fb6ff">↓ <span id="wx-lo">--°</span></span><button id="btn-radar" type="button">☔ レーダー</button></div>
       <div class="sub2"><span id="wx-hum">湿度 --%</span>　<span id="wx-upd">--:-- 更新</span>　<span id="wx-loc"></span></div>
     </div>
@@ -633,8 +640,18 @@ window.__setDashActive = function(b){
 
 /* ===== ステージを画面にフィット ===== */
 var stage = document.getElementById("stage");
+/* 軽量化第8弾23: スケールはビューポートの大きさが変わったときだけ
+   計算し直す。resize はドラッグ中などに連続で発火し、そのたびに
+   同じ transform を書き直していた。前回と同じ大きさ・同じ倍率
+   なら DOM に触らない。 */
+var fitLastW = -1, fitLastH = -1, fitLastS = -1;
 function fit(){
-  var s = Math.min(window.innerWidth/960, window.innerHeight/480);
+  var w = window.innerWidth, h = window.innerHeight;
+  if (w === fitLastW && h === fitLastH) return;
+  fitLastW = w; fitLastH = h;
+  var s = Math.min(w/960, h/480);
+  if (s === fitLastS) return;
+  fitLastS = s;
   stage.style.transform = "scale(" + s + ")";
 }
 window.addEventListener("resize", fit); fit();
@@ -896,11 +913,167 @@ var WCODE = {0:"晴れ",1:"晴れ",2:"晴れ時々くもり",3:"くもり",45:"�
  51:"小雨",53:"雨",55:"雨",56:"雨",57:"雨",61:"雨",63:"雨",65:"大雨",66:"雨",67:"雨",
  71:"雪",73:"雪",75:"大雪",77:"雪",80:"にわか雨",81:"にわか雨",82:"激しい雨",
  85:"雪",86:"雪",95:"雷雨",96:"雷雨",99:"雷雨"};
-var WICON = {0:"☀️",1:"🌤️",2:"⛅",3:"☁️",45:"🌫️",48:"🌫️",51:"🌦️",53:"🌧️",55:"🌧️",
- 56:"🌧️",57:"🌧️",61:"🌧️",63:"🌧️",65:"🌧️",66:"🌧️",67:"🌧️",71:"🌨️",73:"🌨️",75:"🌨️",
- 77:"🌨️",80:"🌦️",81:"🌧️",82:"🌧️",85:"🌨️",86:"🌨️",95:"⛈️",96:"⛈️",99:"⛈️"};
+/* 軽量化第8弾18: 天気アイコンは絵文字ではなくインラインSVG。
+   外部アイコン画像の取得は一切なく、ページ内に完結する。 */
+var WSVG = {
+ sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"/></svg>',
+ partly:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="7" r="2.6"/><path d="M8 1.8v1M2.8 7h1M4.3 3.3l.8.8M11.7 3.3l-.8.8"/><path d="M8 21h9.5a3.8 3.8 0 0 0 .7-7.5A5.6 5.6 0 0 0 7.4 12 4.3 4.3 0 0 0 8 21z"/></svg>',
+ cloud:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 19h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 8.9 4.6 4.6 0 0 0 6.5 19z"/></svg>',
+ fog:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 15h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 4.9 4.6 4.6 0 0 0 6.5 15z"/><path d="M5 18.5h14M7 21.5h10"/></svg>',
+ rain:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 15h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 4.9 4.6 4.6 0 0 0 6.5 15z"/><path d="M8.5 18l-1 3M13 18l-1 3M17.5 18l-1 3"/></svg>',
+ snow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 15h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 4.9 4.6 4.6 0 0 0 6.5 15z"/><path d="M8 18.5v.2M12.5 18.5v.2M17 18.5v.2M10.2 21.5v.2M14.7 21.5v.2"/></svg>',
+ thunder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 3.9 4.6 4.6 0 0 0 6.5 14z"/><path d="M12.6 13.5 9.4 19h2.8l-1.4 4 4-5.7h-3l1.6-3.8z" fill="currentColor" stroke="none"/></svg>'
+};
+var WICONK = {0:"sun",1:"sun",2:"partly",3:"cloud",45:"fog",48:"fog",51:"rain",53:"rain",55:"rain",
+ 56:"rain",57:"rain",61:"rain",63:"rain",65:"rain",66:"rain",67:"rain",71:"snow",73:"snow",75:"snow",
+ 77:"snow",80:"rain",81:"rain",82:"rain",85:"snow",86:"snow",95:"thunder",96:"thunder",99:"thunder"};
 function wname(c){ return WCODE[c] || "—"; }
-function wicon(c){ return WICON[c] || "☁️"; }
+function wicon(c){ return WSVG[WICONK[c] || "cloud"]; }
+/* 天気レスポンスの整形（DOM を触らない純粋な部分）。
+   軽量化第8弾26: この整形は Web Worker で行う（第7弾のニュース解析と
+   同じ方式）。ワーカーが使えない環境・失敗時はメインスレッドの
+   shapeWeather が同じ結果を出す。 */
+function shapeWeather(j, nowMs){
+  var cur = j.current, day = j.daily;
+  var d = new Date(nowMs);
+  var shaped = {
+    temp: Math.round(cur.temperature_2m), cond: wname(cur.weather_code),
+    icon: wicon(cur.weather_code),
+    hi: Math.round(day.temperature_2m_max[0]), lo: Math.round(day.temperature_2m_min[0]),
+    hum: Math.round(cur.relative_humidity_2m),
+    upd: pad(d.getHours()) + ":" + pad(d.getMinutes()) + " 更新",
+    cards: ""
+  };
+  /* 時間別: 今日の 9/12/15/18/21時 + 明日0時 */
+  var hours = j.hourly, cards = "";
+  var startH = Math.floor(d.getHours() / 3) * 3;
+  for (var k = 0; k < 5; k++) {
+    var target = new Date(d.getFullYear(), d.getMonth(), d.getDate(), startH + k*3, 0, 0, 0);
+    var key = target.getFullYear() + "-" + pad(target.getMonth()+1) + "-" + pad(target.getDate()) + "T" + pad(target.getHours()) + ":00";
+    var i = hours.time.indexOf(key);
+    if (i < 0) continue;
+    cards += '<div class="hcard' + (k === 0 ? ' first' : '') + '"><div class="hh">' + target.getHours() + '時</div><div class="hi">' + wicon(hours.weather_code[i]) +
+      '</div><div class="ht">' + Math.round(hours.temperature_2m[i]) + '°</div><div class="hp">降水 ' +
+      (hours.precipitation_probability[i] == null ? 0 : hours.precipitation_probability[i]) + '%</div></div>';
+  }
+  shaped.cards = cards;
+  return shaped;
+}
+function applyWeather(shaped){
+  lastWx = { temp: shaped.temp, cond: shaped.cond, hi: shaped.hi, lo: shaped.lo };
+  document.getElementById("wx-loc").textContent = cfg("locName") || "";
+  document.getElementById("wx-icon").innerHTML = shaped.icon;
+  document.getElementById("wx-temp").textContent = shaped.temp + "°";
+  document.getElementById("wx-cond").textContent = shaped.cond;
+  document.getElementById("wx-hi").textContent = shaped.hi + "°";
+  document.getElementById("wx-lo").textContent = shaped.lo + "°";
+  document.getElementById("wx-hum").textContent = "湿度 " + shaped.hum + "%";
+  document.getElementById("wx-upd").textContent = shaped.upd;
+  document.getElementById("hourly").innerHTML = shaped.cards;
+}
+/* ===== 天気の整形を Web Worker へ（軽量化第8弾26） =====
+   Open-Meteo の応答は3日分の時間別データを含む JSON で、整形
+   （丸め・カードHTML組み立て）はメインスレッドの仕事だった。
+   ニュース解析（第7弾27）と同じ Blob ワーカー方式で整形だけを
+   ワーカーに移す。ワーカー内の表は WCODE/WICON の複製で、結果は
+   メイン側 shapeWeather と同一になるよう保つ。 */
+function weatherWorkerMain(){
+  var WCODE = {0:"晴れ",1:"晴れ",2:"晴れ時々くもり",3:"くもり",45:"霧",48:"霧",
+   51:"小雨",53:"雨",55:"雨",56:"雨",57:"雨",61:"雨",63:"雨",65:"大雨",66:"雨",67:"雨",
+   71:"雪",73:"雪",75:"大雪",77:"雪",80:"にわか雨",81:"にわか雨",82:"激しい雨",
+   85:"雪",86:"雪",95:"雷雨",96:"雷雨",99:"雷雨"};
+  /* 軽量化第8弾18: 天気アイコンは絵文字ではなくインラインSVG。
+     外部アイコン画像の取得は一切なく、ページ内に完結する。 */
+  var WSVG = {
+   sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"/></svg>',
+   partly:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="7" r="2.6"/><path d="M8 1.8v1M2.8 7h1M4.3 3.3l.8.8M11.7 3.3l-.8.8"/><path d="M8 21h9.5a3.8 3.8 0 0 0 .7-7.5A5.6 5.6 0 0 0 7.4 12 4.3 4.3 0 0 0 8 21z"/></svg>',
+   cloud:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 19h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 8.9 4.6 4.6 0 0 0 6.5 19z"/></svg>',
+   fog:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 15h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 4.9 4.6 4.6 0 0 0 6.5 15z"/><path d="M5 18.5h14M7 21.5h10"/></svg>',
+   rain:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 15h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 4.9 4.6 4.6 0 0 0 6.5 15z"/><path d="M8.5 18l-1 3M13 18l-1 3M17.5 18l-1 3"/></svg>',
+   snow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 15h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 4.9 4.6 4.6 0 0 0 6.5 15z"/><path d="M8 18.5v.2M12.5 18.5v.2M17 18.5v.2M10.2 21.5v.2M14.7 21.5v.2"/></svg>',
+   thunder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 3.9 4.6 4.6 0 0 0 6.5 14z"/><path d="M12.6 13.5 9.4 19h2.8l-1.4 4 4-5.7h-3l1.6-3.8z" fill="currentColor" stroke="none"/></svg>'
+  };
+  var WICONK = {0:"sun",1:"sun",2:"partly",3:"cloud",45:"fog",48:"fog",51:"rain",53:"rain",55:"rain",
+   56:"rain",57:"rain",61:"rain",63:"rain",65:"rain",66:"rain",67:"rain",71:"snow",73:"snow",75:"snow",
+   77:"snow",80:"rain",81:"rain",82:"rain",85:"snow",86:"snow",95:"thunder",96:"thunder",99:"thunder"};
+  function wname(c){ return WCODE[c] || "—"; }
+  function wicon(c){ return WSVG[WICONK[c] || "cloud"]; }
+  function pad(n){ return (n < 10 ? "0" : "") + n; }
+  self.onmessage = function(ev){
+    var j = ev.data && ev.data.j, nowMs = (ev.data && ev.data.now) || Date.now();
+    try {
+      var cur = j.current, day = j.daily;
+      var d = new Date(nowMs);
+      var shaped = {
+        temp: Math.round(cur.temperature_2m), cond: wname(cur.weather_code),
+        icon: wicon(cur.weather_code),
+        hi: Math.round(day.temperature_2m_max[0]), lo: Math.round(day.temperature_2m_min[0]),
+        hum: Math.round(cur.relative_humidity_2m),
+        upd: pad(d.getHours()) + ":" + pad(d.getMinutes()) + " 更新",
+        cards: ""
+      };
+      var hours = j.hourly, cards = "";
+      var startH = Math.floor(d.getHours() / 3) * 3;
+      for (var k = 0; k < 5; k++) {
+        var target = new Date(d.getFullYear(), d.getMonth(), d.getDate(), startH + k*3, 0, 0, 0);
+        var key = target.getFullYear() + "-" + pad(target.getMonth()+1) + "-" + pad(target.getDate()) + "T" + pad(target.getHours()) + ":00";
+        var i = hours.time.indexOf(key);
+        if (i < 0) continue;
+        cards += '<div class="hcard' + (k === 0 ? ' first' : '') + '"><div class="hh">' + target.getHours() + '時</div><div class="hi">' + wicon(hours.weather_code[i]) +
+          '</div><div class="ht">' + Math.round(hours.temperature_2m[i]) + '°</div><div class="hp">降水 ' +
+          (hours.precipitation_probability[i] == null ? 0 : hours.precipitation_probability[i]) + '%</div></div>';
+      }
+      shaped.cards = cards;
+      self.postMessage({ shaped: shaped });
+    } catch (e) {
+      self.postMessage({ shaped: null });
+    }
+  };
+}
+var weatherWorker = null, weatherWorkerPending = null;
+function weatherWorkerGet(){
+  if (weatherWorker) return weatherWorker;
+  if (typeof Worker === "undefined" || typeof Blob === "undefined" || !window.URL || !URL.createObjectURL) return null;
+  try {
+    var src = "(" + weatherWorkerMain.toString() + ")();";
+    weatherWorker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+    weatherWorker.onmessage = function(ev){
+      var p = weatherWorkerPending; weatherWorkerPending = null;
+      if (p) p((ev.data && ev.data.shaped) || null);
+    };
+    weatherWorker.onerror = function(){
+      var p = weatherWorkerPending; weatherWorkerPending = null;
+      try { weatherWorker.terminate(); } catch (e) {}
+      weatherWorker = null;
+      if (p) p(null);
+    };
+  } catch (e) { weatherWorker = null; }
+  return weatherWorker;
+}
+/* 整形をワーカーに任せ、結果だけを受け取る。使えない・失敗・
+   タイムアウト時はメイン側の shapeWeather に落とす（結果は同一）。 */
+function shapeWeatherAsync(j){
+  return new Promise(function(resolve, reject){
+    var w = weatherWorkerGet();
+    if (!w) { resolve(shapeWeather(j, Date.now())); return; }
+    var done = false;
+    var timer = setTimeout(function(){ finish(null); }, 4000);
+    function finish(shaped){
+      if (done) return; done = true;
+      clearTimeout(timer);
+      if (weatherWorkerPending === finish) weatherWorkerPending = null;
+      if (shaped) { resolve(shaped); return; }
+      /* 予備路の整形が壊れた応答で失敗したら、呼び出し側の
+         catch（「取得できませんでした」）にそのまま渡す */
+      try { resolve(shapeWeather(j, Date.now())); }
+      catch (e) { reject(e); }
+    }
+    if (weatherWorkerPending) { finish(null); return; }
+    weatherWorkerPending = finish;
+    try { w.postMessage({ j: j, now: Date.now() }); }
+    catch (e) { finish(null); }
+  });
+}
 function loadWeather(){
   var lat = parseFloat(cfg("lat")) || CONFIG.lat;
   var lon = parseFloat(cfg("lon")) || CONFIG.lon;
@@ -909,31 +1082,9 @@ function loadWeather(){
     "&hourly=temperature_2m,weather_code,precipitation_probability" +
     "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Asia%2FTokyo&forecast_days=3";
   fetch(url).then(function(r){ return r.json(); }).then(function(j){
-    var cur = j.current, day = j.daily;
-    lastWx = { temp: Math.round(cur.temperature_2m), cond: wname(cur.weather_code),
-               hi: Math.round(day.temperature_2m_max[0]), lo: Math.round(day.temperature_2m_min[0]) };
-    document.getElementById("wx-loc").textContent = cfg("locName") || "";
-    document.getElementById("wx-icon").textContent = wicon(cur.weather_code);
-    document.getElementById("wx-temp").textContent = Math.round(cur.temperature_2m) + "°";
-    document.getElementById("wx-cond").textContent = wname(cur.weather_code);
-    document.getElementById("wx-hi").textContent = Math.round(day.temperature_2m_max[0]) + "°";
-    document.getElementById("wx-lo").textContent = Math.round(day.temperature_2m_min[0]) + "°";
-    document.getElementById("wx-hum").textContent = "湿度 " + Math.round(cur.relative_humidity_2m) + "%";
-    var d = new Date();
-    document.getElementById("wx-upd").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes()) + " 更新";
-    /* 時間別: 今日の 9/12/15/18/21時 + 明日0時 */
-    var hours = j.hourly, cards = "";
-    var startH = Math.floor(d.getHours() / 3) * 3;
-    for (var k = 0; k < 5; k++) {
-      var target = new Date(d.getFullYear(), d.getMonth(), d.getDate(), startH + k*3, 0, 0, 0);
-      var key = target.getFullYear() + "-" + pad(target.getMonth()+1) + "-" + pad(target.getDate()) + "T" + pad(target.getHours()) + ":00";
-      var i = hours.time.indexOf(key);
-      if (i < 0) continue;
-      cards += '<div class="hcard' + (k === 0 ? ' first' : '') + '"><div class="hh">' + target.getHours() + '時</div><div class="hi">' + wicon(hours.weather_code[i]) +
-        '</div><div class="ht">' + Math.round(hours.temperature_2m[i]) + '°</div><div class="hp">降水 ' +
-        (hours.precipitation_probability[i] == null ? 0 : hours.precipitation_probability[i]) + '%</div></div>';
-    }
-    document.getElementById("hourly").innerHTML = cards;
+    return shapeWeatherAsync(j);
+  }).then(function(shaped){
+    applyWeather(shaped);
   }).catch(function(){ document.getElementById("wx-cond").textContent = "取得できませんでした"; });
 }
 loadWeather(); schedEvery("weather", 30*60*1000, loadWeather, function(){ return dashActive; });
@@ -1688,6 +1839,7 @@ function renderNowPlaying(){
   else if (typeof curPlay !== "undefined" && curPlay && curPlay.url) { label = "ラジオ： " + curPlay.label; }
   el.style.display = label ? "" : "none";
   el.classList.toggle("playing", playing);
+  eqSync();
   document.getElementById("np-title").textContent = label;
   var tb = document.getElementById("np-toggle");
   if (tb) tb.textContent = playing ? "停止" : "再開";
@@ -1715,6 +1867,25 @@ function latToTileY(lat, z){
   var rad = lat * Math.PI / 180;
   return (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * Math.pow(2, z);
 }
+/* レーダータイルの保持（軽量化第8弾19）: URL → img 要素。
+   appendChild は既存要素を末尾へ移すだけなので、呼び出し順が
+   そのまま重なり順（地理院→雨雲）になる。 */
+var radarTileEls = {};
+function radarTileKeep(box, wanted, src, left, top, opacity){
+  wanted[src] = true;
+  var img = radarTileEls[src];
+  if (!img) {
+    img = document.createElement("img");
+    img.alt = "";
+    img.setAttribute("decoding", "async");
+    img.src = src;
+    radarTileEls[src] = img;
+  }
+  img.style.left = left + "px";
+  img.style.top = top + "px";
+  img.style.opacity = opacity;
+  box.appendChild(img);
+}
 function loadRadar(){
   fetchWithTimeout("https://api.rainviewer.com/public/weather-maps.json", 9000)
     .then(function(r){ return r.json(); })
@@ -1733,21 +1904,35 @@ function loadRadar(){
       var offX = 440 - 384 - (fx - cx - 0.5) * 256;
       var offY = 198 - 384 - (fy - cy - 0.5) * 256;
       box.style.left = offX + "px"; box.style.top = offY + "px";
-      var html = "";
+      /* 軽量化第8弾19: タイルは URL をキーに要素ごと保持し、変わった
+         ものだけ差し替える。従来は20分ごとの更新でも開くたびでも
+         innerHTML で全タイルを作り直し、同じ URL の再検証・再デコード
+         を招いていた。地理院タイルは場所が同じなら常に同じ URL で
+         そのまま残り、雨雲タイルは新しい時刻のパスになった分だけが
+         新規取得になる。ページを開き直した後の保持は WebView の
+         HTTP キャッシュが担う（タイル URL は時刻を含み不変）。 */
+      var wanted = {};
       for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
         var tx = cx + dx, ty = cy + dy;
         /* 表示領域（880×396）に入らないタイルは読み込まない（軽量化第4弾）。
            3×3 のうち下の段は、場所の端数によっては丸ごと画面の外になる。 */
         var tileLeft = offX + (dx + 1) * 256, tileTop = offY + (dy + 1) * 256;
         if (tileLeft + 256 <= 0 || tileLeft >= 880 || tileTop + 256 <= 0 || tileTop >= 396) continue;
-        var pos = 'left:' + ((dx+1)*256) + 'px;top:' + ((dy+1)*256) + 'px';
+        var left = (dx+1)*256, top = (dy+1)*256;
         /* 画像のデコードは非同期に（軽量化第7弾20）。タイルは表示前提で
            作るので loading=lazy は付けない（画面外タイルは第4弾で生成自体を
            省いている）。サイズ別URLは提供元に無いので作らない。 */
-        html += '<img alt="" decoding="async" src="https://cyberjapandata.gsi.go.jp/xyz/pale/' + z + '/' + tx + '/' + ty + '.png" style="' + pos + ';opacity:.75">';
-        html += '<img alt="" decoding="async" src="' + rbase + '/256/' + z + '/' + tx + '/' + ty + '/4/1_1.png" style="' + pos + '">';
+        radarTileKeep(box, wanted, 'https://cyberjapandata.gsi.go.jp/xyz/pale/' + z + '/' + tx + '/' + ty + '.png', left, top, ".75");
+        radarTileKeep(box, wanted, rbase + '/256/' + z + '/' + tx + '/' + ty + '/4/1_1.png', left, top, "");
       }
-      box.innerHTML = html;
+      /* 今回いらなくなったタイル（場所が変わった・時刻が進んだ分）だけ外す */
+      for (var key in radarTileEls) {
+        if (!wanted[key]) {
+          var stale = radarTileEls[key];
+          if (stale.parentNode) stale.parentNode.removeChild(stale);
+          delete radarTileEls[key];
+        }
+      }
       var d = new Date(fr.time * 1000);
       document.getElementById("radar-time").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes()) + " 時点";
     })
@@ -1819,8 +2004,20 @@ function updateNpTrack(){
   var v = t || curPlay.desc || "カードを選ぶと再生が始まります";
   if (el.textContent !== v) el.textContent = v;
 }
+/* 軽量化第8弾20: イコライザーの完全停止の付け外し。どちらかの
+   プレイヤーが「実際に音を出している」ときだけアニメーションを
+   許す。再生/停止の UI 更新（setPlayingUI / fpUi / renderNowPlaying）
+   と音量変更から呼ばれる。 */
+function eqSync(){
+  var fp = (typeof fplayer !== "undefined") ? fplayer : null;
+  var rp = (typeof player !== "undefined") ? player : null;
+  var fpOn = !!(fp && fp.src && !fp.paused && !fp.muted && fp.volume > 0);
+  var rpOn = !!(rp && typeof curPlay !== "undefined" && curPlay && curPlay.url && !rp.paused && !rp.muted && rp.volume > 0);
+  document.body.classList.toggle("eqstop", !(fpOn || rpOn));
+}
 function setPlayingUI(){
   var playing = !player.paused && !!curPlay.url;
+  eqSync();
   document.getElementById("scr-radio").classList.toggle("playing", playing);
   document.getElementById("np-play").textContent = playing ? "⏸" : "▶";
   document.querySelectorAll(".mcard").forEach(function(x){
@@ -1891,6 +2088,7 @@ var npVol = document.getElementById("np-vol");
 npVol.addEventListener("input", function(){
   player.volume = Number(npVol.value) / 100;
   store.musicVol = npVol.value; save();
+  eqSync();
 });
 schedEvery("elapsed", 1000, function(){
   if (!player.paused && curPlay.url && playStartedAt) {
@@ -2327,6 +2525,7 @@ function fpPlay(i){
 }
 function fpUi(){
   var playing = !fplayer.paused && !!fplayer.src;
+  eqSync();
   document.getElementById("scr-music").classList.toggle("playing", playing);
   document.getElementById("fp-play").textContent = playing ? "⏸" : "▶";
   renderNowPlaying();
@@ -2716,6 +2915,7 @@ fplayer.volume = Number(fpVol.value) / 100;
 fpVol.addEventListener("input", function(){
   fplayer.volume = Number(fpVol.value) / 100;
   store.fpVol = fpVol.value; save();
+  eqSync();
 });
 libLoad();
 fpApplyMode();
@@ -3172,6 +3372,7 @@ document.getElementById("btn-wizard").addEventListener("click", function(){
 buildRadioInputs(); applyImages();
 if (store.musicVol != null) { npVol.value = store.musicVol; }
 player.volume = Number(npVol.value) / 100;
+eqSync(); /* 起動直後は無音: イコライザーは止めた状態から始める（第8弾20） */
 if (museWeatherAdopt()) loadWeather();
 var hashMode = (location.hash || "").replace("#", "");
 show(MODES.indexOf(hashMode) >= 0 ? hashMode : (store.mode && MODES.indexOf(store.mode) >= 0 ? store.mode : "dash"));

@@ -115,6 +115,9 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.delay
 
+/** Whitespace runs for the caption word count, compiled once (round-8 lightweighting). */
+private val WS_SPLIT = Regex("\\s+")
+
 interface UiActions {
     fun toggleTalk()
     /** Stop the reply being spoken right now (either speech engine). */
@@ -1093,13 +1096,27 @@ private fun HomelabPage(actions: UiActions) {
         )
     }
     var failed by remember { mutableStateOf(false) }
-    // Fresh while the page is on screen.
+    // Fresh while the page is on screen. The watcher's own loop
+    // already polls every 30 s and keeps the result in WatchState
+    // (round-8 lightweighting): opening the page reads that cached
+    // result instead of refetching, unless the cache is older than
+    // this page's own cadence — the loop below then keeps it fresh
+    // exactly as before.
     LaunchedEffect(Unit) {
-        while (true) {
+        if (!com.rusty.museecho.gadget.WatcherFreshness.isFresh(
+                WatchState.homelabAtMs, System.currentTimeMillis(), 30_000L)
+        ) {
             val h = actions.homelab()
             if (h != null) WatchState.setHomelab(h)
             failed = h == null
+        } else {
+            failed = false
+        }
+        while (true) {
             delay(30_000)
+            val h = actions.homelab()
+            if (h != null) WatchState.setHomelab(h)
+            failed = h == null
         }
     }
     Column(Modifier.fillMaxSize().padding(start = 40.dp, end = 40.dp, top = 64.dp, bottom = 84.dp)) {
@@ -1731,7 +1748,7 @@ private fun Captions(modifier: Modifier, actions: UiActions) {
                         // speaking (about 2.6 words a second), at a reading pace otherwise. A touch stops it.
                         LaunchedEffect(reply.length > 0 && (talk == Talk.REPLIED || talk == Talk.IDLE), speaking) {
                             delay(2_500)
-                            val words = reply.split(Regex("\\s+")).size
+                            val words = reply.split(WS_SPLIT).size
                             while (replyScroll.value < replyScroll.maxValue && !replyScroll.isScrollInProgress) {
                                 val perSec = if (speaking) 2.6f else 3.5f
                                 val total = (words / perSec * 1000f).coerceAtLeast(4_000f)

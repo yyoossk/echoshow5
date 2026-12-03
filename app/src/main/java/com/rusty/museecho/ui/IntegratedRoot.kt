@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -225,15 +226,27 @@ fun IntegratedRoot(actions: UiActions) {
     // runs. This is a push, not the settings poll — 3 s is far too
     // slow to follow a conversation. The page also pulls once on load
     // (MuseBridge.getLiveCaptions), so a missed push self-heals.
-    val capTalk by GadgetState.talk.collectAsStateWhileVisible()
-    val capHeard by GadgetState.heard.collectAsStateWhileVisible()
-    val capReply by GadgetState.reply.collectAsStateWhileVisible()
-    val capSpeaking by GadgetState.speaking.collectAsStateWhileVisible()
-    val capTranscribing by GadgetState.transcribing.collectAsStateWhileVisible()
-    LaunchedEffect(root, capTalk, capHeard, capReply, capSpeaking, capTranscribing) {
-        val wv = DashboardWebViewHolder.webView ?: return@LaunchedEffect
-        val json = LiveCaptions.json()
-        wv.post { wv.evaluateJavascript("if (window.__museLive) window.__museLive($json)", null) }
+    // Frame-throttled (round-8 lightweighting): the push used to
+    // re-run on every caption state change — several pushes can
+    // land inside one display frame during a busy turn, each
+    // paying a JS bridge crossing for pixels nobody can see yet.
+    // Now the loop samples once per frame and pushes only when
+    // the caption JSON actually changed, so the bridge is crossed
+    // at most at the display's own rate. The WebView is re-read
+    // each frame (it can be destroyed and rebuilt under memory
+    // pressure, round-8 item 29); a null view just skips the push
+    // without consuming the change.
+    LaunchedEffect(root) {
+        if (root != DashboardNav.Root.DASHBOARD) return@LaunchedEffect
+        var lastPushed: String? = null
+        while (true) {
+            withFrameNanos { }
+            val json = LiveCaptions.json()
+            if (json == lastPushed) continue
+            val wv = DashboardWebViewHolder.webView ?: continue
+            lastPushed = json
+            wv.post { wv.evaluateJavascript("if (window.__museLive) window.__museLive($json)", null) }
+        }
     }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF060A16))) {
