@@ -18,8 +18,24 @@
  *   - the first-run model-download step (__openModelsFirstRun) opens
  *     the settings panel in its models-only mode with both model
  *     download buttons wired to the bridge, and closing it through
- *     the panel's bottom buttons reports onFirstRunModelsClosed and
- *     restores the panel — first-run models step.
+ *     the panel's bottom buttons reports onFirstRunModelsClosed
+ *     exactly once and morphs the panel in place back to the normal
+ *     settings (it no longer closes, so the home cannot flash) —
+ *     first-run models step.
+ *   - the first-run muse step likewise morphs in place into the
+ *     models step (panel keeps .on across both transitions, both
+ *     bridge close notifications fire exactly once each), and the
+ *     first-launch cover (#setupcover) is shown while setup is
+ *     unfinished, removed when the first-run panel opens, and never
+ *     shown once setup is done — first-run flow fixes.
+ *   - the live conversation state (__museLive) renders its state
+ *     label (listening / transcribing / sending / waiting) and the
+ *     audio-fallback reason on the home, music and radio screens
+ *     from the moment recording starts, and stays hidden on the
+ *     listen screen — live state display.
+ *   - the weather hi/lo row's children cannot shrink (flex:none)
+ *     and keep a wide gap, so the two temperatures can no longer be
+ *     squeezed into each other — weather arrow overlap fix 2.
  *   - the radio station grid is built lazily: empty at page load,
  *     populated the first time show('radio') runs — round 6;
  *   - fetchToday is conditional: it stores the response ETag,
@@ -114,6 +130,12 @@ const MUSE_FIXTURE = {
   wakeModel: false, wakeModelDownloading: false, wakeModelProgress: 0, wakeModelDetail: "",
   senseVoiceModel: false, senseVoiceDownloading: false, senseVoiceProgress: 0, senseVoiceDetail: "",
   micOff: false,
+  /* Array-shaped fields the full muse-settings render iterates;
+     the real bridge always returns them. */
+  quickActions: [], log: [], pairingFiles: [], wakePresets: [], laptopApps: [], pages: [],
+  backgrounds: [], themes: [], clockFaces: [], frameClocks: [], nightScenes: [],
+  ttsVoices: [], ttsEngineOptions: [], voiceMoodOptions: [], autoExportFreqOptions: [],
+  wakeSensitivities: [], weatherAccents: [], brightnessModes: [],
 };
 
 function makeDom(storeJson, withBridge, extraStore, bridgeExtra) {
@@ -131,6 +153,8 @@ function makeDom(storeJson, withBridge, extraStore, bridgeExtra) {
       if (withBridge) {
         window.__smokeActions = [];
         window.__smokeModelsClosed = false;
+        window.__smokeModelsClosedCount = 0;
+        window.__smokeMuseClosedCount = 0;
         window.__smokeSettingsReads = 0;
         window.MuseBridge = {
           getMuseSettings: () => { window.__smokeSettingsReads++; return JSON.stringify(MUSE_FIXTURE); },
@@ -142,8 +166,8 @@ function makeDom(storeJson, withBridge, extraStore, bridgeExtra) {
           onScreen: () => {},
           onAudioPlaying: () => {},
           onDashboardConfigured: () => {},
-          onFirstRunMuseClosed: () => {},
-          onFirstRunModelsClosed: () => { window.__smokeModelsClosed = true; },
+          onFirstRunMuseClosed: () => { window.__smokeMuseClosedCount++; },
+          onFirstRunModelsClosed: () => { window.__smokeModelsClosed = true; window.__smokeModelsClosedCount++; },
           openMuse: () => {},
         };
         if (bridgeExtra) Object.assign(window.MuseBridge, bridgeExtra);
@@ -428,9 +452,96 @@ async function until(fn, timeoutMs) {
     assert(w.__smokeActions.includes("downloadSenseVoice"), "SenseVoice download button reaches the bridge");
     saveBtn.click();
     assert(w.__smokeModelsClosed === true, "closing the models step reports onFirstRunModelsClosed");
-    assert(!panel.classList.contains("on"), "models step close closes the panel");
+    assert(w.__smokeModelsClosedCount === 1, "onFirstRunModelsClosed fires exactly once");
+    assert(panel.classList.contains("on"), "models step close morphs in place: the panel stays open as the normal settings (no home flash)");
     assert(h2.textContent === "設定", "models step close restores the panel heading");
     assert(saveBtn.textContent === "保存して閉じる", "models step close restores the primary button label");
+    assert(w.document.getElementById("set-tabs").style.display === "", "models step close shows the tab row again");
+    dom.window.close();
+  }
+
+  // --- first-run chain: the muse step morphs into the models step ---
+  {
+    const { dom } = makeDom("{}", true);
+    const w = dom.window;
+    await sleep(300);
+    let museRet = "";
+    for (let i = 0; i < 50 && museRet !== "done"; i++) { museRet = w.__openMuseFirstRun(); if (museRet !== "done") await sleep(100); }
+    assert(museRet === "done", "__openMuseFirstRun returns done (after the settings part loads)");
+    const panel = w.document.getElementById("panel");
+    const h2 = panel.getElementsByTagName("h2")[0];
+    assert(panel.classList.contains("on"), "muse first-run step opens the settings panel");
+    assert(h2 && h2.textContent === "ミューズエコーの設定", "muse first-run heading is ミューズエコーの設定 (got '" + (h2 && h2.textContent) + "')");
+    const saveBtn = w.document.getElementById("btn-save");
+    w.document.getElementById("btn-close").click();
+    assert(w.__smokeMuseClosedCount === 1, "closing the muse step reports onFirstRunMuseClosed exactly once");
+    assert(panel.classList.contains("on"), "muse step close morphs in place: the panel stays open (no home flash)");
+    assert(h2.textContent === "モデルのダウンロード", "muse step close turns the panel into the models step");
+    assert(saveBtn.textContent === "次へ", "the morphed models step relabels the primary button to 次へ");
+    assert(w.__openModelsFirstRun() === "done", "the models entry point is already done after the morph");
+    saveBtn.click();
+    assert(w.__smokeModelsClosedCount === 1, "closing the morphed models step reports onFirstRunModelsClosed exactly once");
+    assert(panel.classList.contains("on"), "models step close morphs in place: the panel stays open as the normal settings");
+    assert(h2.textContent === "設定", "the first-run chain ends on the normal settings heading");
+    assert(saveBtn.textContent === "保存して閉じる", "the first-run chain restores the primary button label");
+    dom.window.close();
+  }
+
+  // --- first-launch cover: hides the home until the panel opens ---
+  {
+    const { dom } = makeDom("{}", true, null, { setupPhase: () => 0 });
+    const w = dom.window;
+    await sleep(300);
+    const cover = w.document.getElementById("setupcover");
+    assert(cover && cover.style.display !== "none", "setup cover is shown at boot while setup is unfinished");
+    let museRet = "";
+    for (let i = 0; i < 50 && museRet !== "done"; i++) { museRet = w.__openMuseFirstRun(); if (museRet !== "done") await sleep(100); }
+    assert(museRet === "done", "the first-run panel opens under the cover scenario");
+    assert(cover.style.display === "none", "setup cover is removed when the first-run panel opens");
+    dom.window.close();
+  }
+  {
+    const { dom } = makeDom("{}", true, null, { setupPhase: () => 2 });
+    const w = dom.window;
+    await sleep(300);
+    const cover = w.document.getElementById("setupcover");
+    assert(cover && cover.style.display === "none", "setup cover is never shown once setup is done");
+    dom.window.close();
+  }
+
+  // --- live conversation state on the dash / music / radio screens ---
+  {
+    const { dom } = makeDom("{}", true);
+    const w = dom.window;
+    await sleep(300);
+    const box = w.document.getElementById("capbox");
+    const state = w.document.getElementById("cap-state");
+    w.show("dash");
+    w.__museLive({ talk: "LISTENING", heard: "", reply: "", speaking: false, transcribing: false, audioFallback: "" });
+    assert(box.style.display !== "none", "caption box shows on the home screen from the moment recording starts");
+    assert(state.textContent === "聞き取り中…", "home screen shows 聞き取り中 while listening (got '" + state.textContent + "')");
+    assert(box.style.left === "30px", "caption box keeps its home-screen position on the home screen");
+    w.__museLive({ talk: "SENDING", heard: "", reply: "", speaking: false, transcribing: false, audioFallback: "" });
+    assert(state.textContent === "送信中…", "home screen shows 送信中 while sending (got '" + state.textContent + "')");
+    w.__museLive({ talk: "WAITING", heard: "", reply: "", speaking: false, transcribing: true, audioFallback: "" });
+    assert(state.textContent === "端末で文字起こし中…", "home screen shows 端末で文字起こし中 while transcribing (got '" + state.textContent + "')");
+    w.__museLive({ talk: "WAITING", heard: "", reply: "", speaking: false, transcribing: false, audioFallback: "" });
+    assert(state.textContent === "考え中…", "home screen shows 考え中 while waiting for the reply (got '" + state.textContent + "')");
+    w.show("music");
+    w.__museLive({ talk: "LISTENING", heard: "", reply: "", speaking: false, transcribing: false, audioFallback: "" });
+    assert(box.style.display !== "none", "caption box shows on the music screen while listening");
+    assert(state.textContent === "聞き取り中…", "music screen shows 聞き取り中 while listening");
+    assert(box.style.left === "378px", "caption box shifts right on the music screen, clear of the player panel");
+    w.show("radio");
+    w.__museLive({ talk: "WAITING", heard: "", reply: "", speaking: false, transcribing: true, audioFallback: "" });
+    assert(box.style.display !== "none", "caption box shows on the radio screen while transcribing");
+    assert(state.textContent === "端末で文字起こし中…", "radio screen shows 端末で文字起こし中 while transcribing");
+    w.__museLive({ talk: "IDLE", heard: "", reply: "", speaking: false, transcribing: false, audioFallback: "端末で文字起こしできなかったため、音声で送信しました" });
+    const fb = w.document.getElementById("cap-fallback");
+    assert(box.style.display !== "none", "caption box stays up for the audio-fallback reason after the turn");
+    assert(fb.textContent === "端末で文字起こしできなかったため、音声で送信しました", "the audio-fallback reason renders in the caption box");
+    w.show("listen");
+    assert(box.style.display === "none", "caption box stays hidden on the listen screen (it has its own display)");
     dom.window.close();
   }
 
@@ -971,6 +1082,8 @@ async function until(fn, timeoutMs) {
   /* ===== バグ修正: 天気の最高/最低の矢印が重ならない形 =====
      最高/最低の行 (.hilo) には矢印2組だけを折り返しなしで並べ、
      レーダーボタンは行の外 (カード右上に絶対配置) に出す。
+     さらに行の子は縮ませない (flex:none): 子が内容幅より狭く
+     潰れると、折り返し禁止の文字が隣へはみ出して重なるため。
      jsdom はレイアウトを持たないので、ここでは計算済みスタイルで
      その契約だけを固定する (実寸の確認は実レンダリング側の仕事)。 */
   {
@@ -980,6 +1093,15 @@ async function until(fn, timeoutMs) {
     const hiloStyle = w.getComputedStyle(hilo);
     assert(hiloStyle.display === "flex" && hiloStyle.whiteSpace === "nowrap",
       "the hi/lo line is a non-wrapping flex row (weather arrow overlap fix)");
+    assert(hiloStyle.gap === "26px",
+      "the hi/lo row keeps a wide 26px gap (weather arrow overlap fix 2, got '" + hiloStyle.gap + "')");
+    const kids = Array.from(hilo.children).filter((k) => k.tagName === "B" || k.tagName === "SPAN");
+    assert(kids.length === 2, "the hi/lo row has exactly the two temperature items");
+    kids.forEach((k, i) => {
+      const ks = w.getComputedStyle(k);
+      assert(ks.flexShrink === "0" && ks.flexGrow === "0",
+        "hi/lo item " + i + " can neither shrink nor grow (flex:none), so the temperatures cannot be squeezed into each other (got shrink=" + ks.flexShrink + " grow=" + ks.flexGrow + ")");
+    });
     const radarStyle = w.getComputedStyle(w.document.getElementById("btn-radar"));
     assert(radarStyle.position === "absolute",
       "the radar button sits outside the hi/lo line, anchored to the card (weather arrow overlap fix)");

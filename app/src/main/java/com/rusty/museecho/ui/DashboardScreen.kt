@@ -116,10 +116,11 @@ object DashboardNav {
  * The live conversation state as one JSON object, shared by the
  * bridge pull ([MuseBridge.getLiveCaptions]) and the push from
  * IntegratedRoot (window.__museLive in the page): the talk state, what
- * was heard, Muse's reply so far, and whether on-device
- * transcription is running. This is the same state the muse-echo
- * screen's captions render from (GadgetState), so the dashboard's
- * caption overlay shows the same exchange.
+ * was heard, Muse's reply so far, whether on-device transcription
+ * is running, and the on-screen reason when the last note fell back
+ * to audio (see GadgetState.audioFallback). This is the same state
+ * the muse-echo screen's captions render from (GadgetState), so the
+ * dashboard's caption overlay shows the same exchange.
  */
 object LiveCaptions {
     fun json(): String = org.json.JSONObject()
@@ -128,12 +129,28 @@ object LiveCaptions {
         .put("reply", com.rusty.museecho.gadget.GadgetState.reply.value)
         .put("speaking", com.rusty.museecho.gadget.GadgetState.speaking.value)
         .put("transcribing", com.rusty.museecho.gadget.GadgetState.transcribing.value)
+        .put("audioFallback", com.rusty.museecho.gadget.GadgetState.audioFallback.value ?: "")
         .toString()
 }
 
 /** The page side of the bridge: window.MuseBridge in the dashboard page. */
 class MuseBridge(context: Context) {
+    private val appContext = context.applicationContext
     private val settings = MuseSettingsBridge(context)
+
+    /**
+     * The first-launch setup phase (see SetupPhase / IntegratedSetup
+     * in IntegratedRoot.kt — the same SharedPreferences store, read
+     * directly because IntegratedSetup is file-private there). The
+     * page reads this once at boot: while setup is unfinished it
+     * covers the home screen with a plain overlay until the
+     * first-run settings panel opens, so the home never flashes
+     * between the page's first paint and the panel's arrival.
+     */
+    @JavascriptInterface
+    fun setupPhase(): Int =
+        appContext.getSharedPreferences("integrated", Context.MODE_PRIVATE)
+            .getInt("setup_phase", SetupPhase.PAIRING)
 
     @JavascriptInterface
     fun openMuse() = DashboardNav.openMuse()
@@ -219,14 +236,20 @@ class MuseBridge(context: Context) {
 }
 
 /**
- * Holds the dashboard WebView while the dashboard is in front
- * (round-2 lightweighting: it used to be held for the whole process,
- * so the page — a full Chromium with its decoded images and JS heap —
- * sat in memory behind the muse-echo screen too. Now [release]
- * destroys it when the muse screen comes forward, and [get] builds
- * a fresh one when the user returns; the page's localStorage and
- * IndexedDB live on disk and survive, only its in-memory JS state
- * restarts — the accepted trade for the memory back.)
+ * Holds the dashboard WebView for the process's lifetime. It used to
+ * be destroyed whenever the muse-echo screen came forward (round-2
+ * lightweighting) and rebuilt on return — but the rebuild reloaded
+ * the whole page, which showed a half-built in-between screen and
+ * made switching back slow, so the view is now kept alive, paused,
+ * behind the muse screen (see DashboardScreen's hidden-state pause),
+ * and returning shows the page exactly as it was left. The accepted
+ * trade is the memory: the page — a full Chromium with its decoded
+ * images and JS heap — stays resident while the muse screen is
+ * shown. [release] remains as the safety valve for real memory
+ * pressure only (GadgetService's onTrimMemory, through
+ * WebViewTrimPolicy): after such a release, [get] builds a fresh
+ * view and reloads the page, and the page's localStorage and
+ * IndexedDB — on disk — survive, as before.
  */
 object DashboardWebViewHolder {
     @Volatile
@@ -247,8 +270,10 @@ object DashboardWebViewHolder {
 
     /**
      * Destroy the dashboard WebView and hand its memory back (see the
-     * object doc). Called when the muse-echo screen comes forward;
-     * the next [get] recreates the view and reloads the page.
+     * object doc). Called only under real memory pressure
+     * (GadgetService's onTrimMemory, through WebViewTrimPolicy) —
+     * never on a root switch; the next [get] recreates the view and
+     * reloads the page.
      */
     fun release() {
         val wv: WebView?
@@ -275,8 +300,8 @@ object DashboardWebViewHolder {
     /**
      * Pause/resume the WebView's timers (round-10 lightweighting,
      * item 9): while the dashboard is not displayed — another root
-     * screen in front (the view is about to be destroyed anyway;
-     * this covers the gap), or the activity stopped with the
+     * screen in front (the view now stays alive behind it, paused),
+     * or the activity stopped with the
      * screen off — the page's JS timers, animations and rAF stop
      * burning CPU on a page nobody can see. [android.webkit.WebView.pauseTimers]
      * is process-wide for WebViews; that is safe here because the
@@ -466,8 +491,8 @@ fun DashboardScreen() {
         // The dashboard is the visible screen: its page may run its
         // periodic weather/news/today/calendar fetchers. When this
         // screen leaves composition the page is told to pause them
-        // (and, the muse screen being in front, the holder is about
-        // to destroy the view entirely — see IntegratedRoot).
+        // (the view itself stays alive behind the muse screen, its
+        // timers paused — see the holder's doc).
         DashboardWebViewHolder.setPageActive(true)
         DashboardWebViewHolder.setTimersPaused(false)
         onDispose {
@@ -531,8 +556,8 @@ fun DashboardScreen() {
         // so it paints the requested screen from the first frame and
         // this loop finds nothing waiting; this stays as the backstop
         // for a page that booted before the bridge existed or missed
-        // the pull. After a WebView recreation (the holder destroys the
-        // view while the muse screen is in front) the page takes a
+        // the pull. After a WebView recreation (the holder released
+        // the view under memory pressure) the page takes a
         // while to come back, so the mode is only consumed once
         // window.show exists — consuming it earlier would lose it.
         delay(600)

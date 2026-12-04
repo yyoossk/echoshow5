@@ -14,8 +14,9 @@ body,button,a,input,textarea,label{touch-action:manipulation}
    レイアウト/描画の波及を画面内に閉じ込める。値の選択根拠:
    ポップアップ類（#fplistpop / #daypop / #prefpop / #panel /
    #wizard / #radar 等）は全て画面の子ではなく #stage 直下の兄弟で、
-   画面の中にある重なり要素は #capbox（ダッシュボード内・絶対配置で
-   画面の内側）だけ。position:fixed の子孫はページ内に存在しない。
+   会話の字幕 #capbox も（ホーム・音楽・ラジオで共用するため）
+   #stage 直下へ移したので、画面の中に重なり要素は無い。
+   position:fixed の子孫はページ内に存在しない。
    画面は #stage と同じ大きさ（inset:0）で #stage 自身も
    overflow:hidden なので、paint の切り取り範囲は従来の見た目と一致する。
    よって contain:layout paint を使う。 */
@@ -47,8 +48,14 @@ button{font-family:inherit;cursor:pointer}
    フォント実寸次第で ↑ と ↓ が重なって見えた。ボタンはカード右上へ
    出し（見出し行の右側は空いている）、この行は矢印2組だけの
    折り返しなしフレックスにして、どの状態・どのフォントでも
-   矢印同士が詰まらない形にする。 */
-#scr-dash .wxnow .hilo{font-size:16px;margin-top:12px;display:flex;align-items:center;gap:18px;white-space:nowrap}
+   矢印同士が詰まらない形にする。
+   バグ修正2: フレックスの子は初期値だと縮む（flex-shrink:1）ため、
+   行の内容が箱より広い端末では子が内容幅より狭く潰れ、折り返し
+   禁止の文字が隣の子へはみ出して重なって見えた。子は縮ませない
+   （flex:none）ことにし、間隔と行間も広げて、2つの気温が互いに
+   押し潰し合う構造そのものを無くす。 */
+#scr-dash .wxnow .hilo{font-size:17px;line-height:1.3;margin-top:12px;display:flex;align-items:center;gap:26px;white-space:nowrap}
+#scr-dash .wxnow .hilo>*{flex:none}
 #scr-dash .wxnow .hilo b{color:#ffb45e;font-weight:700}
 #scr-dash .wxnow .sub2{display:none}
 #scr-dash .hourlylabel{position:absolute;left:30px;top:222px;font-size:14.5px;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.9)}
@@ -252,10 +259,19 @@ button{font-family:inherit;cursor:pointer}
 #micbtn.off{opacity:.55;background:rgba(64,22,22,.45)}
 #micbtn.off::after{content:"";position:absolute;left:7px;right:7px;top:50%;height:2px;margin-top:-1px;border-radius:1px;background:#ff8a7a;transform:rotate(-45deg)}
 /* ---------- 会話の字幕（ダッシュボード） ---------- */
+/* 字幕ボックスはステージ直下に置き、ホーム・音楽・ラジオのどの画面
+   でも同じ形で出す（音楽/ラジオでは左のプレイヤーパネルを避けて
+   右へずらす。位置は __museLive が画面に合わせて切り替える）。
+   聞き取り画面だけは独自の表示があるので出さない。 */
 #capbox{position:absolute;left:30px;bottom:64px;width:600px;z-index:15;background:rgba(10,14,30,.62);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:12px 18px;color:#fff;box-shadow:0 16px 40px rgba(0,0,0,.35);display:none}
 #capbox .cap-state{color:#8fb6ff;font-size:13px;margin-bottom:4px}
 #capbox .cap-heard{color:#b9c8e8;font-size:14.5px;margin-bottom:4px}
 #capbox .cap-reply{font-size:16.5px;line-height:1.45;max-height:118px;overflow:hidden}
+#capbox .cap-fallback{color:#ffcf87;font-size:13px;margin-top:5px}
+/* 初回設定の間だけホームを隠すカバー（設定パネルが開くまでの
+   一瞬、素のホームが見えるのを防ぐ）。パネル(40)やポップアップ
+   より下、画面やページャー(22)より上。 */
+#setupcover{position:absolute;inset:0;z-index:30;background:#0b1530}
 /* 文字起こし中はイコライザーなどのアニメーションを止めてCPUを認識に回す */
 body.transcribing .eq i,body.transcribing .npeq i,body.transcribing .meq i{animation-play-state:paused !important}
 /* 軽量化第8弾20: 音が出ていない（停止中・音量ゼロ）ときはイコライザーを
@@ -374,6 +390,9 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
 <symbol id="wx-thunder" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14h10.8a4.3 4.3 0 0 0 .8-8.5A6.3 6.3 0 0 0 5.9 3.9 4.6 4.6 0 0 0 6.5 14z"/><path d="M12.6 13.5 9.4 19h2.8l-1.4 4 4-5.7h-3l1.6-3.8z" fill="currentColor" stroke="none"/></g></symbol>
 </defs></svg>
 <div id="viewport"><div id="stage">
+  <!-- 初回設定中はホームを隠すカバー（コアスクリプト冒頭の判定で、
+       設定が終わっている端末では即座に消える） -->
+  <div id="setupcover"></div>
 
   <!-- 画面1 ダッシュボード -->
   <section class="screen" id="scr-dash">
@@ -400,7 +419,6 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
       <div class="calhead"><span id="cal-title">-年-月</span><span class="callegend"><i></i>予定あり</span></div>
       <div id="cal-grid"></div>
     </div>
-    <div id="capbox"><div class="cap-state" id="cap-state"></div><div class="cap-heard" id="cap-heard"></div><div class="cap-reply" id="cap-reply"></div></div>
   </section>
 
   <!-- 聞き取り -->
@@ -537,6 +555,8 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
   </div>
   <button id="gear" title="設定">⚙</button>
   <button id="micbtn" title="聞き取り">🎤</button>
+  <!-- 会話の字幕（ステージ直下: ホーム・音楽・ラジオで共用） -->
+  <div id="capbox"><div class="cap-state" id="cap-state"></div><div class="cap-heard" id="cap-heard"></div><div class="cap-reply" id="cap-reply"></div><div class="cap-fallback" id="cap-fallback"></div></div>
   <div id="toast"></div>
   <audio id="player"></audio>
 
@@ -625,6 +645,27 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 "use strict";
+/* ===== 初回設定のカバー =====
+   初回設定が終わっていない端末では、ページが起動してから初回設定の
+   パネルが開くまでの間、素のホーム画面が見えてしまう。#setupcover は
+   マークアップ側で最初から表示されており、設定が終わっている
+   （MuseBridge.setupPhase() が DONE=2）かブリッジが無い場合は
+   ここで即座に消す。設定中の場合は、パネルが初めて開いた瞬間に消す
+   （__open 系の入口と下の監視タイマーの両方で確認し、15秒の保険でも
+   消すので、カバーが残って操作できなくなることはない）。 */
+var setupCoverEl = document.getElementById("setupcover");
+var setupCoverNeeded = false;
+try { setupCoverNeeded = !!(window.MuseBridge && MuseBridge.setupPhase && MuseBridge.setupPhase() !== 2); } catch (e) {}
+window.__setupCoverGone = function () { if (setupCoverEl) setupCoverEl.style.display = "none"; };
+if (!setupCoverNeeded) window.__setupCoverGone();
+else {
+  var setupCoverTimer = setInterval(function () {
+    if (!setupCoverEl || setupCoverEl.style.display === "none") { clearInterval(setupCoverTimer); return; }
+    var p = document.getElementById("panel");
+    if (p && p.classList.contains("on")) window.__setupCoverGone();
+  }, 200);
+  setTimeout(function () { clearInterval(setupCoverTimer); window.__setupCoverGone(); }, 15000);
+}
 /* ===== 設定（ここを直接書き換えてもOK。画面の⚙からも変えられます） ===== */
 var CONFIG = {
   title: "", sub: "",
@@ -784,6 +825,7 @@ function show(mode){
     if (face && !face.getAttribute("src")) face.src = CONFIG.charaFile;
   }
   store.mode = mode; save();
+  if (window.__museLiveRefresh) __museLiveRefresh();
   document.querySelectorAll("#pager button").forEach(function(b){
     b.classList.toggle("sel", b.getAttribute("data-go")===mode);
   });
@@ -3707,21 +3749,37 @@ function prefIndexOf(st){
    ネイティブが会話の状態を window.__museLive に押し込んでくる
    （聞き取り・文字起こし・返事の進行にそのまま追随する）。
    ダッシュボードで話しかけても画面は切り替わらず、ここに字幕が出る。
+   字幕ボックスはステージ直下にあり、ホーム・音楽・ラジオのどの画面
+   でも、録音が始まった瞬間から状態（聞き取り中／端末で文字起こし中／
+   送信中／考え中。文言はミューズエコー画面の状態表示に合わせる）を
+   出す。端末で文字起こしできず音声で送ったときの理由
+   （s.audioFallback）もここに出る。聞き取り画面だけは独自の表示が
+   あるのでボックスは出さない。
    文字起こし中は body.transcribing でイコライザー等のアニメーションを止める。 */
+var museLiveLast = null;
 window.__museLive = function(s){
   if (!s) return;
+  museLiveLast = s;
   document.body.classList.toggle("transcribing", !!s.transcribing);
   var box = document.getElementById("capbox");
   if (!box) return;
-  var heard = s.heard || "", reply = s.reply || "";
+  var heard = s.heard || "", reply = s.reply || "", fallback = s.audioFallback || "";
   var active = !!heard || !!reply || !!s.speaking || !!s.transcribing ||
-    (s.talk && s.talk !== "IDLE");
-  box.style.display = active ? "" : "none";
+    (s.talk && s.talk !== "IDLE") || !!fallback;
+  /* 聞き取り画面では出さない（あちらに独自の状態表示がある） */
+  var onListen = document.getElementById("scr-listen").classList.contains("on");
+  box.style.display = (active && !onListen) ? "" : "none";
   if (!active) return;
+  /* 音楽/ラジオ画面では、左のプレイヤーパネルを避けて右へ寄せる */
+  var onPlayer = document.getElementById("scr-music").classList.contains("on") ||
+    document.getElementById("scr-radio").classList.contains("on");
+  box.style.left = onPlayer ? "378px" : "30px";
+  box.style.width = onPlayer ? "540px" : "600px";
   var st = document.getElementById("cap-state");
-  var stText = s.transcribing ? "文字起こし中…" :
-    (s.talk === "LISTENING" ? "聞いています…" :
-    (s.talk === "WAITING" || s.talk === "SENDING") ? "考え中…" : "");
+  var stText = s.transcribing ? "端末で文字起こし中…" :
+    (s.talk === "LISTENING" ? "聞き取り中…" :
+    (s.talk === "SENDING" ? "送信中…" :
+    (s.talk === "WAITING" ? "考え中…" : "")));
   st.textContent = stText;
   st.style.display = stText ? "" : "none";
   var h = document.getElementById("cap-heard");
@@ -3730,7 +3788,13 @@ window.__museLive = function(s){
   var r = document.getElementById("cap-reply");
   r.textContent = reply;
   r.style.display = reply ? "" : "none";
+  var f = document.getElementById("cap-fallback");
+  f.textContent = fallback;
+  f.style.display = fallback ? "" : "none";
 };
+/* 画面が切り替わったら最後の状態で描き直す（聞き取り画面へ移った
+   ときに消す、音楽/ラジオへ移ったときに位置を切り替えるため）。 */
+window.__museLiveRefresh = function(){ if (museLiveLast) window.__museLive(museLiveLast); };
 /* 音楽とラジオの両方を止める（ネイティブの音声ターン開始から呼ばれる。再開はしない） */
 function pauseAllPlayers(){
   try { if (typeof fplayer !== "undefined" && fplayer && !fplayer.paused) fplayer.pause(); } catch(e){}
@@ -4158,7 +4222,6 @@ function museBuildHtml(s){
   h += mChoices("blobEnergy", M_ENERGY, mEnergySel(s.blobEnergy));
   var eSel = mOptFind(M_ENERGY, mEnergySel(s.blobEnergy));
   h += '<p class="note" id="ms-energy-note">' + mEsc(eSel ? eSel.desc : "") + '</p>';
-  h += mToggle("blobSounds", s.blobCalled + "の音", "跳ねたり、あくびしたり、喜んだりするときの小さな音。おやすみ時間と会話中は鳴りません。", s.blobSounds);
   /* ウェイクワードの感度 */
   h += mSec("ウェイクワードの感度");
   h += mChoices("wakeSensitivity", s.wakeSensitivities, s.wakeSensitivity);
@@ -4299,7 +4362,6 @@ function museBuildHtml(s){
   h += mToggle("dayNightLook", "昼と夜の見た目", "明るい部屋では軽やかに、暗い部屋では深くまぶしさ控えめに（光センサーから）", s.dayNightLook);
   h += mToggle("ambience", "雰囲気", "昼は薄い塵、夕方はホタル、冬は雪", s.ambience);
   h += mToggle("weatherAccents", "天気の色", "雨では青く、晴れでは金色に、雪では冷たい白にアクセントが寄ります", s.weatherAccents);
-  h += mToggle("uiSounds", "UI の音", "柔らかいクリック、ページ間の風の音、カードのチャイム（おやすみ時間は鳴りません）", s.uiSounds);
   h += mToggle("thinkingCue", "考え中の合図音", "返事を待っている間に短い音で知らせます（おやすみ時間は鳴りません）", s.thinkingCue);
   h += mToggle("errorCue", "エラーの合図音", "エラーが記録されたときに短い音で知らせます（おやすみ時間は鳴りません）", s.errorCue);
   h += mToggle("pairingCue", "ペアリング完了の合図音", "ペアリングが終わったときに音で知らせます（おやすみ時間は鳴りません）", s.pairingCue);
@@ -4628,8 +4690,10 @@ function musePollOnce(){
    ミューズエコー設定だけの初回モードで開く。見出しは「ミューズエコーの設定」、
    タブ列（ホーム/音楽/ラジオ/聞き取り/ミューズエコー）は出さない。
    下の「保存して閉じる」「閉じる」は通常の保存処理ではなく初回の閉じ処理に
-   横取りされ、閉じたら MuseBridge.onFirstRunMuseClosed() でネイティブへ
-   知らせる（ネイティブは次にダッシュボードの設定を開く）。 */
+   横取りされる。閉じ処理はパネルを閉じず、その場でモデルのステップへ
+   姿を変え、MuseBridge.onFirstRunMuseClosed() でネイティブへ知らせる
+   （パネルを閉じてから次のステップが開くまでの間にホーム画面が
+   一瞬見えてしまう問題への対処）。 */
 var museFirstRun = false;
 window.__openMuseFirstRun = function(){
   if (museFirstRun || window.__museFirstRunDone) return "done";
@@ -4649,6 +4713,7 @@ window.__openMuseFirstRun = function(){
   var wz = document.getElementById("btn-wizard");
   if (wz) wz.style.display = "none";
   showSetTab("muse");
+  if (window.__setupCoverGone) __setupCoverGone();
   return "done";
 };
 /* 「保存して閉じる」用: 入力欄に残っている未保存の値を、通常の保存と同じ経路で書き込む */
@@ -4703,17 +4768,21 @@ function museCommitPending(){
 function museFirstRunClose(save){
   if (save) museCommitPending();
   museFirstRun = false;
-  var panel = document.getElementById("panel");
-  var h2 = panel.getElementsByTagName("h2")[0];
-  if (h2) h2.textContent = "設定";
-  var tabs = document.getElementById("set-tabs");
-  if (tabs) tabs.style.display = "";
-  var wz = document.getElementById("btn-wizard");
-  if (wz) wz.style.display = "";
-  showSetTab("home");
-  panel.classList.remove("on");
-  startWake();
   if (window.MuseBridge && MuseBridge.onFirstRunMuseClosed) MuseBridge.onFirstRunMuseClosed();
+  /* パネルは閉じず、その場でモデルのステップへ姿を変える（ホームが
+     一瞬見える問題への対処）。タブ列とウィザードボタンは初回モードの
+     まま隠れているので触らない。パネルは開いたままなので startWake()
+     もしない。ネイティブのモデルステップ入口（__openModelsFirstRun）
+     は、ここで __modelsFirstRunDone を立てておくので即 "done" を返す。 */
+  var panel = document.getElementById("panel");
+  museRenderMode = "models";
+  var h2 = panel.getElementsByTagName("h2")[0];
+  if (h2) h2.textContent = "モデルのダウンロード";
+  var sv = document.getElementById("btn-save");
+  if (sv) { sv.setAttribute("data-models-label", sv.textContent); sv.textContent = "次へ"; }
+  modelsFirstRun = true;
+  window.__modelsFirstRunDone = true;
+  showSetTab("muse");
 }
 /* ===== 初回設定（統合版の初回起動フェーズ1: モデルのダウンロード） =====
    ペアリング設定の次、ダッシュボード設定の前に、ネイティブが
@@ -4721,8 +4790,11 @@ function museFirstRunClose(save){
    モデル2件だけのステップとして開く。見出しは「モデルのダウンロード」、
    タブ列は出さない。下のボタンは「次へ」（旧「保存して閉じる」）と
    「閉じる」で、どちらでも次へ進む（ダウンロードは任意）。
-   閉じたら MuseBridge.onFirstRunModelsClosed() でネイティブへ知らせる
-   （ネイティブは次にダッシュボードの設定を開く）。
+   閉じ処理はパネルを閉じず、その場で通常のダッシュボード設定へ
+   姿を変え、MuseBridge.onFirstRunModelsClosed() でネイティブへ知らせる
+   （パネルを閉じてから開き直すまでの間にホーム画面が一瞬見えて
+   しまう問題への対処。ネイティブは続けて⚙を押し直すが、開いている
+   パネルへの⚙操作は開く方向にしか働かないので無害）。
    ダウンロードはネイティブ側のスコープで走るので、このステップを
    閉じても止まらない。状態はミューズ設定と同じポーリングで追える。 */
 var modelsFirstRun = false;
@@ -4747,10 +4819,16 @@ window.__openModelsFirstRun = function(){
   var sv = document.getElementById("btn-save");
   if (sv) { sv.setAttribute("data-models-label", sv.textContent); sv.textContent = "次へ"; }
   showSetTab("muse");
+  if (window.__setupCoverGone) __setupCoverGone();
   return "done";
 };
 function modelsFirstRunClose(){
   modelsFirstRun = false;
+  if (window.MuseBridge && MuseBridge.onFirstRunModelsClosed) MuseBridge.onFirstRunModelsClosed();
+  /* パネルは閉じず、その場で通常のダッシュボード設定へ姿を変える
+     （ホームが一瞬見える問題への対処）。パネルは開いたままなので
+     startWake() はしない（最終的に設定を閉じるときに通常の閉じ
+     処理が再開する）。 */
   museRenderMode = "full";
   var panel = document.getElementById("panel");
   var h2 = panel.getElementsByTagName("h2")[0];
@@ -4765,9 +4843,6 @@ function modelsFirstRunClose(){
     sv.removeAttribute("data-models-label");
   }
   showSetTab("home");
-  panel.classList.remove("on");
-  startWake();
-  if (window.MuseBridge && MuseBridge.onFirstRunModelsClosed) MuseBridge.onFirstRunModelsClosed();
 }
 /* 初回モードの間だけ、パネル下の2ボタンを本来の処理より先に横取りする */
 document.getElementById("panel").addEventListener("click", function(ev){

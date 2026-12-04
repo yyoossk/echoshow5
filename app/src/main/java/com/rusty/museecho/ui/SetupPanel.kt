@@ -560,11 +560,6 @@ fun SetupPanel(actions: UiActions, onClose: () -> Unit) {
                         energy < 0.9f -> "活発: 呼吸が速く、10分ごとに何かします。"
                         else -> "ハイテンション: 跳ね回って、数分ごとに何かします。"
                     }, Palette.muted)
-                    var sounds by remember { mutableStateOf(com.rusty.museecho.gadget.Prefs(ctx).blobSounds) }
-                    ToggleRow("${GadgetState.BlobCalled()}の音", "跳ねたり、あくびしたり、喜んだりするときの小さな音。おやすみ時間と会話中は鳴りません。", sounds) {
-                        sounds = it
-                        com.rusty.museecho.gadget.Prefs(ctx).blobSounds = it
-                    }
                 }
 
                 Section("wakesens", "ウェイクワードの感度") {
@@ -1352,7 +1347,6 @@ fun SetupPanel(actions: UiActions, onClose: () -> Unit) {
                     }
                     var dayNightOn by remember { mutableStateOf(prefs.dayNightLook) }
                     var ambienceOn by remember { mutableStateOf(prefs.ambience) }
-                    var uiSoundsOn by remember { mutableStateOf(prefs.uiSounds) }
                     var thinkingCueOn by remember { mutableStateOf(prefs.thinkingCue) }
                     var errorCueOn by remember { mutableStateOf(prefs.errorCue) }
                     var pairingCueOn by remember { mutableStateOf(prefs.pairingCue) }
@@ -1365,9 +1359,6 @@ fun SetupPanel(actions: UiActions, onClose: () -> Unit) {
                     var weatherAccOn by remember { mutableStateOf(prefs.weatherAccents) }
                     ToggleRow("天気の色", "雨では青く、晴れでは金色に、雪では冷たい白にアクセントが寄ります", weatherAccOn) {
                         weatherAccOn = it; prefs.weatherAccents = it; GadgetState.setLooks(prefs)
-                    }
-                    ToggleRow("UI の音", "柔らかいクリック、ページ間の風の音、カードのチャイム（おやすみ時間は鳴りません）", uiSoundsOn) {
-                        uiSoundsOn = it; prefs.uiSounds = it
                     }
                     ToggleRow("考え中の合図音", "返事を待っている間に短い音で知らせます（おやすみ時間は鳴りません）", thinkingCueOn) {
                         thinkingCueOn = it; prefs.thinkingCue = it

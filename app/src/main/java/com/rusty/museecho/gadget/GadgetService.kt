@@ -503,9 +503,6 @@ class GadgetService : Service() {
             // re-ask here (charging / screen-off may already hold).
             if (preloadPending) requestPreload()
         }
-        // The blob's little sounds: its reactions, and taps from the screen.
-        scope.launch { GadgetState.reaction.collect { r -> r?.let { BlobSounds.forReaction(it.reaction)?.let(::playBlobSound) } } }
-        scope.launch { GadgetState.sounds.collect(::playBlobSound) }
         scope.launch { specialDays.value.collect { GadgetState.setSpecialDays(it.days) } }
         scope.launch { reminders.value.collect { GadgetState.setReminders(it) } }
         scope.launch { assignments.value.collect { GadgetState.setAssignments(it.items) } }
@@ -1754,6 +1751,11 @@ class GadgetService : Service() {
             GadgetState.setTalk(Talk.ERROR)
             return false
         }
+        // A new voice turn retires the previous turn's on-screen
+        // fallback reason (see GadgetState.audioFallback); this
+        // turn's own outcome sets a new one if it falls back to
+        // audio again.
+        GadgetState.setAudioFallback(null)
         // Talking over the previous turn's still-running transcription
         // abandons it (round-2 lightweighting): the decode's result is
         // discarded, never delivered, and this turn proceeds. The
@@ -1960,7 +1962,16 @@ class GadgetService : Service() {
             // part of the note the audio fallback sends.)
             val whole = stream?.fullPcm(pcm) ?: pcm
             stream?.abort()
-            if (enabled && SenseVoiceModel.present(this)) SenseVoiceModel.ensureVerification(this)
+            val present = SenseVoiceModel.present(this)
+            if (enabled && present) SenseVoiceModel.ensureVerification(this)
+            // Say on screen why this note went as audio (see
+            // AudioFallback): the fallback used to be silent, so a
+            // note the server then transcribed in English looked
+            // like a mystery. The setting being off is a choice,
+            // not a fallback — no line then.
+            GadgetState.setAudioFallback(
+                if (enabled) VoiceTurnRoute.unusableReason(present).text else null,
+            )
             talk(null, VoiceRecorder.wav(withPreRoll(preRoll, whole)))
             return
         }
@@ -2000,11 +2011,23 @@ class GadgetService : Service() {
                 // cancelTranscription): the transcript is discarded.
                 if (!isActive) return@launch
                 when (VoiceTurnRoute.decide(modelPresent = true, transcript = heard, enabled = enabled)) {
-                    VoiceTurnRoute.Send.TEXT -> talk(VoiceTurnRoute.textToSend(heard), null)
-                    // A streamed note's fallback audio is the
-                    // reassembled whole (segments + tail), not the
-                    // tail the recorder handed back.
-                    VoiceTurnRoute.Send.AUDIO -> talk(null, VoiceRecorder.wav(withPreRoll(preRoll, stream?.fullPcm(pcm) ?: pcm)))
+                    VoiceTurnRoute.Send.TEXT -> {
+                        GadgetState.setAudioFallback(null)
+                        talk(VoiceTurnRoute.textToSend(heard), null)
+                    }
+                    // The attempt ran and produced nothing: show the
+                    // recorded reason on screen (the generic failure
+                    // line when none was recorded), so the audio
+                    // fallback is never silent.
+                    VoiceTurnRoute.Send.AUDIO -> {
+                        GadgetState.setAudioFallback(
+                            (SenseVoice.lastFailure ?: AudioFallback.TRANSCRIBE_FAILED).text,
+                        )
+                        // A streamed note's fallback audio is the
+                        // reassembled whole (segments + tail), not
+                        // the tail the recorder handed back.
+                        talk(null, VoiceRecorder.wav(withPreRoll(preRoll, stream?.fullPcm(pcm) ?: pcm)))
+                    }
                 }
             } finally {
                 // Safety net: if this job was superseded before it
@@ -2164,13 +2187,11 @@ class GadgetService : Service() {
             MemoryStages.STAGE_DEEP -> {
                 // The deepest stage (round-8 lightweighting): the
                 // STAGE_ALL actions plus the retained holders that
-                // are cheap to rebuild — the recorded-sound cache
-                // (decoded on demand) and the wake grammar cache
+                // are cheap to rebuild — the wake grammar cache
                 // (rebuilt from the model, or re-read from its
                 // cache file next start).
                 ImageCache.clear()
                 if (Prefs(this).transcribeOnDevice) SenseVoice.releaseForTrim(level)
-                blobSounds.clearCache()
                 runCatching { WakeGrammarCache.clear(cacheDir) }
             }
             MemoryStages.STAGE_ALL -> {
@@ -2323,23 +2344,6 @@ class GadgetService : Service() {
 
     lateinit var chores: Chores
         private set
-    private val blobSounds = BlobSounds()
-
-    /**
-     * Very quiet, and never while it could get in the way: quiet hours, talking, listening, music, ringing.
-     * And only while the muse-echo screen is in front (BlobSoundGate): the
-     * character's chirps belong to its own screen and must not leak onto
-     * the dashboard. The functional cues and spoken replies play on other
-     * paths and are not gated by this.
-     */
-    private fun playBlobSound(sound: BlobSound) {
-        val ui = sound.name.startsWith("UI_")
-        if (!BlobSoundGate.mayPlay(VoiceGate.museForeground) ||
-            !(if (ui) Prefs(this).uiSounds else Prefs(this).blobSounds) || isQuietNow() || GadgetState.speaking.value || GadgetState.ringing.value ||
-            GadgetState.talk.value == Talk.LISTENING || GadgetState.nowPlaying.value != null
-        ) return
-        blobSounds.play(sound)
-    }
 
     /** Restores the newest Latitude backup, then restarts the app so everything reloads it. */
     fun restoreFromBackup(onResult: (String) -> Unit) {
@@ -2391,7 +2395,6 @@ class GadgetService : Service() {
         bool("blob_friend")?.let { v -> p.blobFriend = v; if (!v) life.endVisit(); done += "blob_friend" }
         bool("day_night_look")?.let { v -> p.dayNightLook = v; GadgetState.setLooks(p); done += "day_night_look" }
         bool("ambience")?.let { v -> p.ambience = v; GadgetState.setLooks(p); done += "ambience" }
-        bool("ui_sounds")?.let { v -> p.uiSounds = v; done += "ui_sounds" }
         bool("thinking_cue")?.let { v -> p.thinkingCue = v; done += "thinking_cue" }
         bool("error_cue")?.let { v -> p.errorCue = v; done += "error_cue" }
         bool("pairing_cue")?.let { v -> p.pairingCue = v; done += "pairing_cue" }
@@ -2428,7 +2431,6 @@ class GadgetService : Service() {
         }
         num("frame_delay_min")?.let { v -> p.frameDelayMin = v.toInt().coerceIn(0, 120); done += "frame_delay_min" }
         num("blob_energy")?.let { v -> p.blobEnergy = v.toFloat().coerceIn(0f, 1f); GadgetState.setBlobEnergy(p.blobEnergy); done += "blob_energy" }
-        bool("blob_sounds")?.let { v -> p.blobSounds = v; done += "blob_sounds" }
         bool("speak_replies")?.let { v -> p.speakReplies = v; done += "speak_replies" }
         bool("follow_up")?.let { v -> p.followUp = v; done += "follow_up" }
         bool("come_to_front")?.let { v -> p.comeToFront = v; done += "come_to_front" }
@@ -3841,10 +3843,6 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean("return_to_front", true)
         set(v) = prefs.edit().putBoolean("return_to_front", v).apply()
 
-    var blobSounds: Boolean
-        get() = prefs.getBoolean("blob_sounds", true)
-        set(v) = prefs.edit().putBoolean("blob_sounds", v).apply()
-
     var theme: String
         get() = prefs.getString("theme", "MIDNIGHT") ?: "MIDNIGHT"
         set(v) = prefs.edit().putString("theme", v).apply()
@@ -3901,13 +3899,11 @@ class Prefs(context: Context) {
     var ambience: Boolean
         get() = prefs.getBoolean("ambience", true)
         set(v) = prefs.edit().putBoolean("ambience", v).apply()
-    var uiSounds: Boolean
-        get() = prefs.getBoolean("ui_sounds", false)
-        set(v) = prefs.edit().putBoolean("ui_sounds", v).apply()
     /**
      * The adopted cue sounds each have their own switch, ON by default:
-     * they must not ride on [uiSounds], whose default is off — that gate
-     * silently disabled the thinking and error cues on fresh installs.
+     * they must not ride on a shared UI-sounds switch whose default is
+     * off — that gate silently disabled the thinking and error cues on
+     * fresh installs.
      */
     var thinkingCue: Boolean
         get() = prefs.getBoolean("thinking_cue", ThinkingCue.DEFAULT_ON)
@@ -4005,8 +4001,14 @@ class Prefs(context: Context) {
         get() = prefs.getString("clock_face", "CLASSIC") ?: "CLASSIC"
         set(v) = prefs.edit().putString("clock_face", v).apply()
 
+    /**
+     * The blob's energy (the settings slider's five stops). The
+     * default is the calm stop （穏やか, 0.0 — the slider's first
+     * position) since the user asked for a quieter blob out of the
+     * box; a value the user picked stays as picked.
+     */
     var blobEnergy: Float
-        get() = prefs.getFloat("blob_energy", 0.5f)
+        get() = prefs.getFloat("blob_energy", 0.0f)
         set(v) = prefs.edit().putFloat("blob_energy", v).apply()
 
     var showServerPill: Boolean
@@ -4329,7 +4331,7 @@ class Prefs(context: Context) {
             "auto_export_last_ms", "auto_export_last_try_ms", "auto_export_tree_uri",
             "auto_restart_last_ms", "auto_restart_weekly",
             "background", "bedtime_hint",
-            "blob_birthday", "blob_energy", "blob_friend", "blob_name", "blob_room", "blob_sounds",
+            "blob_birthday", "blob_energy", "blob_friend", "blob_name", "blob_room",
             "brightness_mode",
             "caption_size", "clock_face", "come_to_front", "custom_commands", "daily_thing", "daily_thing_json",
             "day_night_look", "desktop_colors", "desktop_updated_ms", "diary", "dismissed_alerts",
@@ -4342,7 +4344,7 @@ class Prefs(context: Context) {
             "quiet_end_weekend", "quiet_skip_until", "quiet_start", "quiet_start_weekend",
             "quiet_until", "return_to_front", "room_sense", "show_gadget_alerts",
             "show_muse_initiated", "show_server_pill", "speak_replies", "still_until", "theme",
-            "thing_history", "thinking_cue", "barge_in", "false_wake_events", "false_wake_suggested_ms", "timer_countdown_voice", "timer_volume", "transcribe_on_device", "tts_auto_volume", "tts_engine", "tts_pitch", "tts_rate", "tts_rate_system", "tts_sentence_pause_ms", "tts_voice", "ui_sounds", "update_window_enabled", "update_window_end", "update_window_start", "user_name", "voice_level",
+            "thing_history", "thinking_cue", "barge_in", "false_wake_events", "false_wake_suggested_ms", "timer_countdown_voice", "timer_volume", "transcribe_on_device", "tts_auto_volume", "tts_engine", "tts_pitch", "tts_rate", "tts_rate_system", "tts_sentence_pause_ms", "tts_voice", "update_window_enabled", "update_window_end", "update_window_start", "user_name", "voice_level",
             "wake_auto_sensitivity", "wake_low_memory", "wake_model_offered", "wake_pause_until", "wake_phrase", "wake_phrase_2", "wake_sensitivity", "wake_word", "warm_evenings",
             "weather_accents", "weather_lat", "weather_lon", "weather_prefecture", "wellness_end", "wellness_eyes",
             "wellness_start", "wellness_stretch", "wellness_water",

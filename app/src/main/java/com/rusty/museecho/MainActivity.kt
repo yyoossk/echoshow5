@@ -87,7 +87,6 @@ class MainActivity : ComponentActivity() {
         // Screen-cleaning mode: every touch is ignored until it ends.
         if (GadgetState.cleaning()) return true
         if (ev.action == android.view.MotionEvent.ACTION_DOWN) {
-            if (!GadgetState.asleep.value) GadgetState.chirp(com.rusty.museecho.gadget.BlobSound.UI_TAP)
             val away = System.currentTimeMillis() - GadgetState.lastTouch
             GadgetState.lastTouch = System.currentTimeMillis()
             GadgetState.lastHuman = System.currentTimeMillis()

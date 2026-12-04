@@ -394,8 +394,6 @@ fun MuseEchoApp(actions: UiActions, autoOpenSetup: Boolean = true) {
             // are not drawn here.
             DashboardWallpaper()
             Box(Modifier.fillMaxSize().graphicsLayer { translationX = -PagerScroll.pos * 70.dp.toPx() }) { AmbientLayer() }
-            // A soft chime when a card or picture comes up.
-            LaunchedEffect(screen) { if (screen !is Screen.Idle) GadgetState.chirp(com.rusty.museecho.gadget.BlobSound.UI_CHIME) }
             // A screen switch releases the previous screen's decoded
             // images promptly (round-6 lightweighting, see ImageCache).
             LaunchedEffect(screen) { com.rusty.museecho.gadget.ImageCache.advanceGeneration() }
@@ -726,6 +724,19 @@ private fun IdleFace(actions: UiActions) {
                 },
                 color = Palette.muted.copy(alpha = 0.8f), fontSize = 15.sp,
             )
+            // Why the last note went as audio although on-device
+            // transcription was on (see GadgetState.audioFallback):
+            // stays up until the next voice turn, so the user can
+            // see which gate sent the audio — and why the server's
+            // transcription then came back in English — instead of
+            // the fallback staying silent. The dashboard's caption
+            // overlay shows the same line (LiveCaptions).
+            val audioFallback by GadgetState.audioFallback.collectAsStateWhileVisible()
+            if (audioFallback != null) Text(
+                audioFallback!!,
+                color = Palette.amber, fontSize = 13.sp,
+                modifier = Modifier.padding(top = 6.dp),
+            )
             BlobCards()
         }
         if (hasNote) NoteCard(note, actions)
@@ -812,12 +823,6 @@ private fun IdlePages(actions: UiActions) {
             if (id == 0) "ホーム（時計）"
             else HomePage.entries.firstOrNull { it.id == id }?.label ?: "ページ$id",
         )
-    }
-    // A soft whoosh when a swipe lands on another page (not on start-up).
-    var lastSettled by remember { mutableStateOf(-1) }
-    LaunchedEffect(pager.settledPage) {
-        if (lastSettled >= 0 && lastSettled != pager.settledPage) GadgetState.chirp(com.rusty.museecho.gadget.BlobSound.UI_WHOOSH)
-        lastSettled = pager.settledPage
     }
     val talk by GadgetState.talk.collectAsStateWhileVisible()
     // A voice command asked for a page ("天気予報を開いて"): go there instead

@@ -227,9 +227,8 @@ class MuseSettingsBridge(private val context: Context) {
             else -> "${SimpleDateFormat("H:mm", Locale.JAPANESE).format(Date(stillUntil))} まで静止しています。（反応・会話・ゲーム・訪問では動きます）"
         })
 
-        // Blob energy / sounds.
+        // Blob energy.
         out.put("blobEnergy", p.blobEnergy.toDouble())
-        out.put("blobSounds", p.blobSounds)
 
         // Wake word.
         out.put("wakeSensitivity", p.wakeSensitivity.name)
@@ -349,7 +348,6 @@ class MuseSettingsBridge(private val context: Context) {
         out.put("dayNightLook", p.dayNightLook)
         out.put("ambience", p.ambience)
         out.put("weatherAccents", p.weatherAccents)
-        out.put("uiSounds", p.uiSounds)
         out.put("thinkingCue", p.thinkingCue)
         out.put("errorCue", p.errorCue)
         out.put("pairingCue", p.pairingCue)
@@ -443,11 +441,9 @@ class MuseSettingsBridge(private val context: Context) {
             "showMuseInitiated" -> p.showMuseInitiated = b()
             "showGadgetAlerts" -> p.showGadgetAlerts = b()
             "laptopNotifications" -> p.laptopNotifications = b()
-            "blobSounds" -> p.blobSounds = b()
             "roomSense" -> p.roomSense = b()
             "blobFriend" -> p.blobFriend = b()
             "laptopBreak" -> p.laptopBreak = b()
-            "uiSounds" -> p.uiSounds = b()
             "thinkingCue" -> p.thinkingCue = b()
             "errorCue" -> p.errorCue = b()
             "pairingCue" -> p.pairingCue = b()

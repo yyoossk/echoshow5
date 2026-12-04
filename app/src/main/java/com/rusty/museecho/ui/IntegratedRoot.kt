@@ -89,7 +89,8 @@ private object IntegratedSetup {
  * caption overlay shows the exchange. It carries the same
  * bottom-right pager as the dashboard (see MusePager), which is also the
  * way back. Voice gating is driven through VoiceGate: the wake word only
- * listens on the dashboard home or on the muse-echo screen.
+ * listens on the dashboard home/music/radio screens or on the muse-echo
+ * screen.
  */
 @Composable
 fun IntegratedRoot(actions: UiActions) {
@@ -110,12 +111,18 @@ fun IntegratedRoot(actions: UiActions) {
         VoiceGate.dashboardForeground = root == DashboardNav.Root.DASHBOARD
         VoiceGate.museForeground = root == DashboardNav.Root.MUSE
         VoiceGate.refresh()
-        // Memory (round-2 lightweighting): while the muse-echo screen
-        // is in front, the dashboard's WebView is destroyed and its
-        // memory handed back; returning to the dashboard rebuilds it
-        // and reloads the page (its stored data is on disk and
-        // survives — see DashboardWebViewHolder).
-        if (root == DashboardNav.Root.MUSE) DashboardWebViewHolder.release()
+        // The dashboard's WebView is deliberately NOT released when
+        // the muse-echo screen comes forward (this reverses the
+        // round-2 lightweighting release): destroying it made every
+        // return to the dashboard rebuild the WebView and reload the
+        // whole page, which showed a half-built in-between screen
+        // and made the switch slow. The view now stays alive,
+        // paused, behind the muse screen (see DashboardScreen's
+        // hidden-state pause), and returning shows the page exactly
+        // as it was left. Its memory is still handed back under
+        // real pressure: GadgetService's onTrimMemory releases it
+        // through WebViewTrimPolicy (round 8), and the dashboard
+        // then rebuilds it on return, as before.
         // A root switch releases the previous screen's decoded
         // images promptly (round-6 lightweighting, see ImageCache).
         com.rusty.museecho.gadget.ImageCache.advanceGeneration()

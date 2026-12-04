@@ -351,7 +351,6 @@ h+=mSec(s.blobCalled+"の元気");
 h+=mChoices("blobEnergy",M_ENERGY,mEnergySel(s.blobEnergy));
 var eSel=mOptFind(M_ENERGY,mEnergySel(s.blobEnergy));
 h+='<p class="note" id="ms-energy-note">'+mEsc(eSel?eSel.desc:"")+'</p>';
-h+=mToggle("blobSounds",s.blobCalled+"の音","跳ねたり、あくびしたり、喜んだりするときの小さな音。おやすみ時間と会話中は鳴りません。",s.blobSounds);
 h+=mSec("ウェイクワードの感度");
 h+=mChoices("wakeSensitivity",s.wakeSensitivities,s.wakeSensitivity);
 h+='<p class="note" id="ms-sens-note">'+mEsc(mSensDesc(s.wakeSensitivity,s.wakePhrase))+'</p>';
@@ -482,7 +481,6 @@ h+=mToggle("warmEvenings","夕方の暖色","日没から日の出まで画面�
 h+=mToggle("dayNightLook","昼と夜の見た目","明るい部屋では軽やかに、暗い部屋では深くまぶしさ控えめに（光センサーから）",s.dayNightLook);
 h+=mToggle("ambience","雰囲気","昼は薄い塵、夕方はホタル、冬は雪",s.ambience);
 h+=mToggle("weatherAccents","天気の色","雨では青く、晴れでは金色に、雪では冷たい白にアクセントが寄ります",s.weatherAccents);
-h+=mToggle("uiSounds","UI の音","柔らかいクリック、ページ間の風の音、カードのチャイム（おやすみ時間は鳴りません）",s.uiSounds);
 h+=mToggle("thinkingCue","考え中の合図音","返事を待っている間に短い音で知らせます（おやすみ時間は鳴りません）",s.thinkingCue);
 h+=mToggle("errorCue","エラーの合図音","エラーが記録されたときに短い音で知らせます（おやすみ時間は鳴りません）",s.errorCue);
 h+=mToggle("pairingCue","ペアリング完了の合図音","ペアリングが終わったときに音で知らせます（おやすみ時間は鳴りません）",s.pairingCue);
@@ -801,6 +799,7 @@ if(tabs)tabs.style.display="none";
 var wz=document.getElementById("btn-wizard");
 if(wz)wz.style.display="none";
 showSetTab("muse");
+if(window.__setupCoverGone)__setupCoverGone();
 return "done";
 };
 function museCommitPending(){
@@ -854,17 +853,16 @@ if(qaOk&&qaDirty)MuseBridge.setMuseSetting("quickActions",JSON.stringify(qaList)
 function museFirstRunClose(save){
 if(save)museCommitPending();
 museFirstRun=false;
-var panel=document.getElementById("panel");
-var h2=panel.getElementsByTagName("h2")[0];
-if(h2)h2.textContent="設定";
-var tabs=document.getElementById("set-tabs");
-if(tabs)tabs.style.display="";
-var wz=document.getElementById("btn-wizard");
-if(wz)wz.style.display="";
-showSetTab("home");
-panel.classList.remove("on");
-startWake();
 if(window.MuseBridge&&MuseBridge.onFirstRunMuseClosed)MuseBridge.onFirstRunMuseClosed();
+var panel=document.getElementById("panel");
+museRenderMode="models";
+var h2=panel.getElementsByTagName("h2")[0];
+if(h2)h2.textContent="モデルのダウンロード";
+var sv=document.getElementById("btn-save");
+if(sv){sv.setAttribute("data-models-label",sv.textContent);sv.textContent="次へ";}
+modelsFirstRun=true;
+window.__modelsFirstRunDone=true;
+showSetTab("muse");
 }
 var modelsFirstRun=false;
 window.__openModelsFirstRun=function(){
@@ -887,10 +885,12 @@ if(wz)wz.style.display="none";
 var sv=document.getElementById("btn-save");
 if(sv){sv.setAttribute("data-models-label",sv.textContent);sv.textContent="次へ";}
 showSetTab("muse");
+if(window.__setupCoverGone)__setupCoverGone();
 return "done";
 };
 function modelsFirstRunClose(){
 modelsFirstRun=false;
+if(window.MuseBridge&&MuseBridge.onFirstRunModelsClosed)MuseBridge.onFirstRunModelsClosed();
 museRenderMode="full";
 var panel=document.getElementById("panel");
 var h2=panel.getElementsByTagName("h2")[0];
@@ -905,9 +905,6 @@ sv.textContent=sv.getAttribute("data-models-label");
 sv.removeAttribute("data-models-label");
 }
 showSetTab("home");
-panel.classList.remove("on");
-startWake();
-if(window.MuseBridge&&MuseBridge.onFirstRunModelsClosed)MuseBridge.onFirstRunModelsClosed();
 }
 document.getElementById("panel").addEventListener("click",function(ev){
 var id=ev.target&&ev.target.id;

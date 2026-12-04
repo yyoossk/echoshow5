@@ -154,6 +154,22 @@ object GadgetState {
         _speechNotice.value = text
     }
 
+    /**
+     * Why the last voice note went as audio although on-device
+     * transcription was on (an [AudioFallback] line); shown on the
+     * muse screen and in the dashboard's caption overlay until the
+     * next voice turn starts. Null when the last turn was
+     * transcribed on-device, and null while the setting is off —
+     * audio is then the chosen mode, not a fallback, so there is
+     * nothing to explain.
+     */
+    private val _audioFallback = MutableStateFlow<String?>(null)
+    val audioFallback: StateFlow<String?> = _audioFallback.asStateFlow()
+
+    fun setAudioFallback(text: String?) {
+        _audioFallback.value = text
+    }
+
     /** Which sentence of the reply is being read ("3 / 8 文"), for long
      * replies; null when there is nothing to count (see [SpeechProgress]). */
     private val _speechProgress = MutableStateFlow<String?>(null)
@@ -441,7 +457,7 @@ object GadgetState {
     }
 
     /** How lively the blob is, 0 (calm) to 1 (hyper); a setup slider. */
-    private val _blobEnergy = MutableStateFlow(0.5f)
+    private val _blobEnergy = MutableStateFlow(0.0f)
     val blobEnergy: StateFlow<Float> = _blobEnergy.asStateFlow()
 
     fun setBlobEnergy(v: Float) {
@@ -557,14 +573,6 @@ object GadgetState {
 
     fun setBlobCards(cards: List<Pair<String, Long>>) {
         _blobCards.value = cards
-    }
-
-    /** Little blob sounds asked for by the screen (a tap); the service plays them if allowed. */
-    private val _sounds = kotlinx.coroutines.flow.MutableSharedFlow<BlobSound>(extraBufferCapacity = 4)
-    val sounds: kotlinx.coroutines.flow.SharedFlow<BlobSound> = _sounds
-
-    fun chirp(sound: BlobSound) {
-        _sounds.tryEmit(sound)
     }
 
     /**

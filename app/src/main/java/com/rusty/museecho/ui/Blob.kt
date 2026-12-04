@@ -272,16 +272,14 @@ internal fun Blob(
         val onNote = (at - noteAt).getDistance() < r0 * 0.22f
         val dist = sqrt(d.x * d.x + d.y * d.y)
         if (sm.prop == HeldItem.NOTE && sm.noteIsReminders && (onNote || dist < sizePx * 0.32f)) {
-            GadgetState.chirp(com.rusty.museecho.gadget.BlobSound.TAP)
             GadgetState.react(Reaction.HOP)
             val day = GadgetState.reminders.value
             GadgetState.show(com.rusty.museecho.gadget.Screen.Text("📝 Today's reminders", day.items.joinToString("\n") { r ->
                 (if (r.time.isNotBlank()) "${r.time}  " else "• ") + r.text
             }))
         } else if (dist < sizePx * 0.32f && com.rusty.museecho.gadget.GadgetService.instance?.life?.friends?.tuckBlanket() == true) {
-            GadgetState.chirp(com.rusty.museecho.gadget.BlobSound.TAP)
+            // Tucked in: the poke is absorbed quietly.
         } else if (dist < sizePx * 0.32f) {
-            GadgetState.chirp(com.rusty.museecho.gadget.BlobSound.TAP)
             com.rusty.museecho.gadget.DayLog.poked()
             checkIn(weather, agenda, server, morning = false, seconds = 12)
         }

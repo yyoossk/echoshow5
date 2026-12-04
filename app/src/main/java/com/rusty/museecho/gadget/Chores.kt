@@ -209,12 +209,11 @@ class Chores(
                         GadgetService.instance?.life?.friends?.tapped((item["friend_id"] as? JsonPrimitive)?.contentOrNull)
                         postState()
                     } else {
-                        // A tap on the watch: the blob hops and says hi (a little chirp, not overnight).
+                        // A tap on the watch: the blob hops and says hi (not overnight).
                         GadgetState.log("${(item["from"] as? JsonPrimitive)?.contentOrNull ?: "ウォッチ"} につつかれました")
                         DayLog.poked()
                         GadgetState.react(if (Math.random() < 0.5) Reaction.HOP else Reaction.WINK)
                         if (!isQuiet()) {
-                            GadgetState.chirp(BlobSound.TAP)
                             GadgetState.say(if ((item["from"] as? JsonPrimitive)?.contentOrNull == "phone") "👋 スマホからこんにちは！" else "👋 ウォッチからこんにちは！", 6)
                         }
                         postState()
@@ -607,7 +606,6 @@ class Chores(
             put("blob_friend", p.blobFriend)
             put("day_night_look", p.dayNightLook)
             put("ambience", p.ambience)
-            put("ui_sounds", p.uiSounds)
             put("thinking_cue", p.thinkingCue)
             put("error_cue", p.errorCue)
             put("pairing_cue", p.pairingCue)
@@ -639,7 +637,6 @@ class Chores(
             })
             put("frame_delay_min", p.frameDelayMin)
             put("blob_energy", p.blobEnergy)
-            put("blob_sounds", p.blobSounds)
             put("speak_replies", p.speakReplies)
             put("follow_up", p.followUp)
             put("come_to_front", p.comeToFront)
