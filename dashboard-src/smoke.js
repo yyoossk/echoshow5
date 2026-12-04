@@ -116,7 +116,7 @@ const MUSE_FIXTURE = {
   micOff: false,
 };
 
-function makeDom(storeJson, withBridge, extraStore) {
+function makeDom(storeJson, withBridge, extraStore, bridgeExtra) {
   const errors = [];
   const dom = new JSDOM(html, {
     url: "https://localhost/",
@@ -146,6 +146,7 @@ function makeDom(storeJson, withBridge, extraStore) {
           onFirstRunModelsClosed: () => { window.__smokeModelsClosed = true; },
           openMuse: () => {},
         };
+        if (bridgeExtra) Object.assign(window.MuseBridge, bridgeExtra);
       }
       window.fetch = (url) => {
         const u = String(url);
@@ -921,6 +922,67 @@ async function until(fn, timeoutMs) {
     await sleep(450);
     assert(bar.style.transform === t1,
       "leaving the listen screen stops the wave animation even after a double open (audit)");
+    dom.window.close();
+  }
+
+  // --- bug fix: a pager-requested screen is the page's FIRST screen ---
+  // Returning from the native muse screen used to boot the recreated
+  // page into its persisted mode (the screen the user had left) and
+  // only switch to the requested screen when the native backstop got
+  // to it — the old screen flashed. The boot now pulls the pending
+  // mode from the bridge before its first show().
+  {
+    let pulls = 0;
+    const { dom } = makeDom(JSON.stringify({ setupDone: "1", mode: "radio" }), true, null,
+      { pendingPageMode: () => { pulls++; return "music"; } });
+    const w = dom.window;
+    await sleep(300);
+    assert(w.document.getElementById("scr-music").classList.contains("on"),
+      "boot with a pending mode shows the requested screen first (pager flash fix)");
+    assert(!w.document.getElementById("scr-radio").classList.contains("on"),
+      "the persisted previous screen is never shown when a mode is pending (pager flash fix)");
+    assert(pulls === 1, "the pending mode is pulled exactly once, at boot (pager flash fix)");
+    assert(JSON.parse(w.localStorage.getItem("echoshow5-fe-v1") || "{}").mode === "music",
+      "the requested screen becomes the persisted mode (pager flash fix)");
+    dom.window.close();
+  }
+  {
+    let pulls = 0;
+    const { dom } = makeDom(JSON.stringify({ setupDone: "1", mode: "radio" }), true, null,
+      { pendingPageMode: () => { pulls++; return ""; } });
+    const w = dom.window;
+    await sleep(300);
+    assert(w.document.getElementById("scr-radio").classList.contains("on"),
+      "with nothing pending, boot still restores the persisted screen (pager flash fix)");
+    assert(pulls === 1, "the pending mode is still pulled once when empty (pager flash fix)");
+    dom.window.close();
+  }
+  {
+    // A bridge without the new method (or no bridge at all) must not
+    // break the boot: the pull is guarded and the fallback applies.
+    const { dom } = makeDom(JSON.stringify({ setupDone: "1", mode: "radio" }), true);
+    const w = dom.window;
+    await sleep(300);
+    assert(w.document.getElementById("scr-radio").classList.contains("on"),
+      "a bridge without pendingPageMode boots into the persisted screen (pager flash fix)");
+    dom.window.close();
+  }
+
+  /* ===== バグ修正: 天気の最高/最低の矢印が重ならない形 =====
+     最高/最低の行 (.hilo) には矢印2組だけを折り返しなしで並べ、
+     レーダーボタンは行の外 (カード右上に絶対配置) に出す。
+     jsdom はレイアウトを持たないので、ここでは計算済みスタイルで
+     その契約だけを固定する (実寸の確認は実レンダリング側の仕事)。 */
+  {
+    const { dom } = makeDom(JSON.stringify({ setupDone: "1", mode: "dash" }), true);
+    const w = dom.window;
+    const hilo = w.document.querySelector("#scr-dash .hilo");
+    const hiloStyle = w.getComputedStyle(hilo);
+    assert(hiloStyle.display === "flex" && hiloStyle.whiteSpace === "nowrap",
+      "the hi/lo line is a non-wrapping flex row (weather arrow overlap fix)");
+    const radarStyle = w.getComputedStyle(w.document.getElementById("btn-radar"));
+    assert(radarStyle.position === "absolute",
+      "the radar button sits outside the hi/lo line, anchored to the card (weather arrow overlap fix)");
     dom.window.close();
   }
 

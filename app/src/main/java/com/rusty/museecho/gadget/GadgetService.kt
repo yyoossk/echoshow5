@@ -2325,10 +2325,17 @@ class GadgetService : Service() {
         private set
     private val blobSounds = BlobSounds()
 
-    /** Very quiet, and never while it could get in the way: quiet hours, talking, listening, music, ringing. */
+    /**
+     * Very quiet, and never while it could get in the way: quiet hours, talking, listening, music, ringing.
+     * And only while the muse-echo screen is in front (BlobSoundGate): the
+     * character's chirps belong to its own screen and must not leak onto
+     * the dashboard. The functional cues and spoken replies play on other
+     * paths and are not gated by this.
+     */
     private fun playBlobSound(sound: BlobSound) {
         val ui = sound.name.startsWith("UI_")
-        if (!(if (ui) Prefs(this).uiSounds else Prefs(this).blobSounds) || isQuietNow() || GadgetState.speaking.value || GadgetState.ringing.value ||
+        if (!BlobSoundGate.mayPlay(VoiceGate.museForeground) ||
+            !(if (ui) Prefs(this).uiSounds else Prefs(this).blobSounds) || isQuietNow() || GadgetState.speaking.value || GadgetState.ringing.value ||
             GadgetState.talk.value == Talk.LISTENING || GadgetState.nowPlaying.value != null
         ) return
         blobSounds.play(sound)
@@ -3442,7 +3449,7 @@ class GadgetService : Service() {
             log = { GadgetState.log("セットアップ： $it") },
         )
         server.failure = { why ->
-            GadgetState.setBle(BlePairing.UNSUPPORTED, "Bluetooth: $why")
+            GadgetState.setBle(BlePairing.UNSUPPORTED, "Bluetooth：$why")
             scope.launch { stopPairing(null) }
         }
         when (val result = server.start()) {
@@ -3581,7 +3588,7 @@ class GadgetService : Service() {
             PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_muse)
-            .setContentTitle("Muse Echo")
+            .setContentTitle("ミューズホーム")
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)

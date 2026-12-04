@@ -43,7 +43,12 @@ button{font-family:inherit;cursor:pointer}
 #scr-dash .hourly .hcard .hi svg{width:18px;height:18px;display:inline-block;vertical-align:-3px;color:#ffd76a}
 #scr-dash .wxnow .temp{font-size:60px;font-weight:800;line-height:1}
 #scr-dash .wxnow .cond{font-size:14px;line-height:1.35;max-width:62px}
-#scr-dash .wxnow .hilo{font-size:16px;margin-top:12px}
+/* バグ修正: 最高/最低の行にレーダーボタンまで詰め込むと、端末の
+   フォント実寸次第で ↑ と ↓ が重なって見えた。ボタンはカード右上へ
+   出し（見出し行の右側は空いている）、この行は矢印2組だけの
+   折り返しなしフレックスにして、どの状態・どのフォントでも
+   矢印同士が詰まらない形にする。 */
+#scr-dash .wxnow .hilo{font-size:16px;margin-top:12px;display:flex;align-items:center;gap:18px;white-space:nowrap}
 #scr-dash .wxnow .hilo b{color:#ffb45e;font-weight:700}
 #scr-dash .wxnow .sub2{display:none}
 #scr-dash .hourlylabel{position:absolute;left:30px;top:222px;font-size:14.5px;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.9)}
@@ -84,7 +89,10 @@ button{font-family:inherit;cursor:pointer}
 #scr-dash.has-today .hourlylabel{display:none}
 #scr-dash.has-today .hourly .hcard .hp{display:none}
 /* 雨レーダー */
-#btn-radar{margin-left:12px;background:rgba(38,66,120,.72);color:#cfe3ff;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:3px 12px;font-size:12.5px;vertical-align:middle}
+/* バグ修正: 以前は最高/最低の行の中にあり、行を圧迫して ↑↓ の
+   重なりの原因になっていた。天気カードの右上に固定する
+   （.wxnow が配置基準。見出し行の右側は空いている）。 */
+#btn-radar{position:absolute;top:0;right:0;background:rgba(38,66,120,.72);color:#cfe3ff;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:3px 12px;font-size:12.5px}
 #radar{position:absolute;inset:0;z-index:35;background:#0b1530;color:#fff;display:none}
 #radar.on{display:block}
 #radar .rhead{position:absolute;left:0;top:0;right:0;height:56px;display:flex;align-items:center;padding:0 20px;gap:14px}
@@ -385,7 +393,7 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
     <div class="wxnow">
       <div class="whead">📍 天気</div>
       <div class="wrow"><span class="wicon" id="wx-icon"><svg viewBox="0 0 24 24"><use href="#wx-partly"></use></svg></span><span class="temp" id="wx-temp">--°</span><span class="cond" id="wx-cond">取得中…</span></div>
-      <div class="hilo"><b>↑ <span id="wx-hi">--°</span></b>　<span style="color:#8fb6ff">↓ <span id="wx-lo">--°</span></span><button id="btn-radar" type="button">☔ レーダー</button></div>
+      <div class="hilo"><b>↑ <span id="wx-hi">--°</span></b><span style="color:#8fb6ff">↓ <span id="wx-lo">--°</span></span><button id="btn-radar" type="button">☔ レーダー</button></div>
       <div class="sub2"><span id="wx-hum">湿度 --%</span>　<span id="wx-upd">--:-- 更新</span>　<span id="wx-loc"></span></div>
     </div>
     <div id="calpanel">
@@ -3742,7 +3750,18 @@ eqSync(); /* 起動直後は無音: イコライザーは止めた状態から�
 if (museWeatherAdopt()) loadWeather();
 renderPersistedStations(); /* 第12弾2: 保存済みの局カードを先に描く */
 var hashMode = (location.hash || "").replace("#", "");
-show(MODES.indexOf(hashMode) >= 0 ? hashMode : (store.mode && MODES.indexOf(store.mode) >= 0 ? store.mode : "dash"));
+/* ミューズ画面のページャーから指定された画面があれば、保存済みの
+   前回画面より優先して、最初の show() からその画面を出す。以前は
+   起動時に前回画面（例: ラジオ）を復元してから、ネイティブ側の
+   予備ループが 600ms 遅延＋ポーリングで指定画面に切り替えていた
+   ため、ミューズ画面から戻るたびに前の画面が一瞬見えていた。
+   MuseBridge は起動直後から同期で呼べる（上の getLiveCaptions と
+   同じ）。引くのは1回だけ（ネイティブ側で消費される）。 */
+var navMode = "";
+try { if (window.MuseBridge && MuseBridge.pendingPageMode) navMode = MuseBridge.pendingPageMode() || ""; } catch(e){}
+show(MODES.indexOf(hashMode) >= 0 ? hashMode :
+  (MODES.indexOf(navMode) >= 0 ? navMode :
+  (store.mode && MODES.indexOf(store.mode) >= 0 ? store.mode : "dash")));
 if (hashMode === "radar") openRadar();
 if (!store.setupDone) loadPart("settings", function(){ openWizard(); }); /* 第12弾1: ウィザードは設定パート側 */
 

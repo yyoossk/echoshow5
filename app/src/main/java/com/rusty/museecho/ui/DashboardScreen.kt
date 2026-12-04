@@ -69,7 +69,10 @@ object DashboardNav {
     /**
      * Switch to the dashboard and have its page show [mode] — used by the
      * pager rendered on the muse-echo screen. The mode is also kept as
-     * pending so DashboardScreen can apply it if the page is still loading.
+     * pending: the page pulls it during its boot (before its first
+     * show()) so a recreated page paints [mode] from the first frame,
+     * and DashboardScreen's backstop loop applies it if the page was
+     * already up but somehow missed both chances.
      */
     fun goDashboardPage(mode: String) {
         pendingPageMode = mode
@@ -134,6 +137,24 @@ class MuseBridge(context: Context) {
 
     @JavascriptInterface
     fun openMuse() = DashboardNav.openMuse()
+
+    /**
+     * The dashboard page mode a muse-screen pager tap asked for
+     * ([DashboardNav.goDashboardPage]), or "" when none is waiting.
+     * The page pulls this once during its boot, before its first
+     * show(), so the first frame it paints is already the requested
+     * screen. Before this pull existed, the page booted into its
+     * persisted mode (the screen the user had left) and the backstop
+     * loop in DashboardScreen applied the requested mode only after
+     * its 600 ms delay and a readiness poll — the previous screen
+     * flashed on every muse → dashboard pager jump. Consuming the
+     * pending mode here is safe in every ordering: if the show()
+     * that goDashboardPage posted to a still-living view already
+     * applied it, the page's persisted mode equals it, so applying
+     * it again at boot is the same screen.
+     */
+    @JavascriptInterface
+    fun pendingPageMode(): String = DashboardNav.consumePendingPageMode() ?: ""
 
     /** All muse-echo settings as JSON, for the dashboard settings panel's ミューズエコー tab. */
     @JavascriptInterface
@@ -505,7 +526,12 @@ fun DashboardScreen() {
         DashboardWebViewHolder.setTimersPaused(false)
         // A pager tap on the muse-echo screen may have asked for a page
         // mode before this screen (re)composed; apply it once the page
-        // is up. After a WebView recreation (the holder destroys the
+        // is up. The page itself normally consumes the mode during its
+        // boot (MuseBridge.pendingPageMode, before its first show()),
+        // so it paints the requested screen from the first frame and
+        // this loop finds nothing waiting; this stays as the backstop
+        // for a page that booted before the bridge existed or missed
+        // the pull. After a WebView recreation (the holder destroys the
         // view while the muse screen is in front) the page takes a
         // while to come back, so the mode is only consumed once
         // window.show exists — consuming it earlier would lose it.
