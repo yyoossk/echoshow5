@@ -2,7 +2,6 @@ package com.rusty.museecho.update
 
 import android.content.Context
 import com.rusty.museecho.BuildConfig
-import com.rusty.museecho.integrations.EchoBackup
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -39,13 +38,11 @@ object PreUpdateBackup {
         // Prune through the shared retention policy (round-10,
         // item 22, see ArchiveRetention): newest [KEEP] by
         // modification time stay; only this feature's own archive
-        // names are ever candidates — the folder is filesDir, which
-        // also holds identity.json / pairing.json / sdk_token, and
-        // those names never match the archive predicate.
+        // names are ever candidates.
         val entries = dir.listFiles()?.map { f ->
-            com.rusty.museecho.gadget.ArchiveRetention.Entry(f.name, f.lastModified())
+            ArchiveRetention.Entry(f.name, f.lastModified())
         }.orEmpty()
-        com.rusty.museecho.gadget.ArchiveRetention.toDelete(entries, KEEP) {
+        ArchiveRetention.toDelete(entries, KEEP) {
             it.startsWith(PREFIX) && it.endsWith(".json")
         }.forEach { runCatching { File(dir, it).delete() } }
         true

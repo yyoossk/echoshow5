@@ -45,7 +45,7 @@ fun GithubUpdateGate() {
     // offer can appear. The manual check in Setup calls
     // GithubUpdater.checkDetailed() directly and is unaffected, on
     // every device.
-    if (com.rusty.museecho.gadget.DeviceKind.isEchoDevice()) return
+    if (com.rusty.museecho.DeviceKind.isEchoDevice()) return
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var release by remember { mutableStateOf<GithubRelease?>(null) }
@@ -66,7 +66,7 @@ fun GithubUpdateGate() {
 
     LaunchedEffect(Unit) {
         while (true) {
-            if (com.rusty.museecho.gadget.Prefs(ctx.applicationContext).autoUpdateEnabled) {
+            if (com.rusty.museecho.update.UpdatePrefs.autoUpdateEnabled(ctx.applicationContext)) {
                 if (com.rusty.museecho.update.UpdateGatePolicy.shouldAttempt(
                         com.rusty.museecho.update.isValidated(ctx.applicationContext)
                     )
@@ -79,7 +79,7 @@ fun GithubUpdateGate() {
                     val appCtx = ctx.applicationContext
                     com.rusty.museecho.update.awaitValidated(appCtx) {
                         scope.launch {
-                            if (com.rusty.museecho.gadget.Prefs(appCtx).autoUpdateEnabled) runCheck()
+                            if (com.rusty.museecho.update.UpdatePrefs.autoUpdateEnabled(appCtx)) runCheck()
                         }
                     }
                 }

@@ -394,7 +394,6 @@ eqSync();
 document.getElementById("scr-music").classList.toggle("playing",playing);
 document.getElementById("fp-play").textContent=playing?"⏸":"▶";
 renderNowPlaying();
-refreshWakeGate();
 }
 function libRemove(t){
 if(fpCur===t){

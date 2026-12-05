@@ -7,7 +7,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import com.rusty.museecho.BuildConfig
-import com.rusty.museecho.integrations.InstallResultReceiver
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -107,8 +106,7 @@ object GithubReleasePicker {
 }
 
 /**
- * Muse Home's own GitHub auto-update (the echo-hub update flow in Hub.kt
- * is separate and untouched). Checks this app's releases in
+ * Muse Home's own GitHub auto-update. Checks this app's releases in
  * yyoossk/echoshow5 — only releases carrying a MuseHome.apk asset count,
  * see [GithubReleasePicker] — downloads the APK and hands it to Android's
  * PackageInstaller, exactly like the hub flow does. The automatic check
@@ -119,7 +117,7 @@ class GithubUpdater(private val context: Context) {
     // Round-6 lightweighting: the client now derives from the
     // app's shared pool (see SharedHttp) — same timeouts, same
     // update behaviour, only the pool/dispatcher are shared.
-    private val http = com.rusty.museecho.gadget.SharedHttp.client(connectSeconds = 10, readSeconds = 60)
+    private val http = SharedHttp.client(connectSeconds = 10, readSeconds = 60)
 
     /** The newer release, or null when up to date / unreachable / unparsable. */
     suspend fun check(currentTag: String = BuildConfig.BUILD_TAG): GithubRelease? =
@@ -142,7 +140,7 @@ class GithubUpdater(private val context: Context) {
                     // DNS for the next one (round-11, item 10, see
                     // HostWarmer): best-effort, off this thread's
                     // result path.
-                    com.rusty.museecho.gadget.HostWarmer.warm(com.rusty.museecho.gadget.HostWarmer.UPDATE_HOST)
+                    HostWarmer.warm(HostWarmer.UPDATE_HOST)
                     val found = GithubReleasePicker.select(root, currentTag, APK_ASSET)
                     if (found != null) GithubCheckResult.Newer(found) else GithubCheckResult.UpToDate
                 }

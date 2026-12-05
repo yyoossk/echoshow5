@@ -1,0 +1,77 @@
+package com.rusty.museecho.update
+
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ThreadFactory
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * The app's one shared background pool (round-3 lightweighting).
+ *
+ * Before this, features grew their own executors — the SenseVoice
+ * model verifier had a private single-thread executor, and the
+ * JSON stores would each have needed one for their coalesced writes.
+ * Every extra pool is extra threads sitting resident on a 1 GB
+ * device, plus thread-start cost paid per feature. Now the app's
+ * deferred background jobs share this one scheduled pool: model
+ * verification, store write flushing, and anything else that is
+ * "run this later, off the caller's thread" goes here.
+ *
+ * (The BLE setup worker and the camera analyser that once stayed
+ * off this pool on purpose are gone with the muse-echo removal.)
+ *
+ * Threads are daemons: a pending flush must never keep a dying
+ * process alive.
+ */
+object AppExecutors {
+    private val counter = AtomicInteger(0)
+
+    private val factory = ThreadFactory { r ->
+        Thread(r, "app-bg-${counter.incrementAndGet()}").apply { isDaemon = true }
+    }
+
+    /** Shared scheduler for deferred/coalesced background work. */
+    val scheduler: ScheduledExecutorService =
+        Executors.newScheduledThreadPool(AppExecutorPolicy.poolSize(Runtime.getRuntime().availableProcessors(), 0), factory)
+
+    /**
+     * Re-size the pool for this device (round-8 lightweighting,
+     * see [AppExecutorPolicy]): called once from the service's
+     * startup with the device's memory class, which the object
+     * initializer above cannot see. Growing is immediate;
+     * shrinking lets running tasks finish (the pool only ever
+     * shrinks toward the policy's floor of 2, and idle threads
+     * retire on their own).
+     */
+    fun install(memoryClassMb: Int) {
+        val target = AppExecutorPolicy.poolSize(Runtime.getRuntime().availableProcessors(), memoryClassMb)
+        runCatching { (scheduler as? java.util.concurrent.ScheduledThreadPoolExecutor)?.corePoolSize = target }
+    }
+}
+
+/**
+ * How many threads the shared background pool gets (round-8
+ * lightweighting).
+ *
+ * The pool was a fixed 2. Its jobs are waits and small deferred
+ * writes (store flushes, model verification hashing, DNS
+ * warming) — never CPU-bound batches — so the size follows the
+ * device loosely: the floor of 2 everywhere (a flush must never
+ * queue behind a long verification), one more on a many-core
+ * roomy device where background work genuinely overlaps, and a
+ * hard cap of 4 — past that, extra resident threads on a 1 GB
+ * device cost more than the parallelism is worth.
+ *
+ * Pure and unit-tested.
+ */
+object AppExecutorPolicy {
+    const val MIN_THREADS = 2
+    const val MAX_THREADS = 4
+
+    fun poolSize(cores: Int, memoryClassMb: Int): Int {
+        var size = MIN_THREADS
+        if (cores >= 8 && memoryClassMb >= 256) size = 3
+        if (cores >= 8 && memoryClassMb >= 512) size = 4
+        return size.coerceIn(MIN_THREADS, MAX_THREADS)
+    }
+}

@@ -1,6 +1,3 @@
-import java.net.URI
-import java.security.MessageDigest
-
 // Over-the-air updates need a rising versionCode: use the commit count.
 val gitCommitCount: Int = providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }
     .standardOutput.asText.get().trim().toIntOrNull() ?: 1
@@ -15,9 +12,6 @@ val buildTag: String = (project.findProperty("buildTag") as String?)
 val whatsNew: String = providers.exec { commandLine("git", "log", "-6", "--format=%s") }
     .standardOutput.asText.get().trim().lines().filter { it.isNotBlank() }
     .joinToString("\n") { "• " + it.trim() }
-
-val sherpaVersion = "1.13.8"
-val sherpaSha256 = "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96"
 
 plugins {
     alias(libs.plugins.android.application)
@@ -81,12 +75,11 @@ android {
         versionCode = gitCommitCount
         versionName = "0.3.$gitCommitCount"
         // Primary-dex keep list (round-11 lightweighting, item 3):
-        // in the shipped multidex APK the launcher activity and the
-        // two services were NOT in classes.dex (MainActivity was in
-        // classes3.dex, GadgetService/SttService in classes5.dex —
-        // verified with dexdump on MuseHome.apk), so first launch
-        // and service starts pay extra dex loads. Keep the entry
-        // classes in the primary dex; see multidex-rules.txt.
+        // in the shipped multidex APK the launcher activity was NOT
+        // in classes.dex (it sat in classes3.dex — verified with
+        // dexdump on MuseHome.apk), so first launch pays extra dex
+        // loads. Keep the entry class in the primary dex; see
+        // multidex-rules.txt.
         multiDexKeepFile = file("multidex-rules.txt")
         buildConfigField("String", "BUILD_TAG", "\"" + buildTag.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
         buildConfigField("String", "WHATS_NEW", "\"" + whatsNew.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"")
@@ -96,7 +89,6 @@ android {
         // into the APK. Keep just the two the app ships; every other
         // locale falls back to them, which is what it did anyway —
         // the app has no other translations to show.
-        // The Echo Show 5 is 32-bit ARM; keeps Vosk's native libs for other ABIs out of the APK.
         ndk {
             // Echo Show 5 is 32-bit (armeabi-v7a); arm64-v8a is added so the
             // same APK also installs on modern 64-bit-only phones for testing.
@@ -148,9 +140,8 @@ android {
 // Compose stability configuration (round-11 lightweighting, item 5):
 // the listed types are data classes whose every property is a
 // primitive or a String (verified by hand — no List/Map/interface
-// properties), so the compiler may treat them as stable without the
-// @Immutable annotation round 5 already put on the GadgetState
-// payloads. See compose_compiler_config.conf.
+// properties), so the compiler may treat them as stable. See
+// compose_compiler_config.conf.
 composeCompiler {
     stabilityConfigurationFiles.add(layout.projectDirectory.file("compose_compiler_config.conf"))
 }
@@ -168,50 +159,12 @@ dependencies {
 
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
-    // WebSocket to the Muse VM, the device API, and image downloads.
+    // HTTP for the GitHub update check/download (the dashboard page
+    // does its own fetching inside the WebView).
     implementation(libs.okhttp)
-    // QR codes (the guest Wi-Fi code, and the pairing-info transfer:
-    // ZXing encodes the receiving code and decodes the scanned one).
-    implementation(libs.zxing.core)
-    // Camera for the pairing QR scanner (sender side).
-    implementation(libs.androidx.camera.core)
-    implementation(libs.androidx.camera.camera2)
-    implementation(libs.androidx.camera.lifecycle)
-    implementation(libs.androidx.camera.view)
-    // X25519 for the Noise handshake: Android 11's provider has no XDH, so the
-    // whole protocol uses BouncyCastle's lightweight API (no JCA provider
-    // registration, so it never shadows Android's own "BC").
-    implementation(libs.bouncycastle)
-    // Offline wake-word spotting (Vosk, Apache-2.0); JNA is its native bridge.
-    implementation(libs.vosk.android) {
-        exclude(group = "net.java.dev.jna")
-    }
-    implementation("${libs.jna.get()}@aar")
-    // On-device SenseVoice transcription (sherpa-onnx, Apache-2.0). The AAR
-    // isn't on Maven; fetchSherpaOnnx downloads the pinned release into libs/.
-    implementation(files("libs/sherpa-onnx-$sherpaVersion.aar"))
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
 }
-
-// The sherpa-onnx AAR (47 MB) lives outside git: fetch the pinned release once
-// and check its checksum, so a fresh clone builds without manual steps.
-val fetchSherpaOnnx by tasks.registering {
-    val target = layout.projectDirectory.file("libs/sherpa-onnx-$sherpaVersion.aar").asFile
-    outputs.file(target)
-    doLast {
-        if (target.isFile) return@doLast
-        target.parentFile.mkdirs()
-        val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaVersion/sherpa-onnx-$sherpaVersion.aar"
-        val tmp = File(target.path + ".part")
-        URI(url).toURL().openStream().use { input -> tmp.outputStream().use { input.copyTo(it) } }
-        val digest = MessageDigest.getInstance("SHA-256").digest(tmp.readBytes())
-            .joinToString("") { "%02x".format(it) }
-        check(digest == sherpaSha256) { "sherpa-onnx AAR checksum mismatch: $digest" }
-        tmp.renameTo(target)
-    }
-}
-tasks.named("preBuild") { dependsOn(fetchSherpaOnnx) }
 

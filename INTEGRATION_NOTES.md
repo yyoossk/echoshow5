@@ -1,5 +1,11 @@
 # 統合版「エコーショー5＋ミューズ」組み立てメモ
 
+**重要（2026-12-06、ビルド 20261206-0553 以降）: ミューズホームはダッシュボード専用アプリになった。**
+ユーザーの指示により、ミューズエコーをミューズホームから画面・音声・ペアリング・設定・コードの全て含めて完全に削除した。
+残っているのはダッシュボード（時計・天気・ニュース・音楽・ラジオ・写真）と、ページャー4枠目に新設した曜日ごとの目覚ましだけである。
+単体版ミューズエコー（~/workspace/muse-echo-ja）には影響はない。
+このメモの 20261202-1254 以前の記述は、ミューズエコーが含まれていた当時の記録として残す。
+
 ビルドタグ: **20261202-1254**（APK 内 BuildConfig.BUILD_TAG と一致。リリースタグは必ずこれに合わせること）
 成果物: `~/workspace/muse-echo-show/MuseHome.apk`（20261129-1647 のリリース途中から資産名は MuseHome.apk。旧名 EchoShow5Muse.apk のファイルが残っていても、それは旧版）
 - サイズ: 101,920,789 バイト
@@ -471,3 +477,38 @@ Echo Show 5 第1世代（LineageOS 18.1、古い WebView）での実機報告を
 - ミューズ画面のステータス行で波形が声に追従すること（VoiceGate が閉じている間はレベルが来ず自動で消えること）。
 - 合図音3種が初期状態で鳴ること、ダッシュボード設定タブからの切り替えが効くこと。
 - 天気の場所ダイアログの見え方と保存。
+
+## ミューズエコー全削除＋曜日目覚まし追加（2026-12-06、タグ 20261206-0553）
+
+ユーザー指示（2026-12-06）: 「ミューズホーム関連から全てミューズエコーを削除&コードも削除」「声の機能も全部消す」。ページャーのミューズ枠は目覚ましアイコンに替え、曜日ごとに設定できる目覚まし機能を追加。
+
+### 削除したもの（ネイティブ）
+- パッケージごと削除: gadget/（145ファイル。GadgetService・ChatClient・Vosk ウェイクワード・WakeModel・VoiceRecorder/MicInput・SenseVoice・Hub・EchoBackup のミューズ部分・ペアリングQR一式・ガジェット側タイマー/アラーム）、ble/、protocol/、noise/、integrations/。
+- ui/ は DashboardScreen・ArticleViewer・UpdateGate・SetupPhase・CollectVisible のみ残し全削除（MuseEchoApp・SetupPanel・MuseSettingsBridge・ミューズ画面一式）。
+- :stt モジュール（SttService）と sherpa-onnx AAR（app/libs、約48MB）を削除。build.gradle.kts から Vosk・JNA・CameraX・ZXing・BouncyCastle の依存も削除（ダッシュボードのスマホアップロードQRはネイティブカメラを使わないため影響なし）。
+- マニフェスト: GadgetService/SttService/ExportJobService の登録を削除。権限は RECORD_AUDIO・CAMERA・BLUETOOTH系・FOREGROUND_SERVICE系・POST_NOTIFICATIONS・SYSTEM_ALERT_WINDOW・WRITE_SETTINGS・ストレージ系を全て削除。残った権限は INTERNET・ACCESS_NETWORK_STATE・ACCESS_WIFI_STATE・WAKE_LOCK・REQUEST_INSTALL_PACKAGES・RECEIVE_BOOT_COMPLETED と、目覚まし用の SCHEDULE_EXACT_ALARM・USE_EXACT_ALARM のみ。MainActivity は LAUNCHER＋HOME＋DEFAULT（HOME ランチャーのまま）。
+- 初回起動は SetupPhase を「ダッシュボード設定のみ」に正規化（PAIRING/MODELS の値は履歴として残し、保存済みの値は DONE 以外すべて DASHBOARD_SETTINGS に読み替える）。#setupcover はダッシュボード専用フローで従来どおり動作。
+
+### 削除したもの（ダッシュボードページ）
+- 聞き取り画面（scr-listen）、マイクボタン（#micbtn）、ライブ字幕（#capbox / __museLive）、ページャーのミューズボタン、設定パネルのミューズ設定タブ一式、MuseBridge のミューズ系メソッド全て、初回ウィザードの呼びかけ節。
+- ページ側に残したもの: ダッシュ・音楽・ラジオ・設定の各画面、天気、ニュース、カレンダー、スライドショー、スマホからのアップロード。ニュースの読み上げボタン用の speak() は残置（テキスト読み上げはページの音声合成を使う既存機能のため）。
+
+### 残したもの
+- GitHub 自動更新一式（update/ パッケージ）。Echo 端末で自動更新しない 0509 のゲート（DeviceKind 判定）もそのまま。自動更新スイッチの保存先（SharedPreferences "museecho" の github_auto_update）は UpdatePrefs が同じファイル・同じキーで読むため、既存端末の設定は引き継がれる。
+- ダッシュボード設定の保存（ページ localStorage）は無変更。PhoneUpload（スマホからのアップロード）、記事ビューアも無変更。
+
+### 追加したもの（曜日目覚まし、パッケージ alarm/）
+- AlarmSchedule（次の発火日時の純関数。曜日は月=0..日=6、今より strictly 後で最も近い候補）、AlarmStore（SharedPreferences "alarm" に曜日ごとの on/時刻を保存。既定は全曜日オフ・7:00）、AlarmScheduler（AlarmManager の単一予約。setExactAndAllowWhileIdle、正確なアラームが許可されていない場合は setAndAllowWhileIdle にフォールバック）、AlarmReceiver（発火→次を予約→音開始→MainActivity 起動）、AlarmSound（RingtoneManager TYPE_ALARM をループ再生。端末音が無い場合は AudioTrack で 880Hz のビープを合成）、AlarmRingState（ページへの発火通知）、AlarmBridge（ページからの getAlarmState/setDay/stopRinging）。
+- 再予約のタイミング: 設定変更のたび、発火のたび、BOOT_COMPLETED / MY_PACKAGE_REPLACED（BootReceiver）。
+- ページ側: ページャー4枠目が目覚ましアイコン（既存ページャーと同じ単色ストローク様式）になり、目覚まし画面（曜日7行×オン/オフ＋時刻ステッパー。ページに使える時刻入力部品が無いためリマインダー画面と同じステッパー方式）を開く。発火時はステージ最前面の全画面オーバーレイ（#alarmring、大きな「とめる」ボタン）が出る。
+
+### ビルド・検証
+- 単体テスト: runUnitTestsDirect で **36件全て合格**（削除したガジェット系テスト 603 件分が減り、新規は AlarmScheduleTest 8件・SetupPhaseTest 書き直し5件・DeviceKindTest 4件を含む）。変更前ベースラインは 639 件合格。
+- ページ: minify.js 通過（トークン列一致を自己検証）、smoke.js **269 assertions 全て合格**（ページャーが4件ちょうど・目覚まし画面の存在・削除したブリッジへの参照が無いことを含む）。実レンダリング（Firefox ヘッドレス 960×480）でダッシュ画面と目覚まし画面を目視確認済み。
+- ビルドタグ 20261206-0553、versionName 0.3.55 / versionCode 55、package com.yyoo.echoshow5muse、minSdk 26 / targetSdk 34、native-code arm64-v8a + armeabi-v7a。
+- APK: MuseHome.apk **18,610,554 バイト**（前版 100,665,181 バイトから約82MB減）、SHA-256 `c84c04f50a1dfe4c0ffc349a64b4cc57563a3c2c18850c56350691184d5cfbfa`。
+
+### 実機で要確認（未検証）
+- 目覚ましの発火・音・全画面表示・「とめる」での停止、再起動後の再予約。
+- 既存端末への上書きインストール後に、ダッシュボード設定と自動更新スイッチが引き継がれること。
+- HOME ランチャーとして選択できること（本版で HOME カテゴリを明示。0509 の実 APK には LAUNCHER のみ入っていたため、合わせて報告済み）。

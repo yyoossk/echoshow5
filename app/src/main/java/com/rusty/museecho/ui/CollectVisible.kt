@@ -12,10 +12,9 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * [collectAsState] that stops collecting while the UI is not
  * visible (round-4 lightweighting): below STARTED the upstream flow
- * stops being observed, so a screen sitting behind another — the
- * dashboard under the muse screen, the muse screen under the
- * dashboard — doesn't keep recomposing, or keep its collectors
- * awake, for state it isn't showing. The last seen value is
+ * stops being observed, so a screen that isn't showing doesn't keep
+ * recomposing, or keep its collectors awake, for state it isn't
+ * showing. The last seen value is
  * retained, and collection resumes with the current value when the
  * UI comes back, exactly the shape [collectAsState] promises.
  */

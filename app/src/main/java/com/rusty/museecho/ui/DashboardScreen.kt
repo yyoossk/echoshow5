@@ -28,59 +28,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
-import com.rusty.museecho.gadget.VoiceGate
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
 
 /**
- * Navigation between the two root screens of the integrated app, plus the
- * one-shot requests that cross between them. The dashboard page talks to
- * native through the MuseBridge JavascriptInterface (DashboardScreen); the
- * integrated root (IntegratedRoot) collects [root] and the event counters.
+ * One-shot requests that cross between the native side and the
+ * dashboard page. The page talks to native through the MuseBridge
+ * JavascriptInterface (below); MainActivity collects
+ * [configuredEvents] to finish the first-launch flow.
  */
 object DashboardNav {
-    enum class Root { DASHBOARD, MUSE }
-
-    val root = MutableStateFlow(Root.MUSE)
-
     /** Incremented each time the dashboard reports its setup was completed/closed. */
     val configuredEvents = MutableStateFlow(0)
 
-    /** Incremented when the first-run muse settings panel is closed (either button). */
-    val firstRunClosedEvents = MutableStateFlow(0)
-
-    /** Incremented when the first-run model-download step is closed (either button). */
-    val modelsClosedEvents = MutableStateFlow(0)
-
-    /** A dashboard page mode ("dash"/"music"/"radio") waiting to be shown. */
+    /** A dashboard page mode ("dash"/"music"/"radio"/"alarm") waiting to be shown. */
     @Volatile
     private var pendingPageMode: String? = null
-
-    fun openMuse() {
-        root.value = Root.MUSE
-    }
-
-    fun openDashboard() {
-        root.value = Root.DASHBOARD
-    }
-
-    /**
-     * Switch to the dashboard and have its page show [mode] — used by the
-     * pager rendered on the muse-echo screen. The mode is also kept as
-     * pending: the page pulls it during its boot (before its first
-     * show()) so a recreated page paints [mode] from the first frame,
-     * and DashboardScreen's backstop loop applies it if the page was
-     * already up but somehow missed both chances.
-     */
-    fun goDashboardPage(mode: String) {
-        pendingPageMode = mode
-        root.value = Root.DASHBOARD
-        DashboardWebViewHolder.webView?.let { wv ->
-            wv.post { wv.evaluateJavascript("if (window.show) show('$mode')", null) }
-        }
-    }
 
     fun consumePendingPageMode(): String? {
         val m = pendingPageMode
@@ -90,14 +52,6 @@ object DashboardNav {
 
     fun dashboardConfigured() {
         configuredEvents.value += 1
-    }
-
-    fun firstRunMuseClosed() {
-        firstRunClosedEvents.value += 1
-    }
-
-    fun firstRunModelsClosed() {
-        modelsClosedEvents.value += 1
     }
 
     /** Ask the dashboard page to open its settings panel (the gear button). */
@@ -112,144 +66,47 @@ object DashboardNav {
     }
 }
 
-/**
- * The live conversation state as one JSON object, shared by the
- * bridge pull ([MuseBridge.getLiveCaptions]) and the push from
- * IntegratedRoot (window.__museLive in the page): the talk state, what
- * was heard, Muse's reply so far, whether on-device transcription
- * is running, and the on-screen reason when the last note fell back
- * to audio (see GadgetState.audioFallback). This is the same state
- * the muse-echo screen's captions render from (GadgetState), so the
- * dashboard's caption overlay shows the same exchange.
- */
-object LiveCaptions {
-    fun json(): String = org.json.JSONObject()
-        .put("talk", com.rusty.museecho.gadget.GadgetState.talk.value.name)
-        .put("heard", com.rusty.museecho.gadget.GadgetState.heard.value)
-        .put("reply", com.rusty.museecho.gadget.GadgetState.reply.value)
-        .put("speaking", com.rusty.museecho.gadget.GadgetState.speaking.value)
-        .put("transcribing", com.rusty.museecho.gadget.GadgetState.transcribing.value)
-        .put("audioFallback", com.rusty.museecho.gadget.GadgetState.audioFallback.value ?: "")
-        .toString()
-}
-
 /** The page side of the bridge: window.MuseBridge in the dashboard page. */
 class MuseBridge(context: Context) {
     private val appContext = context.applicationContext
-    private val settings = MuseSettingsBridge(context)
 
     /**
-     * The first-launch setup phase (see SetupPhase / IntegratedSetup
-     * in IntegratedRoot.kt — the same SharedPreferences store, read
-     * directly because IntegratedSetup is file-private there). The
-     * page reads this once at boot: while setup is unfinished it
-     * covers the home screen with a plain overlay until the
-     * first-run settings panel opens, so the home never flashes
-     * between the page's first paint and the panel's arrival.
+     * The first-launch setup phase (see [SetupPhase]; the store is
+     * the "integrated" SharedPreferences, whose "setup_phase" value
+     * MainActivity owns). The page reads this once at boot: while
+     * setup is unfinished it covers the home screen with a plain
+     * overlay until the first-run settings panel opens, so the home
+     * never flashes between the page's first paint and the panel's
+     * arrival.
      */
     @JavascriptInterface
     fun setupPhase(): Int =
         appContext.getSharedPreferences("integrated", Context.MODE_PRIVATE)
-            .getInt("setup_phase", SetupPhase.PAIRING)
-
-    @JavascriptInterface
-    fun openMuse() = DashboardNav.openMuse()
+            .getInt("setup_phase", SetupPhase.DASHBOARD_SETTINGS)
 
     /**
-     * The dashboard page mode a muse-screen pager tap asked for
-     * ([DashboardNav.goDashboardPage]), or "" when none is waiting.
-     * The page pulls this once during its boot, before its first
-     * show(), so the first frame it paints is already the requested
-     * screen. Before this pull existed, the page booted into its
-     * persisted mode (the screen the user had left) and the backstop
-     * loop in DashboardScreen applied the requested mode only after
-     * its 600 ms delay and a readiness poll — the previous screen
-     * flashed on every muse → dashboard pager jump. Consuming the
-     * pending mode here is safe in every ordering: if the show()
-     * that goDashboardPage posted to a still-living view already
-     * applied it, the page's persisted mode equals it, so applying
-     * it again at boot is the same screen.
+     * A page mode asked for from the native side, or "" when none is
+     * waiting. The page pulls this once during its boot, before its
+     * first show(), so the first frame it paints is already the
+     * requested screen. Consuming the pending mode here is safe in
+     * every ordering: applying the same mode again at boot is the
+     * same screen.
      */
     @JavascriptInterface
     fun pendingPageMode(): String = DashboardNav.consumePendingPageMode() ?: ""
 
-    /** All muse-echo settings as JSON, for the dashboard settings panel's ミューズエコー tab. */
-    @JavascriptInterface
-    fun getMuseSettings(): String = settings.getSettingsJson()
-
-    /**
-     * The batched settings read (round-7 lightweighting, item 17):
-     * one call returning every setting the embedded muse panel
-     * needs, as one JSON object. Same payload as [getMuseSettings];
-     * the page's panel-open path should call THIS so the contract
-     * (one call, all settings) is explicit at the bridge surface.
-     */
-    @JavascriptInterface
-    fun getAllMuseSettings(): String = settings.getAllSettingsJson()
-
-    /** Writes one muse-echo setting (same stores as the native SetupPanel). Returns a message or "". */
-    @JavascriptInterface
-    fun setMuseSetting(key: String, value: String): String = settings.setSetting(key, value)
-
-    /** Runs a muse-echo action (pairing, token page, tests, update…). Returns a message or "". */
-    @JavascriptInterface
-    fun museAction(action: String, arg: String): String = settings.runAction(action, arg)
-
-    /** Mic-off state only, for the dashboard home's mic toggle button. */
-    @JavascriptInterface
-    fun micOff(): Boolean = settings.micOff()
-
-    /**
-     * The live conversation captions as JSON (see [LiveCaptions]), for
-     * the page's initial sync; afterwards IntegratedRoot pushes every
-     * change through window.__museLive.
-     */
-    @JavascriptInterface
-    fun getLiveCaptions(): String = LiveCaptions.json()
-
-    @JavascriptInterface
-    fun onScreen(mode: String) {
-        if (mode != VoiceGate.dashboardScreen) {
-            VoiceGate.dashboardScreen = mode
-            VoiceGate.refresh()
-        }
-    }
-
-    @JavascriptInterface
-    fun onAudioPlaying(playing: Boolean) {
-        if (playing != VoiceGate.audioPlaying) {
-            VoiceGate.audioPlaying = playing
-            VoiceGate.refresh()
-        }
-    }
-
+    /** The dashboard's setup panel (or first-run wizard) was closed after configuring. */
     @JavascriptInterface
     fun onDashboardConfigured() = DashboardNav.dashboardConfigured()
-
-    /** The first-run muse settings panel was closed; advance the first-launch flow. */
-    @JavascriptInterface
-    fun onFirstRunMuseClosed() = DashboardNav.firstRunMuseClosed()
-
-    /** The first-run model-download step was closed; advance the first-launch flow. */
-    @JavascriptInterface
-    fun onFirstRunModelsClosed() = DashboardNav.firstRunModelsClosed()
 }
 
 /**
- * Holds the dashboard WebView for the process's lifetime. It used to
- * be destroyed whenever the muse-echo screen came forward (round-2
- * lightweighting) and rebuilt on return — but the rebuild reloaded
- * the whole page, which showed a half-built in-between screen and
- * made switching back slow, so the view is now kept alive, paused,
- * behind the muse screen (see DashboardScreen's hidden-state pause),
- * and returning shows the page exactly as it was left. The accepted
- * trade is the memory: the page — a full Chromium with its decoded
- * images and JS heap — stays resident while the muse screen is
- * shown. [release] remains as the safety valve for real memory
- * pressure only (GadgetService's onTrimMemory, through
- * WebViewTrimPolicy): after such a release, [get] builds a fresh
- * view and reloads the page, and the page's localStorage and
- * IndexedDB — on disk — survive, as before.
+ * Holds the dashboard WebView for the process's lifetime. The view
+ * is created lazily (see DashboardScreen's deferral) and kept alive
+ * across the activity's life; [release] remains as the safety valve
+ * for real memory pressure only: after such a release, [get] builds
+ * a fresh view and reloads the page, and the page's localStorage
+ * and IndexedDB — on disk — survive, as before.
  */
 object DashboardWebViewHolder {
     @Volatile
@@ -269,11 +126,9 @@ object DashboardWebViewHolder {
     }
 
     /**
-     * Destroy the dashboard WebView and hand its memory back (see the
-     * object doc). Called only under real memory pressure
-     * (GadgetService's onTrimMemory, through WebViewTrimPolicy) —
-     * never on a root switch; the next [get] recreates the view and
-     * reloads the page.
+     * Destroy the dashboard WebView and hand its memory back (see
+     * the object doc). Called only under real memory pressure; never
+     * on a screen switch.
      */
     fun release() {
         val wv: WebView?
@@ -281,7 +136,6 @@ object DashboardWebViewHolder {
             wv = webView
             webView = null
         }
-        VoiceGate.pausePlaybackHook = null
         pendingFileCallback = null
         wv ?: return
         wv.post {
@@ -299,18 +153,17 @@ object DashboardWebViewHolder {
 
     /**
      * Pause/resume the WebView's timers (round-10 lightweighting,
-     * item 9): while the dashboard is not displayed — another root
-     * screen in front (the view now stays alive behind it, paused),
-     * or the activity stopped with the
-     * screen off — the page's JS timers, animations and rAF stop
-     * burning CPU on a page nobody can see. [android.webkit.WebView.pauseTimers]
-     * is process-wide for WebViews; that is safe here because the
-     * only other WebView (the article viewer's) is never on screen
-     * at the same time as a hidden dashboard needs its timers.
-     * onPause/onResume ride along so the renderer also drops its
-     * own work; the page's state (DOM, storage, scroll) is kept —
-     * only its clocks stop. Null-checked throughout: since round 9
-     * the view is created lazily and may not exist yet.
+     * item 9): while the dashboard is not displayed — the activity
+     * stopped with the screen off — the page's JS timers,
+     * animations and rAF stop burning CPU on a page nobody can see.
+     * [android.webkit.WebView.pauseTimers] is process-wide for
+     * WebViews; that is safe here because the only other WebView
+     * (the article viewer's) is never on screen at the same time as
+     * a hidden dashboard needs its timers. onPause/onResume ride
+     * along so the renderer also drops its own work; the page's
+     * state (DOM, storage, scroll) is kept — only its clocks stop.
+     * Null-checked throughout: the view is created lazily and may
+     * not exist yet.
      */
     fun setTimersPaused(paused: Boolean) {
         val wv = webView ?: return
@@ -429,10 +282,15 @@ object DashboardWebViewHolder {
                 }
             }
             wv.addJavascriptInterface(MuseBridge(context), "MuseBridge")
+            // Weekly alarm (window.AlarmBridge): the native side owns
+            // the schedule and the AlarmManager booking; the page's
+            // alarm screen reads and edits it through this bridge.
+            wv.addJavascriptInterface(
+                com.rusty.museecho.alarm.AlarmBridge(context),
+                "AlarmBridge",
+            )
             // Phone upload (window.EchoBridge): start the LAN upload server
-            // and expose the same bridge surface as the standalone app. The
-            // page still detects MuseBridge and keeps its own speech
-            // recognition disabled.
+            // and expose the same bridge surface as the standalone app.
             com.rusty.museecho.dashboard.PhoneUpload.ensureStarted(context)
             wv.addJavascriptInterface(
                 com.rusty.museecho.dashboard.EchoBridge(context),
@@ -440,11 +298,6 @@ object DashboardWebViewHolder {
             )
             wv.loadUrl("file:///android_asset/dashboard/index.html")
             webView = wv
-            // Voice turns starting over the dashboard's music/radio
-            // pause the page's players (see VoiceGate.pausePlayback).
-            VoiceGate.pausePlaybackHook = {
-                wv.post { wv.evaluateJavascript("if (window.pauseAllPlayers) pauseAllPlayers()", null) }
-            }
             return wv
         }
     }
@@ -491,8 +344,8 @@ fun DashboardScreen() {
         // The dashboard is the visible screen: its page may run its
         // periodic weather/news/today/calendar fetchers. When this
         // screen leaves composition the page is told to pause them
-        // (the view itself stays alive behind the muse screen, its
-        // timers paused — see the holder's doc).
+        // (the view itself stays alive, its timers paused — see the
+        // holder's doc).
         DashboardWebViewHolder.setPageActive(true)
         DashboardWebViewHolder.setTimersPaused(false)
         onDispose {
@@ -507,9 +360,8 @@ fun DashboardScreen() {
     // dashboard may stay composed while the display sleeps (the
     // Echo sits on its home screen all night) — pause the page's
     // timers for exactly that span and resume them on STARTED.
-    // The lifecycle is the activity's, and this composable only
-    // exists while the dashboard is the front root, so STARTED
-    // here always means "dashboard displayed again".
+    // The lifecycle is the activity's, so STARTED here always means
+    // "dashboard displayed again".
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -531,67 +383,17 @@ fun DashboardScreen() {
     // dark box in the dashboard's own background colour), and the
     // holder's WebView is created one frame later. Everything
     // downstream already tolerates the view not existing yet:
-    // IntegratedRoot's phase effects and caption loop re-read
-    // DashboardWebViewHolder.webView and retry while it is null.
+    // MainActivity's first-run loop re-reads
+    // DashboardWebViewHolder.webView and retries while it is null.
     var webView by remember { mutableStateOf<WebView?>(null) }
     LaunchedEffect(Unit) {
         withFrameNanos { }
         webView = DashboardWebViewHolder.get(context)
-    }
-
-    // Backstop for the voice gate: the page pushes screen/playback changes
-    // through the bridge, but poll as well so a missed push can't leave the
-    // wake word listening over music (or silent on the home screen).
-    LaunchedEffect(webView) {
-        val wv = webView ?: return@LaunchedEffect
         // A (re)created view starts with timers running; make that
         // explicit (round-10, item 9) so a pause recorded against
         // its destroyed predecessor can't stick to it — pauseTimers
         // is process-wide.
         DashboardWebViewHolder.setTimersPaused(false)
-        // A pager tap on the muse-echo screen may have asked for a page
-        // mode before this screen (re)composed; apply it once the page
-        // is up. The page itself normally consumes the mode during its
-        // boot (MuseBridge.pendingPageMode, before its first show()),
-        // so it paints the requested screen from the first frame and
-        // this loop finds nothing waiting; this stays as the backstop
-        // for a page that booted before the bridge existed or missed
-        // the pull. After a WebView recreation (the holder released
-        // the view under memory pressure) the page takes a
-        // while to come back, so the mode is only consumed once
-        // window.show exists — consuming it earlier would lose it.
-        delay(600)
-        while (true) {
-            val ready = suspendCancellableCoroutine<String?> { cont ->
-                wv.evaluateJavascript("String(typeof window.show)") { r ->
-                    if (cont.isActive) cont.resume(r)
-                }
-            }
-            if (ready == "\"function\"") {
-                DashboardNav.consumePendingPageMode()?.let { m ->
-                    wv.evaluateJavascript("show('$m')", null)
-                }
-            }
-            delay(2_500)
-            wv.evaluateJavascript(
-                "String(window.audioPlayingNow ? audioPlayingNow() : false)",
-            ) { result ->
-                val playing = result == "\"true\""
-                if (playing != VoiceGate.audioPlaying) {
-                    VoiceGate.audioPlaying = playing
-                    VoiceGate.refresh()
-                }
-            }
-            wv.evaluateJavascript(
-                "String(window.store && store.mode ? store.mode : 'dash')",
-            ) { result ->
-                val mode = result.trim('"')
-                if (mode.isNotEmpty() && mode != VoiceGate.dashboardScreen) {
-                    VoiceGate.dashboardScreen = mode
-                    VoiceGate.refresh()
-                }
-            }
-        }
     }
 
     val wv = webView

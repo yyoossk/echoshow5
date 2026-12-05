@@ -14,8 +14,6 @@ body,button,a,input,textarea,label{touch-action:manipulation}
    レイアウト/描画の波及を画面内に閉じ込める。値の選択根拠:
    ポップアップ類（#fplistpop / #daypop / #prefpop / #panel /
    #wizard / #radar 等）は全て画面の子ではなく #stage 直下の兄弟で、
-   会話の字幕 #capbox も（ホーム・音楽・ラジオで共用するため）
-   #stage 直下へ移したので、画面の中に重なり要素は無い。
    position:fixed の子孫はページ内に存在しない。
    画面は #stage と同じ大きさ（inset:0）で #stage 自身も
    overflow:hidden なので、paint の切り取り範囲は従来の見た目と一致する。
@@ -238,42 +236,34 @@ button{font-family:inherit;cursor:pointer}
 #scr-radio .mcard .mn{font-size:14.5px;font-weight:700;line-height:1.3}
 #scr-radio .mcard .md{font-size:11px;opacity:.75;line-height:1.35;margin-top:2px}
 #scr-radio .mcard.on{border-color:#ffb454;background:rgba(64,42,8,.55)}
-#scr-listen{background:#eef3f4;color:#173b33}
-#scr-listen .lhead{position:absolute;left:0;top:0;right:0;height:74px;display:flex;align-items:center;padding:0 26px;gap:14px}
-#scr-listen .back{background:#e2eaec;border:0;border-radius:999px;padding:8px 16px;font-size:14px;color:#33545c}
-#scr-listen .who{display:flex;align-items:center;gap:10px}
-#scr-listen .who img{width:40px;height:40px;border-radius:50%;object-fit:cover;background:#cfe0d2}
-#scr-listen .who .nm{font-size:19px;font-weight:700}
-#scr-listen .who .st{font-size:12px;opacity:.65}
-#scr-listen .ltime{margin-left:auto;margin-right:60px;font-size:17px;font-weight:700}
-#scr-listen .prompt{position:absolute;left:34px;top:120px;font-size:21px}
-#scr-listen .heard{position:absolute;left:34px;top:172px;right:34px;font-size:17px;line-height:1.6;color:#20534a;min-height:56px}
-#scr-listen .lfoot{position:absolute;left:22px;right:22px;bottom:22px;background:#e2eaec;border-radius:14px;padding:14px 18px;display:flex;align-items:center;gap:18px}
-#scr-listen .lfoot .msg{font-size:14.5px;color:#2c5a4f;flex:none}
-#scr-listen .wave{display:flex;align-items:center;gap:3px;height:26px;flex:1;overflow:hidden}
-#scr-listen .wave i{display:block;width:3px;background:#5b8f83;border-radius:2px;height:24px;transform:scaleY(.125);transform-origin:50% 100%;transition:transform .12s}
+/* ---------- 目覚まし ---------- */
+#scr-alarm{background:#0b1530;color:#e8ecf7;padding:16px 24px 76px;overflow-y:auto}
+#scr-alarm .atitle{font-size:24px;font-weight:700}
+#scr-alarm .asub{font-size:13px;color:#9fb0d8;margin:2px 0 10px}
+.arow{display:flex;align-items:center;gap:16px;background:#16224a;border:1px solid #2a3a6e;border-radius:14px;padding:7px 16px;margin-bottom:8px}
+.arow .aday{font-size:18px;font-weight:700;width:76px;flex:none}
+.arow.off .aday,.arow.off .atimebox{opacity:.45}
+.aswitch{display:flex;align-items:center;gap:8px;font-size:15px;cursor:pointer;flex:none}
+.aswitch input{width:24px;height:24px;accent-color:#2e7d68}
+.atimebox{display:flex;align-items:center;gap:6px;margin-left:auto}
+.atimebox .tnum{font-size:23px;font-weight:700;min-width:38px;text-align:center;font-variant-numeric:tabular-nums}
+.atimebox .tsep{font-size:20px;color:#9fb0d8}
+.atimebox button{width:34px;height:34px;border-radius:50%;border:1px solid #4662a8;background:#22336b;color:#fff;font-size:18px;line-height:1;cursor:pointer;flex:none;font-family:inherit}
+.atimebox button:active{transform:scale(.92)}
+#scr-alarm .anext{font-size:15px;color:#9fb0d8;margin-top:4px}
+/* 目覚ましの鳴動オーバーレイ（ステージ全体・どの画面より上） */
+#alarmring{position:absolute;inset:0;background:#0b1530;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+#alarmring .ar-time{font-size:92px;font-weight:800;color:#fff;line-height:1;font-variant-numeric:tabular-nums}
+#alarmring .ar-label{font-size:22px;color:#9fb0d8}
+#alarmring-stop{margin-top:16px;font-size:30px;font-weight:800;padding:18px 64px;border-radius:999px;border:2px solid #4662a8;background:#2e7d68;color:#fff;cursor:pointer;font-family:inherit}
+#alarmring-stop:active{transform:scale(.96)}
 /* ---------- 共通 ---------- */
 #gear{position:absolute;right:14px;top:20px;z-index:20;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(10,16,34,.35);color:#fff;font-size:20px;line-height:48px;text-align:center}
 #toast{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);z-index:30;background:rgba(10,16,30,.92);color:#fff;font-size:14px;padding:9px 18px;border-radius:999px;display:none;max-width:860px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#micbtn{position:absolute;right:76px;top:20px;z-index:20;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(10,16,34,.35);color:#fff;font-size:20px;line-height:48px;text-align:center}
-#micbtn.off{opacity:.55;background:rgba(64,22,22,.45)}
-#micbtn.off::after{content:"";position:absolute;left:7px;right:7px;top:50%;height:2px;margin-top:-1px;border-radius:1px;background:#ff8a7a;transform:rotate(-45deg)}
-/* ---------- 会話の字幕（ダッシュボード） ---------- */
-/* 字幕ボックスはステージ直下に置き、ホーム・音楽・ラジオのどの画面
-   でも同じ形で出す（音楽/ラジオでは左のプレイヤーパネルを避けて
-   右へずらす。位置は __museLive が画面に合わせて切り替える）。
-   聞き取り画面だけは独自の表示があるので出さない。 */
-#capbox{position:absolute;left:30px;bottom:64px;width:600px;z-index:15;background:rgba(10,14,30,.62);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:12px 18px;color:#fff;box-shadow:0 16px 40px rgba(0,0,0,.35);display:none}
-#capbox .cap-state{color:#8fb6ff;font-size:13px;margin-bottom:4px}
-#capbox .cap-heard{color:#b9c8e8;font-size:14.5px;margin-bottom:4px}
-#capbox .cap-reply{font-size:16.5px;line-height:1.45;max-height:118px;overflow:hidden}
-#capbox .cap-fallback{color:#ffcf87;font-size:13px;margin-top:5px}
 /* 初回設定の間だけホームを隠すカバー（設定パネルが開くまでの
    一瞬、素のホームが見えるのを防ぐ）。パネル(40)やポップアップ
    より下、画面やページャー(22)より上。 */
 #setupcover{position:absolute;inset:0;z-index:30;background:#0b1530}
-/* 文字起こし中はイコライザーなどのアニメーションを止めてCPUを認識に回す */
-body.transcribing .eq i,body.transcribing .npeq i,body.transcribing .meq i{animation-play-state:paused !important}
 /* 軽量化第8弾20: 音が出ていない（停止中・音量ゼロ）ときはイコライザーを
    完全に止める。第6弾の半速化ではなく animation 自体を外し、バーは
    静止位置（キーフレームの低い側）で固定する。eqSync() が body に
@@ -421,16 +411,12 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
     </div>
   </section>
 
-  <!-- 聞き取り -->
-  <section class="screen" id="scr-listen">
-    <div class="lhead">
-      <button class="back" id="listen-back">‹ ホーム</button>
-      <div class="who"><img id="listen-face" alt="" decoding="async"><div><div class="nm" id="listen-name">Sarah</div><div class="st">聞いています</div></div></div>
-      <div class="ltime" id="listen-time">--:--</div>
-    </div>
-    <div class="prompt">声で話しかけてください。</div>
-    <div class="heard" id="heard"></div>
-    <div class="lfoot"><div class="msg">聞いています… タップで中止</div><div class="wave" id="wave"></div></div>
+  <!-- 目覚まし -->
+  <section class="screen" id="scr-alarm">
+    <div class="atitle">目覚まし</div>
+    <div class="asub">曜日ごとに、鳴らすかどうかと時刻を設定できます。設定はすぐに本体へ保存されます。</div>
+    <div id="alarm-rows"></div>
+    <div class="anext" id="alarm-next"></div>
   </section>
 
   <!-- 音楽ファイル -->
@@ -490,7 +476,7 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
     <button data-go="dash" aria-label="ホーム"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11.2 12 4l8.5 7.2"/><path d="M5.8 9.8V20h12.4V9.8"/><path d="M9.8 20v-5.2h4.4V20"/></svg></button>
     <button data-go="music" aria-label="音楽"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18.2V6.4L20 4.2v11.6"/><circle cx="6.8" cy="18.2" r="2.7"/><circle cx="17.3" cy="15.8" r="2.7"/></svg></button>
     <button data-go="radio" aria-label="ラジオ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5 17.5 6.5"/><rect x="3" y="11" width="18" height="9" rx="1.6"/><circle cx="8.2" cy="15.5" r="1.9"/><path d="M13.2 14h5M13.2 17h5"/></svg></button>
-    <button id="pager-muse" type="button" aria-label="ミューズエコー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/></svg></button>
+    <button data-go="alarm" type="button" aria-label="目覚まし"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.8"/><path d="M5.2 3.6 3.4 5.6M18.8 3.6l1.8 2"/><path d="M8.5 20.3 7 22M15.5 20.3 17 22"/></svg></button>
   </div>
   <div id="rempage" style="display:none">
     <div class="rp-head"><button id="rp-back" type="button">← 設定に戻る</button><span class="rp-title">リマインダー</span></div>
@@ -554,9 +540,8 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
     </div>
   </div>
   <button id="gear" title="設定">⚙</button>
-  <button id="micbtn" title="聞き取り">🎤</button>
-  <!-- 会話の字幕（ステージ直下: ホーム・音楽・ラジオで共用） -->
-  <div id="capbox"><div class="cap-state" id="cap-state"></div><div class="cap-heard" id="cap-heard"></div><div class="cap-reply" id="cap-reply"></div><div class="cap-fallback" id="cap-fallback"></div></div>
+  <!-- 目覚ましの鳴動オーバーレイ（ステージ全体） -->
+  <div id="alarmring"><div class="ar-time" id="alarmring-time">--:--</div><div class="ar-label">目覚まし</div><button id="alarmring-stop" type="button">とめる</button></div>
   <div id="toast"></div>
   <audio id="player"></audio>
 
@@ -567,7 +552,6 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
       <button data-tab="home" class="sel">ホーム</button>
       <button data-tab="music">音楽</button>
       <button data-tab="radio">ラジオ</button>
-      <button data-tab="muse" id="tabbtn-muse" type="button">ミューズエコー</button>
     </div>
     <div class="tabpage" id="tab-home">
     <h3 class="psec">曜日メモ</h3>
@@ -602,11 +586,8 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
     <label>ラジオのURL（1行に1つ「名前|URL」。最初から無料の配信が入っています。書き換えもできます。空欄にしたボタンは鳴りません）</label>
     <div id="radio-inputs"></div>
     </div>
-    <div class="tabpage" id="tab-muse" style="display:none">
-    <div id="muse-settings"><p class="note">読み込み中…</p></div>
-    </div>
     <div class="row"><button id="btn-save">保存して閉じる</button><button id="btn-close">閉じる</button><button id="btn-wizard" type="button">初期設定を開く</button></div>
-    <p class="note">天気は Open-Meteo（キー不要）から30分ごと、ニュースは選んだタグの RSS から15分ごとに取得します。直接取得できない環境では公開プロキシ経由に切り替えます。<br>音声の聞き取りは Chrome の音声認識（対応環境のみ）を使います。非対応の環境ではマイクの音量で波形だけ動きます。母艦PC側で Whisper 等につなぐ場合は VoxMate 方式（README参照）がおすすめです。</p>
+    <p class="note">天気は Open-Meteo（キー不要）から30分ごと、ニュースは選んだタグの RSS から15分ごとに取得します。直接取得できない環境では公開プロキシ経由に切り替えます。</p>
   </div>
 
   <!-- 初回設定 -->
@@ -617,10 +598,6 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
     <label>都道府県
       <button id="wz-pref" type="button" class="prefpick" data-pref-idx="12">東京都</button>
     </label>
-    <h3>呼びかけ</h3>
-    <label>ウェイクワード（この言葉で呼びかけると聞き取り画面になります）<input id="wz-wakeword" placeholder="アレクサ"></label>
-    <label class="chk"><input id="wz-wakeon" type="checkbox"> ウェイクワードを有効にする</label>
-    <label>キャラクター名（聞き取り画面に出ます）<input id="wz-charname" placeholder="Sarah"></label>
     <h3>ニュースのタグ</h3>
     <p class="lead" style="font-size:12.5px">見たいものを選んでください（あとから追加・削除できます）。</p>
     <div class="chips" id="wz-news"></div>
@@ -670,8 +647,6 @@ else {
 var CONFIG = {
   title: "", sub: "",
   locName: "", lat: 35.68, lon: 139.69,   /* 空欄/既定は東京 */
-  charName: "Sarah",
-  wakeWord: "アレクサ",   /* Xの作例と同じ。設定で変更可（例：むぎ、ちょっと聞いて） */
   charaFile: "chara.webp",   /* index.html と同じ場所に置けば自動で出ます */
   bgFile: "wp-home-1.webp",  /* 待機画面の背景。同じ場所に置けば自動で出ます */
   phrases: ["ねえ、何か用事ある？","おかえり。今日はどうだった？","天気、見ておく？","少し休んだら？"],
@@ -702,9 +677,9 @@ function cfg(k){ return (store[k] !== undefined && store[k] !== "") ? store[k] :
    使う入口は、ここにスタブとして置く: スタブはパートを読み込み、
    読み終わったら同名の本物（パート側の関数宣言がグローバルを
    上書きする）を呼び直す。ネイティブ連携の入口（show /
-   __setDashActive / __setScreenOff / __museLive / pauseAllPlayers /
-   audioPlayingNow / store）は全てコアに残す。初回設定の入口
-   __openMuseFirstRun / __openModelsFirstRun もコアにスタブを置き、
+   __setDashActive / __setScreenOff / __alarmRing / pauseAllPlayers /
+   store）は全てコアに残す。初回設定の入口
+   __openDashboardFirstRun もコアにスタブを置き、
    読み込み中は "loading" を返す（ネイティブは "done" が返るまで
    400ms ごとに呼び直す設計なので、それで本物に届く）。 */
 var PART_FILES = { radar: "part-radar.js", radio: "part-radio.js", music: "part-music.js", settings: "part-settings.js" };
@@ -742,15 +717,9 @@ function refreshSoma(){ loadPart("radio", function(){ refreshSoma(); }); }
 function musicEnsureInit(){ loadPart("music", function(){ musicEnsureInit(); }); }
 function libMergePhone(){ loadPart("music", function(){ libMergePhone(); }); }
 function libExtractMissingCovers(){ loadPart("music", function(){ libExtractMissingCovers(); }); }
-function museRender(){ loadPart("settings", function(){ museRender(); }); }
-window.__openMuseFirstRun = function(){
-  if (window.__museFirstRunDone) return "done";
-  loadPart("settings", function(){ window.__openMuseFirstRun(); });
-  return "loading";
-};
-window.__openModelsFirstRun = function(){
-  if (window.__modelsFirstRunDone) return "done";
-  loadPart("settings", function(){ window.__openModelsFirstRun(); });
+window.__openDashboardFirstRun = function(){
+  if (window.__dashboardFirstRunDone) return "done";
+  loadPart("settings", function(){ window.__openDashboardFirstRun(); });
   return "loading";
 };
 /* ⚙とレーダーボタンの最初のクリックはコアが受ける（パート読み込み
@@ -764,8 +733,6 @@ document.getElementById("btn-radar").addEventListener("click", function(){ openR
 document.getElementById("radar-close").addEventListener("click", function(){
   document.getElementById("radar").classList.remove("on");
 });
-/* 第11弾12の musepoll の登録は起動処理（コア末尾）で行う
-   （スケジューラの定義より後でないと登録できないため）。 */
 
 /* ===== 表示中だけ定期取得（ネイティブ側から __setDashActive で通知） =====
    ダッシュボードが前面にない間は、天気・ニュース・予定・カレンダーの
@@ -775,7 +742,6 @@ window.__setDashActive = function(b){
   var was = dashActive;
   dashActive = !!b;
   if (dashActive && !was) {
-    try { refreshMicBtn(); } catch(e){}
     try { loadWeather(); } catch(e){}
     try { loadNews(); } catch(e){}
     try { fetchToday(); } catch(e){}
@@ -809,7 +775,7 @@ if (navigator.wakeLock && navigator.wakeLock.request) {
 }
 
 /* ===== 画面切替 ===== */
-var MODES = ["dash","listen","music","radio"];
+var MODES = ["dash","music","radio","alarm"];
 function show(mode){
   if (MODES.indexOf(mode) < 0) mode = "dash";
   MODES.forEach(function(m){
@@ -820,19 +786,10 @@ function show(mode){
   var sec = document.getElementById("scr-"+mode);
   var bi = sec ? sec.querySelector(".bgimg") : null;
   if (bi && !bi.getAttribute("src") && bi.getAttribute("data-bg")) bi.src = bi.getAttribute("data-bg");
-  if (mode === "listen") {
-    var face = document.getElementById("listen-face");
-    if (face && !face.getAttribute("src")) face.src = CONFIG.charaFile;
-  }
   store.mode = mode; save();
-  if (window.__museLiveRefresh) __museLiveRefresh();
   document.querySelectorAll("#pager button").forEach(function(b){
     b.classList.toggle("sel", b.getAttribute("data-go")===mode);
   });
-  document.getElementById("pager").style.display = (mode === "listen") ? "none" : "flex";
-  document.getElementById("micbtn").style.display = (mode === "dash") ? "" : "none";
-  if (mode === "dash") refreshMicBtn();
-  if (window.MuseBridge) MuseBridge.onScreen(mode);
   if (mode === "radio") { radioEnsureInit(); ensureStations(); refreshSoma(); }
   /* 第9弾23: ニュースはホーム画面のブロック。初めてホームが表示
      されたときにだけ取得を開始する（読み込み中表示は静的HTML側に
@@ -846,16 +803,12 @@ function show(mode){
   if (mode === "music") musicEnsureInit(); /* 第11弾11: 初めて開くときにだけ初期化する */
   if (mode === "music" && typeof libMergePhone === "function") libMergePhone();
   if (mode === "music" && typeof libExtractMissingCovers === "function") libExtractMissingCovers();
-  if (mode === "listen") { stopWake(); startListen(); } else { stopListen(); refreshWakeGate(); }
+  if (mode === "alarm") alarmRender();
 }
 document.querySelectorAll("#pager button").forEach(function(b){
   var g = b.getAttribute("data-go");
   if (!g) return;
   b.addEventListener("click", function(){ show(g); });
-});
-var pagerMuseBtn = document.getElementById("pager-muse");
-if (pagerMuseBtn) pagerMuseBtn.addEventListener("click", function(){
-  if (window.MuseBridge) MuseBridge.openMuse();
 });
 /* ===== 設定タブの遅延構築（軽量化第9弾5） =====
    タブの中身のうち JS が組み立てる部分（ホームの曜日メモ行と
@@ -865,8 +818,6 @@ if (pagerMuseBtn) pagerMuseBtn.addEventListener("click", function(){
    ラジオの音量）は従来どおりパネルを開くときに全タブ分行う
    （読むだけ・作らないので軽く、保存処理が未表示タブの値を
    読みに行っても正しい値が入っている）。
-   ミューズエコータブは従来どおり選択時に museRender() が
-   museReadAllSettings で読み込んでから組み立てる。
    setTabBuilt はパネルを開くたびにリセットされる: 開き直したら
    その回の初回選択で作り直すので、ウィザード等で変わった値も
    次に開いたときには反映される。 */
@@ -879,8 +830,7 @@ function buildSetTab(name){
   } else if (name === "radio") {
     buildRadioInputs();
   }
-  /* music: 組み立てる DOM は無い（音量 input は静的要素）。
-     muse: showSetTab 内の museRender() が担当する。 */
+  /* music: 組み立てる DOM は無い（音量 input は静的要素）。 */
 }
 function ensureSetTab(name){
   if (setTabBuilt[name]) return;
@@ -896,45 +846,17 @@ function ensureSetTab(name){
 function showSetTab(name){
   setTabCurrent = name;
   ensureSetTab(name);
-  ["home","music","radio","listen","muse"].forEach(function(t){
+  ["home","music","radio"].forEach(function(t){
     var _tp = document.getElementById("tab-" + t);
     if (_tp) _tp.style.display = (t === name) ? "" : "none";
   });
   document.querySelectorAll("#set-tabs button").forEach(function(b){
     b.classList.toggle("sel", b.getAttribute("data-tab") === name);
   });
-  if (name === "muse" && typeof museRender === "function") museRender();
 }
 document.querySelectorAll("#set-tabs button").forEach(function(b){
   b.addEventListener("click", function(){ showSetTab(b.getAttribute("data-tab")); });
 });
-/* ダッシュボードのマイクボタン: ミューズエコーのマイクの状態表示とオン/オフ切替。
-   統合版では聞き取り画面への移動ではなく、Prefs.micOff のトグルとして働く
-   （書き込みは MuseBridge.setMuseSetting、状態の読み直しは専用の micOff()。
-   getMuseSettings は設定タブ宛ての一回きりメッセージを消費してしまうので使わない）。 */
-var micOffState = false;
-function paintMicBtn(){
-  var b = document.getElementById("micbtn");
-  if (!b) return;
-  b.classList.toggle("off", micOffState);
-  b.title = micOffState ? "マイクはオフです（タップでオン）" : "マイクはオンです（タップでオフ）";
-}
-function refreshMicBtn(){
-  if (!window.MuseBridge) return;
-  try {
-    if (MuseBridge.micOff) { micOffState = !!MuseBridge.micOff(); paintMicBtn(); return; }
-    var s = (typeof museReadAllSettings === "function") ? museReadAllSettings() : null;
-    if (s && typeof s.micOff === "boolean") { micOffState = s.micOff; paintMicBtn(); }
-  } catch(e) {}
-}
-document.getElementById("micbtn").addEventListener("click", function(){
-  if (window.MuseBridge && MuseBridge.setMuseSetting) {
-    micOffState = !micOffState; paintMicBtn();
-    MuseBridge.setMuseSetting("micOff", micOffState ? "1" : "0");
-    toast(micOffState ? "マイクをオフにしました" : "マイクをオンにしました");
-  } else { show("listen"); }
-});
-paintMicBtn(); refreshMicBtn();
 
 /* ===== 定期処理スケジューラ（軽量化 第3弾） =====
    バラバラだった setInterval 群をこの1本のタイマーに集約した。
@@ -978,7 +900,6 @@ function setScreenOff(off){
     if (typeof apPoll !== "undefined" && apPoll) { clearInterval(apPoll); apPoll = null; }
   } else {
     try { tick(); } catch (e) {}
-    try { refreshMicBtn(); } catch (e) {} /* 第11弾12: 画面復帰でもマイク状態を読み直す */
     var ap = document.getElementById("addpage");
     if (ap && ap.style.display !== "none" && typeof apPoll !== "undefined" && !apPoll &&
         typeof libMergePhone === "function") apPoll = setInterval(libMergePhone, 3000);
@@ -1015,13 +936,6 @@ function schedRun() {
   }
   schedKick();
 }
-/* 軽量化第11弾12（ブリッジ polling 監査）: マイク状態 micOff() の
-   5秒ポーリングは廃止し、変化駆動にした。ページ内で micOff を変えるのは
-   このボタン自身だけで、クリック時に即描画する。ネイティブ側で変わった
-   場合は、ホーム表示への遷移点で読み直す: show("dash")（従来から
-   refreshMicBtn を呼ぶ）、ネイティブの押し込み __setDashActive(true)、
-   画面復帰 setScreenOff(false)。ブリッジに micOff の push は無いが、
-   ダッシュボードが前面に無い間の変化は上記の復帰点で必ず拾える。 */
 /* 初回描画の段階化（軽量化第4弾）: 時計と天気を先に描き、重い初期取得
    （ニュース・予定・カレンダー）は最初の描画が終わってから始める。
    スケジューラへの登録自体は今までどおり即時で、周期実行は変わらない。 */
@@ -1029,8 +943,6 @@ function afterFirstPaint(fn){
   if (window.requestAnimationFrame) requestAnimationFrame(function(){ setTimeout(fn, 0); });
   else setTimeout(fn, 30);
 }
-document.getElementById("listen-back").addEventListener("click", function(){ show("dash"); });
-document.querySelector("#scr-listen .lfoot").addEventListener("click", function(){ show("dash"); });
 
 /* ===== トースト ===== */
 var toastTimer = null;
@@ -1058,7 +970,6 @@ function tick(){
   document.getElementById("dash-date").textContent =
     (d.getMonth()+1) + "月" + d.getDate() + "日" + WD[d.getDay()] + "曜日";
   document.getElementById("greet").textContent = greeting(d.getHours());
-  document.getElementById("listen-time").textContent = hm;
   var g = garbageMap();
   var t1 = g[d.getDay()] || "登録なし";
   var tm = new Date(d.getTime() + 86400000);
@@ -1238,6 +1149,8 @@ function shapeWeather(j, nowMs){
   shaped.cards = cards;
   return shaped;
 }
+/* 直近の天気とニュース（再描画と永続化が参照する） */
+var lastWx = null, lastNews = [];
 function applyWeather(shaped){
   lastWx = { temp: shaped.temp, cond: shaped.cond, hi: shaped.hi, lo: shaped.lo };
   document.getElementById("wx-loc").textContent = cfg("locName") || "";
@@ -1379,27 +1292,6 @@ function loadWeather(){
 }
 loadWeather(); schedEvery("weather", 30*60*1000, loadWeather, function(){ return dashActive; });
 
-/* ===== 天気の場所の共有（ミューズ側 Prefs と双方向） =====
-   正はミューズ側 (Prefs)。ダッシュボードで保存したらブリッジ経由で
-   ミューズ側へも書き、ミューズ側で保存済みの場所があればページの
-   ストアへ取り込む。どちらも値が違うときだけ書くので行き来はしない。 */
-function museWeatherPush(lat, lon){
-  if (!window.MuseBridge || !MuseBridge.setMuseSetting) return;
-  try { MuseBridge.setMuseSetting("weather", JSON.stringify({ lat: String(lat), lon: String(lon) })); } catch(e) {}
-}
-function museWeatherAdopt(){
-  if (!window.MuseBridge) return false;
-  var s = museReadAllSettings();
-  if (!s || !s.weatherSet) return false;
-  var la = parseFloat(s.weatherLat), lo = parseFloat(s.weatherLon);
-  if (isNaN(la) || isNaN(lo)) return false;
-  var cla = parseFloat(store.lat), clo = parseFloat(store.lon);
-  if (!isNaN(cla) && !isNaN(clo) && Math.abs(cla - la) < 0.001 && Math.abs(clo - lo) < 0.001) return false;
-  var idx = prefIndexOf({ lat: la, lon: lo });
-  store.lat = String(la); store.lon = String(lo); store.pref = PREFS[idx][0];
-  save();
-  return true;
-}
 
 /* ===== ニュース (Yahoo!ニュース RSS) ===== */
 /* 見出し一覧が使うのは title と link だけ（軽量化第4弾）: フィード全体を
@@ -2431,7 +2323,6 @@ function setPlayingUI(){
   }
   if (!playing) document.getElementById("np-elapsed").textContent = "";
   renderNowPlaying();
-  refreshWakeGate();
 }
 function togglePlay(item){
   var key = item.kind + ":" + item.idx;
@@ -2970,7 +2861,6 @@ function fpUi(){
   document.getElementById("scr-music").classList.toggle("playing", playing);
   document.getElementById("fp-play").textContent = playing ? "⏸" : "▶";
   renderNowPlaying();
-  refreshWakeGate();
 }
 function libRemove(t){
   if (fpCur === t) {
@@ -3403,157 +3293,9 @@ function applyImages(){
   dbgi.onerror = function(){ dbgi.style.display = "none"; };
   dbgi.onload = function(){ dbgi.style.display = "block"; };
   dbgi.src = dashWall();
-  var face = document.getElementById("listen-face");
-  face.onerror = function(){ face.style.display = "none"; };
-  face.onload = function(){ face.style.display = "block"; };
-  /* face.src はここでは入れない: 聞き取り画面が初めて表示されるときに
-     show() が遅延で読み込む（chara は CONFIG.charaFile と同じもの）。 */
-  document.getElementById("listen-name").textContent = cfg("charName") || CONFIG.charName;
 }
 
-/* ===== 聞き取り ===== */
-var waveEl = document.getElementById("wave"), bars = [];
-for (var wi = 0; wi < 90; wi++) { var bi = document.createElement("i"); waveEl.appendChild(bi); bars.push(bi); }
-var recog = null, audioCtx = null, analyser = null, micStream = null, waveTimer = null;
-function waveLoop(level){
-  bars.forEach(function(b, i){
-    var v = level ? Math.max(3, Math.min(24, level * (0.5 + Math.abs(Math.sin(i*0.7 + Date.now()/160)))))
-                   : 3 + Math.abs(Math.sin(i*0.6 + Date.now()/220)) * 5;
-    /* 高さではなく transform で伸縮する（軽量化第4弾: レイアウトを起こさない） */
-    b.style.transform = "scaleY(" + (v / 24) + ")";
-  });
-}
-var listenTimer = null, listenFail = 0, listenStartedAt = 0, listenBlocked = false;
-function scheduleListenRestart(){
-  if (store.mode !== "listen" || !recog || listenBlocked) return;
-  var lived = Date.now() - listenStartedAt;
-  var delay;
-  if (lived < 2500) { listenFail++; delay = Math.min(2000 * Math.pow(2, listenFail - 1), 30000); }
-  else { listenFail = 0; delay = 800; }
-  if (listenTimer) clearTimeout(listenTimer);
-  listenTimer = setTimeout(function(){
-    listenTimer = null;
-    if (store.mode !== "listen" || !recog || listenBlocked) return;
-    listenStartedAt = Date.now();
-    try { recog.start(); } catch(e){ scheduleListenRestart(); }
-  }, delay);
-}
-function startListen(){
-  listenBlocked = false; listenFail = 0;
-  document.getElementById("heard").textContent = "";
-  /* 聞き取り画面への遷移が重なっても波形タイマーを二重にしない
-     （stopListen は最新の1つしか止められないため、古い方が
-     画面を離れた後も波形を動かし続けてしまう）。 */
-  if (waveTimer) { clearInterval(waveTimer); waveTimer = null; }
-  waveTimer = setInterval(function(){ waveLoop(analyser ? micLevel() : 0); }, 120);
-  if (window.MuseBridge) {
-    document.getElementById("heard").textContent = "音声の応答はミューズエコーが担当します。ホーム画面で呼びかけてください。";
-    return;
-  }
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (SR) {
-    try {
-      recog = new SR(); recog.lang = "ja-JP"; recog.interimResults = true; recog.continuous = false;
-      var lastAnsTxt = "", lastAnsAt = 0;
-      recog.onresult = function(ev){
-        listenFail = 0;
-        var txt = "";
-        for (var i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
-        document.getElementById("heard").textContent = txt;
-        for (var j = 0; j < ev.results.length; j++) {
-          if (!ev.results[j].isFinal) continue;
-          var ft = ev.results[j][0].transcript;
-          if (ft === lastAnsTxt && Date.now() - lastAnsAt < 6000) continue;
-          lastAnsTxt = ft; lastAnsAt = Date.now();
-          answerCommand(ft);
-        }
-      };
-      recog.onerror = function(ev){
-        var h = document.getElementById("heard");
-        if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
-          listenBlocked = true;
-          if (listenTimer) { clearTimeout(listenTimer); listenTimer = null; }
-          h.textContent = "マイクの許可がないため、聞き取りができません。";
-        } else if (ev.error === "network") {
-          h.textContent = "音声認識の通信に失敗しました。ネット接続を確認してください。";
-        } else if (ev.error !== "no-speech" && ev.error !== "aborted") {
-          h.textContent = "音声認識エラー：" + ev.error;
-        }
-      };
-      recog.onend = function(){ scheduleListenRestart(); };
-      listenStartedAt = Date.now();
-      recog.start();
-    } catch(e) { recog = null; }
-  } else {
-    document.getElementById("heard").textContent = "この環境は音声認識に対応していません。";
-  }
-  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-    navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
-      micStream = stream;
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      var src = audioCtx.createMediaStreamSource(stream);
-      analyser = audioCtx.createAnalyser(); analyser.fftSize = 256; src.connect(analyser);
-    }).catch(function(){});
-  }
-}
-function micLevel(){
-  if (!analyser) return 0;
-  var a = new Uint8Array(analyser.frequencyBinCount);
-  analyser.getByteTimeDomainData(a);
-  var sum = 0; for (var i = 0; i < a.length; i++) { var v = (a[i]-128)/128; sum += v*v; }
-  return Math.sqrt(sum / a.length) * 90;
-}
-function stopListen(){
-  if (listenTimer) { clearTimeout(listenTimer); listenTimer = null; }
-  clearInterval(waveTimer); waveTimer = null;
-  if (recog) { var r = recog; recog = null; try { r.onend = null; r.stop(); } catch(e){} }
-  if (micStream) { micStream.getTracks().forEach(function(t){ t.stop(); }); micStream = null; }
-  if (audioCtx) { audioCtx.close().catch(function(){}); audioCtx = null; analyser = null; }
-}
-
-/* ===== ウェイクワード ===== */
-var lastWx = null, lastNews = [];
-var wakeRecog = null, wakeActive = false, wakeArmed = false;
-var wakeTimer = null, wakeFail = 0, wakeStartedAt = 0;
-function uiBusy(){
-  var p = document.getElementById("panel"), w = document.getElementById("wizard");
-  if ((p && p.classList.contains("on")) || (w && w.classList.contains("on"))) return true;
-  var ap = document.getElementById("addpage"), lp = document.getElementById("fplistpop");
-  return (ap && ap.style.display !== "none") || (lp && lp.style.display !== "none");
-}
-function wakeTick(){
-  wakeTimer = null;
-  if (!wakeActive || !wakeRecog || store.mode === "listen") return;
-  if (store.mode !== "dash") { stopWake(); return; }
-  if (audioPlayingNow() || uiBusy()) { wakeTimer = setTimeout(wakeTick, 3000); return; }
-  wakeStartedAt = Date.now();
-  try { wakeRecog.start(); } catch(e){ scheduleWakeRestart(); }
-}
-function scheduleWakeRestart(){
-  if (!wakeActive || !wakeRecog || store.mode === "listen") return;
-  var lived = Date.now() - wakeStartedAt;
-  var delay;
-  if (lived < 2500) { wakeFail++; delay = Math.min(2000 * Math.pow(2, wakeFail - 1), 30000); }
-  else { wakeFail = 0; delay = 2500; }
-  if (wakeTimer) clearTimeout(wakeTimer);
-  wakeTimer = setTimeout(wakeTick, delay);
-}
-function wakeWord(){ return (store.wakeWord || CONFIG.wakeWord || "アレクサ").replace(/\s/g, ""); }
-function chime(){
-  try {
-    var ac = new (window.AudioContext || window.webkitAudioContext)();
-    [880, 1318].forEach(function(fr, i){
-      var o = ac.createOscillator(), g = ac.createGain();
-      o.frequency.value = fr; o.type = "sine";
-      g.gain.setValueAtTime(0.0001, ac.currentTime + i*0.13);
-      g.gain.exponentialRampToValueAtTime(0.18, ac.currentTime + i*0.13 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + i*0.13 + 0.16);
-      o.connect(g); g.connect(ac.destination);
-      o.start(ac.currentTime + i*0.13); o.stop(ac.currentTime + i*0.13 + 0.18);
-    });
-    setTimeout(function(){ ac.close().catch(function(){}); }, 600);
-  } catch(e){}
-}
+/* ニュース見出しの読み上げ（ブラウザの音声合成） */
 function speak(text){
   if (!window.speechSynthesis) return;
   try {
@@ -3567,163 +3309,14 @@ function speak(text){
     speechSynthesis.speak(u);
   } catch(e){}
 }
-function answerCommand(txt){
-  txt = (txt || "").trim(); if (!txt) return;
-  var ans;
-  var d = new Date();
-  if (/何時|時刻|じこく/.test(txt)) {
-    ans = "今は" + d.getHours() + "時" + d.getMinutes() + "分です。";
-  } else if (/天気|てんき/.test(txt)) {
-    ans = lastWx ? ("今は" + lastWx.cond + "、" + lastWx.temp + "度です。最高" + lastWx.hi + "度、最低" + lastWx.lo + "度です。")
-                 : "天気はまだ取得できていません。";
-  } else if (/ニュース/.test(txt)) {
-    ans = lastNews.length ? ("ニュースです。" + lastNews.slice(0,2).map(function(x){ return x.title || x; }).join("。") + "。") : "ニュースはまだ取得できていません。";
-  } else if (/おはよう/.test(txt)) { ans = "おはようございます。";
-  } else if (/こんにちは/.test(txt)) { ans = "こんにちは。";
-  } else if (/こんばんは/.test(txt)) { ans = "こんばんは。";
-  } else if (/ありがとう/.test(txt)) { ans = "どういたしまして。";
-  } else {
-    ans = "「" + txt + "」と聞こえました。時刻・天気・ニュースなら今すぐ答えられます。それ以外は母艦PC（Whisper＋LLM）接続時に扱えます。";
-  }
-  var h = document.getElementById("heard");
-  h.textContent = txt + "\n→ " + ans;
-  speak(ans);
-  if (store.mode === "listen") {
-    if (window._ansTimer) clearTimeout(window._ansTimer);
-    window._ansTimer = setTimeout(function(){
-      if (store.mode === "listen") show(window._wakeFrom || "dash");
-    }, 9000);
-  }
-}
-function audioPlayingNow(){
-  var fp = (typeof fplayer !== "undefined") ? fplayer : null;
-  var rp = (typeof player !== "undefined") ? player : null;
-  if (fp && typeof fpCurrent === "function" && fpCurrent() && !fp.paused) return true;
-  if (rp && typeof curPlay !== "undefined" && curPlay && curPlay.url && !rp.paused) return true;
-  return false;
-}
-function refreshWakeGate(){
-  if (window.MuseBridge) MuseBridge.onAudioPlaying(audioPlayingNow());
-  if (store.mode !== "dash" || audioPlayingNow()) { stopWake(); return; }
-  startWake();
-}
-function startWake(){
-  if (window.MuseBridge) return;
-  if (store.wakeOn === "0") return;
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) return;
-  if (!wakeArmed) return;
-  if (wakeActive || store.mode === "listen") return;
-  if (uiBusy()) return;
-  if (store.mode !== "dash") return;
-  if (audioPlayingNow()) return;
-  try {
-    wakeRecog = new SR();
-    wakeRecog.lang = "ja-JP"; wakeRecog.interimResults = true; wakeRecog.continuous = true;
-    wakeRecog.onresult = function(ev){
-      wakeFail = 0;
-      var ww = wakeWord(); if (!ww) return;
-      for (var i = ev.resultIndex; i < ev.results.length; i++) {
-        if (!ev.results[i].isFinal) continue;
-        var t = (ev.results[i][0].transcript || "").replace(/\s/g, "")
-          .replace(/^[、,。・…]+/, "").replace(/^(ねえ|あの|えーと|えっと)+/, "");
-        var pos = t.indexOf(ww);
-        if (pos < 0 || pos > 4) continue;
-        var rest = t.slice(pos + ww.length).replace(/^[、,。\s]+/, "");
-        chime();
-        window._wakeFrom = store.mode;
-        stopWake();
-        show("listen");
-        if (rest.length >= 2) {
-          document.getElementById("heard").textContent = rest;
-          setTimeout(function(){ answerCommand(rest); }, 250);
-        }
-        return;
-      }
-    };
-    wakeRecog.onend = function(){ scheduleWakeRestart(); };
-    wakeRecog.onerror = function(ev){
-      if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
-        wakeActive = false; wakeArmed = false;
-        if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = null; }
-      } else { scheduleWakeRestart(); }
-    };
-    wakeStartedAt = Date.now();
-    wakeRecog.start();
-    wakeActive = true;
-  } catch(e) {}
-}
-function stopWake(){
-  wakeActive = false;
-  if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = null; }
-  if (wakeRecog) { var r = wakeRecog; wakeRecog = null; try { r.onend = null; r.stop(); } catch(e){} }
-}
-document.addEventListener("pointerdown", function(){
-  if (!wakeArmed) { wakeArmed = true; startWake(); }
-}, false);
-/* ===== ミューズ設定の読み取り基盤（第12弾1でコアへ移動） =====
-   mEsc / museReadAllSettings / 設定キャッシュとブリッジの包みは、
-   コア側（天気の場所の取り込み museWeatherAdopt・マイクボタンの
-   読み直し refreshMicBtn）とラジオパート（buildStations の mEsc）も
-   使うので、設定パートではなくコアに置く。 */
+/* HTML エスケープ（ラジオパートの局リスト構築などが使う） */
 function mEsc(s){
   return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
     .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
-function mBridgeOk(){
-  return !!(window.MuseBridge && (MuseBridge.getAllMuseSettings || MuseBridge.getMuseSettings));
-}
-/* 設定の一括読み取り（軽量化第7弾17）: ネイティブ側の
-   getAllMuseSettings（全設定を1回のブリッジ呼び出しで返す）を
-   優先し、無い環境では従来の getMuseSettings に落とす。
-   どちらも同じ JSON を返すので、呼び出し側は結果だけを見る。 */
-function museReadAllSettings(){
-  if (!window.MuseBridge) return null;
-  var fn = MuseBridge.getAllMuseSettings || MuseBridge.getMuseSettings;
-  if (!fn) return null;
-  try { return JSON.parse(fn.call(MuseBridge)); } catch (e) { return null; }
-}
-/* ===== 設定値のページ内キャッシュ（軽量化第7弾18） =====
-   設定パネルを開いている間、ブリッジ経由の設定読み取りはこの
-   キャッシュで受ける。無効化の条件は明示的に2つだけ:
-   (1) 書き込み — MuseBridge.setMuseSetting / museAction は下で
-       包んであり、ページ内のどこから書いても（マイクボタン・天気の
-       共有書き込み・初回確定も含む）キャッシュが落ちる。
-   (2) パネルの開き直し — ⚙ボタンのハンドラが落とす。
-   musePollOnce はネイティブ側の変化（ペアリング完了・DL進捗）を
-   拾うのが仕事なので、そこだけ museFetch(true) で最新を取りに行く。
-   その最新値はキャッシュにも入り、直後の museRender は読み直さない。
-   ダッシュボード側の設定は元々 store（メモリ上のオブジェクト）が
-   正なので、ブリッジ読み取りはミューズ設定だけが対象。 */
-var museSettingsCache = { value: null, valid: false };
-function museSettingsInvalidate(){ museSettingsCache.valid = false; museSettingsCache.value = null; }
-(function(){
-  if (!window.MuseBridge || MuseBridge.__cacheWrapped) return;
-  try {
-    var origSet = MuseBridge.setMuseSetting, origAct = MuseBridge.museAction;
-    if (origSet) MuseBridge.setMuseSetting = function(k, v){
-      var r = origSet.call(MuseBridge, k, v);
-      museSettingsInvalidate();
-      return r;
-    };
-    if (origAct) MuseBridge.museAction = function(a, arg){
-      var r = origAct.call(MuseBridge, a, arg);
-      museSettingsInvalidate();
-      return r;
-    };
-    MuseBridge.__cacheWrapped = true;
-  } catch (e) {}
-})();
-function museFetch(forceFresh){
-  if (!mBridgeOk()) return null;
-  if (!forceFresh && museSettingsCache.valid) return museSettingsCache.value;
-  var s = museReadAllSettings();
-  if (s) { museSettingsCache.value = s; museSettingsCache.valid = true; }
-  return s;
-}
 /* ===== 都道府県リスト（第12弾1でコアへ移動） =====
-   天気の場所の取り込み（museWeatherAdopt）が prefIndexOf を使うので
-   コアに置く。ピッカーの UI 自体は設定パート側。 */
+   prefIndexOf を設定パートのピッカーと共用するのでコアに置く。
+   ピッカーの UI 自体は設定パート側。 */
 var PREFS = [
   ["北海道",43.06,141.35],["青森県",40.82,140.74],["岩手県",39.70,141.15],["宮城県",38.27,140.87],
   ["秋田県",39.72,140.10],["山形県",38.24,140.36],["福島県",37.75,140.47],["茨城県",36.34,140.45],
@@ -3745,65 +3338,123 @@ function prefIndexOf(st){
   if (!isNaN(la) && !isNaN(lo)) { for (i = 0; i < PREFS.length; i++) if (Math.abs(PREFS[i][1] - la) < 0.01 && Math.abs(PREFS[i][2] - lo) < 0.01) return i; }
   return 12;
 }
-/* ===== 会話の字幕と再生停止（ネイティブ連携） =====
-   ネイティブが会話の状態を window.__museLive に押し込んでくる
-   （聞き取り・文字起こし・返事の進行にそのまま追随する）。
-   ダッシュボードで話しかけても画面は切り替わらず、ここに字幕が出る。
-   字幕ボックスはステージ直下にあり、ホーム・音楽・ラジオのどの画面
-   でも、録音が始まった瞬間から状態（聞き取り中／端末で文字起こし中／
-   送信中／考え中。文言はミューズエコー画面の状態表示に合わせる）を
-   出す。端末で文字起こしできず音声で送ったときの理由
-   （s.audioFallback）もここに出る。聞き取り画面だけは独自の表示が
-   あるのでボックスは出さない。
-   文字起こし中は body.transcribing でイコライザー等のアニメーションを止める。 */
-var museLiveLast = null;
-window.__museLive = function(s){
-  if (!s) return;
-  museLiveLast = s;
-  document.body.classList.toggle("transcribing", !!s.transcribing);
-  var box = document.getElementById("capbox");
-  if (!box) return;
-  var heard = s.heard || "", reply = s.reply || "", fallback = s.audioFallback || "";
-  var active = !!heard || !!reply || !!s.speaking || !!s.transcribing ||
-    (s.talk && s.talk !== "IDLE") || !!fallback;
-  /* 聞き取り画面では出さない（あちらに独自の状態表示がある） */
-  var onListen = document.getElementById("scr-listen").classList.contains("on");
-  box.style.display = (active && !onListen) ? "" : "none";
-  if (!active) return;
-  /* 音楽/ラジオ画面では、左のプレイヤーパネルを避けて右へ寄せる */
-  var onPlayer = document.getElementById("scr-music").classList.contains("on") ||
-    document.getElementById("scr-radio").classList.contains("on");
-  box.style.left = onPlayer ? "378px" : "30px";
-  box.style.width = onPlayer ? "540px" : "600px";
-  var st = document.getElementById("cap-state");
-  var stText = s.transcribing ? "端末で文字起こし中…" :
-    (s.talk === "LISTENING" ? "聞き取り中…" :
-    (s.talk === "SENDING" ? "送信中…" :
-    (s.talk === "WAITING" ? "考え中…" : "")));
-  st.textContent = stText;
-  st.style.display = stText ? "" : "none";
-  var h = document.getElementById("cap-heard");
-  h.textContent = heard ? "“" + heard + "”" : "";
-  h.style.display = heard ? "" : "none";
-  var r = document.getElementById("cap-reply");
-  r.textContent = reply;
-  r.style.display = reply ? "" : "none";
-  var f = document.getElementById("cap-fallback");
-  f.textContent = fallback;
-  f.style.display = fallback ? "" : "none";
-};
-/* 画面が切り替わったら最後の状態で描き直す（聞き取り画面へ移った
-   ときに消す、音楽/ラジオへ移ったときに位置を切り替えるため）。 */
-window.__museLiveRefresh = function(){ if (museLiveLast) window.__museLive(museLiveLast); };
-/* 音楽とラジオの両方を止める（ネイティブの音声ターン開始から呼ばれる。再開はしない） */
+/* 音楽とラジオの両方を止める（目覚ましの鳴動時にネイティブから呼ばれる。再開はしない） */
 function pauseAllPlayers(){
   try { if (typeof fplayer !== "undefined" && fplayer && !fplayer.paused) fplayer.pause(); } catch(e){}
   try { if (typeof player !== "undefined" && player && !player.paused) player.pause(); } catch(e){}
 }
-/* 起動直後の字幕状態を1回だけ取りに行く（以降は押し込みで追随する） */
-if (window.MuseBridge && MuseBridge.getLiveCaptions) {
-  try { window.__museLive(JSON.parse(MuseBridge.getLiveCaptions())); } catch(e){}
+/* ===== 目覚まし（曜日ごと） =====
+   正はネイティブ（window.AlarmBridge）。この画面は読み取りと
+   書き込みだけを行い、次の鳴動の計算と AlarmManager への予約は
+   ネイティブ側が担う。ブリッジが無い環境（PCブラウザでの確認
+   など）ではメモリ上の初期値で表示だけする。 */
+var ALARM_DAY_NAMES = ["月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"];
+var alarmDays = null;
+var alarmBuilt = false;
+function alarmLoad(){
+  if (alarmDays) return alarmDays;
+  alarmDays = [];
+  var raw = null;
+  try { if (window.AlarmBridge && AlarmBridge.getAlarmState) raw = JSON.parse(AlarmBridge.getAlarmState()); } catch(e){}
+  for (var i = 0; i < 7; i++) {
+    var d = (raw && raw.days && raw.days[i]) || {};
+    alarmDays.push({
+      on: !!d.on,
+      hour: (typeof d.hour === "number") ? d.hour : 7,
+      minute: (typeof d.minute === "number") ? d.minute : 0
+    });
+  }
+  return alarmDays;
 }
+function alarmSaveDay(i){
+  var d = alarmDays[i];
+  try { if (window.AlarmBridge && AlarmBridge.setDay) AlarmBridge.setDay(i, d.on, d.hour, d.minute); } catch(e){}
+  alarmPaintNext();
+}
+function alarmFmt(d){ return d.hour + ":" + (d.minute < 10 ? "0" : "") + d.minute; }
+function alarmPaintNext(){
+  var el = document.getElementById("alarm-next");
+  if (!el || !alarmDays) return;
+  var now = new Date();
+  var bestDay = -1;
+  for (var off = 0; off < 8; off++) {
+    var dayIdx = (now.getDay() + 6 + off) % 7; /* 月曜=0 */
+    var d = alarmDays[dayIdx];
+    if (!d.on) continue;
+    var t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + off, d.hour, d.minute, 0, 0);
+    if (t.getTime() <= now.getTime()) continue;
+    bestDay = dayIdx;
+    break;
+  }
+  el.textContent = bestDay >= 0
+    ? ("次の目覚まし: " + ALARM_DAY_NAMES[bestDay] + " " + alarmFmt(alarmDays[bestDay]))
+    : "目覚ましは設定されていません";
+}
+function alarmPaintRow(row, d){
+  row.classList.toggle("off", !d.on);
+  row.querySelector(".aon").checked = d.on;
+  row.querySelector(".ah").textContent = String(d.hour);
+  row.querySelector(".am").textContent = (d.minute < 10 ? "0" : "") + d.minute;
+}
+function alarmRender(){
+  var days = alarmLoad();
+  var box = document.getElementById("alarm-rows");
+  if (!box) return;
+  if (!alarmBuilt) {
+    alarmBuilt = true;
+    box.innerHTML = "";
+    days.forEach(function(d, i){
+      var row = document.createElement("div");
+      row.className = "arow";
+      row.innerHTML =
+        "<span class=\"aday\">" + ALARM_DAY_NAMES[i] + "</span>" +
+        "<label class=\"aswitch\"><input type=\"checkbox\" class=\"aon\"> オン</label>" +
+        "<span class=\"atimebox\">" +
+          "<button type=\"button\" class=\"ahm\">−</button><span class=\"tnum ah\">7</span><button type=\"button\" class=\"ahp\">＋</button>" +
+          "<span class=\"tsep\">:</span>" +
+          "<button type=\"button\" class=\"amm\">−</button><span class=\"tnum am\">00</span><button type=\"button\" class=\"amp\">＋</button>" +
+        "</span>";
+      box.appendChild(row);
+      var on = row.querySelector(".aon");
+      on.addEventListener("change", function(){
+        days[i].on = on.checked;
+        row.classList.toggle("off", !on.checked);
+        alarmSaveDay(i);
+      });
+      function step(field, delta, wrap){
+        days[i][field] = (days[i][field] + delta + wrap) % wrap;
+        alarmPaintRow(row, days[i]);
+        alarmSaveDay(i);
+      }
+      row.querySelector(".ahm").addEventListener("click", function(){ step("hour", -1, 24); });
+      row.querySelector(".ahp").addEventListener("click", function(){ step("hour", 1, 24); });
+      row.querySelector(".amm").addEventListener("click", function(){ step("minute", -5, 60); });
+      row.querySelector(".amp").addEventListener("click", function(){ step("minute", 5, 60); });
+    });
+  }
+  for (var i = 0; i < 7; i++) {
+    if (box.children[i]) alarmPaintRow(box.children[i], days[i]);
+  }
+  alarmPaintNext();
+}
+/* 鳴動オーバーレイの入口（ネイティブから呼ばれる）。オーバーレイは
+   ステージ直下にあり、ホーム・音楽・ラジオ・目覚ましのどの画面の
+   上にも出る。 */
+window.__alarmRing = function(on, label){
+  var el = document.getElementById("alarmring");
+  if (!el) return;
+  if (on) {
+    var t = document.getElementById("alarmring-time");
+    if (t && label) t.textContent = label;
+    el.style.display = "flex";
+  } else {
+    el.style.display = "none";
+  }
+};
+document.getElementById("alarmring-stop").addEventListener("click", function(){
+  try { if (window.AlarmBridge && AlarmBridge.stopRinging) AlarmBridge.stopRinging(); } catch(e){}
+  window.__alarmRing(false);
+});
 /* ===== 起動処理 ===== */
 /* 初期化（局リストはラジオ画面を初めて開くときに作る: ensureStations。
    ラジオ設定のURL入力欄も第9弾5で遅延化し、設定タブの初回選択か
@@ -3811,16 +3462,11 @@ if (window.MuseBridge && MuseBridge.getLiveCaptions) {
 applyImages();
 /* ラジオの音量初期適用は第11弾11で radioEnsureInit へ移した */
 eqSync(); /* 起動直後は無音: イコライザーは止めた状態から始める（第8弾20） */
-if (museWeatherAdopt()) loadWeather();
 renderPersistedStations(); /* 第12弾2: 保存済みの局カードを先に描く */
 var hashMode = (location.hash || "").replace("#", "");
-/* ミューズ画面のページャーから指定された画面があれば、保存済みの
-   前回画面より優先して、最初の show() からその画面を出す。以前は
-   起動時に前回画面（例: ラジオ）を復元してから、ネイティブ側の
-   予備ループが 600ms 遅延＋ポーリングで指定画面に切り替えていた
-   ため、ミューズ画面から戻るたびに前の画面が一瞬見えていた。
-   MuseBridge は起動直後から同期で呼べる（上の getLiveCaptions と
-   同じ）。引くのは1回だけ（ネイティブ側で消費される）。 */
+/* ネイティブ側から指定された画面があれば、保存済みの前回画面より
+   優先して、最初の show() からその画面を出す。MuseBridge は起動
+   直後から同期で呼べる。引くのは1回だけ（ネイティブ側で消費される）。 */
 var navMode = "";
 try { if (window.MuseBridge && MuseBridge.pendingPageMode) navMode = MuseBridge.pendingPageMode() || ""; } catch(e){}
 show(MODES.indexOf(hashMode) >= 0 ? hashMode :
@@ -3829,27 +3475,13 @@ show(MODES.indexOf(hashMode) >= 0 ? hashMode :
 if (hashMode === "radar") openRadar();
 if (!store.setupDone) loadPart("settings", function(){ openWizard(); }); /* 第12弾1: ウィザードは設定パート側 */
 
-/* 第11弾12の musepoll はコアに登録する（従来はミューズ設定の節に
-   あった）。実行条件は従来どおり「設定パネル表示中かつミューズタブ
-   表示中」で、その時点で設定パートは読み込み済み。 */
-schedEvery("musepoll", 3000, function(){
-  var tab = document.getElementById("tab-muse");
-  if (!tab || tab.style.display === "none") return;
-  if (!document.getElementById("panel").classList.contains("on")) return;
-  if (typeof musePollOnce === "function") musePollOnce();
-});
 
 /*__PART__:settings__*/
 /* ===== 設定パネル ===== */
 var panel = document.getElementById("panel");
 document.getElementById("gear").addEventListener("click", function(){
-  museSettingsInvalidate(); /* パネルの開き直しで設定キャッシュを落とす（第7弾18） */
-  if (museWeatherAdopt()) loadWeather();
-  document.getElementById("in-locname").value = store.locName || "";
+    document.getElementById("in-locname").value = store.locName || "";
   prefPickSet(document.getElementById("in-pref"), prefIndexOf(store));
-  var _cn = document.getElementById("in-charname"); if (_cn) _cn.value = store.charName || "";
-  var _ww = document.getElementById("in-wakeword"); if (_ww) _ww.value = store.wakeWord || "";
-  var _wo = document.getElementById("in-wakeon"); if (_wo) _wo.checked = store.wakeOn !== "0";
   document.getElementById("in-todayurl").value = store.todayUrl || "";
   document.getElementById("in-calgoogle").value = store.calGoogleUrl || "";
   document.getElementById("in-calyahoo").value = store.calYahooUrl || "";
@@ -3859,10 +3491,9 @@ document.getElementById("gear").addEventListener("click", function(){
      この場で作る。選ばれていないタブの中身は作らない。 */
   setTabBuilt = {};
   ensureSetTab(setTabCurrent);
-  panel.classList.add("on"); panel.scrollTop = 0; stopWake();
+  panel.classList.add("on"); panel.scrollTop = 0;
 });
-document.getElementById("btn-close").addEventListener("click", function(){ panel.classList.remove("on"); startWake(); if (window.MuseBridge) MuseBridge.onDashboardConfigured(); });
-var _bol = document.getElementById("btn-open-listen"); if (_bol) _bol.addEventListener("click", function(){ panel.classList.remove("on"); show("listen"); });
+document.getElementById("btn-close").addEventListener("click", function(){ panel.classList.remove("on"); if (window.MuseBridge) MuseBridge.onDashboardConfigured(); });
 document.getElementById("btn-newsadd").addEventListener("click", function(){
   var name = document.getElementById("in-newsname").value.trim();
   var url = document.getElementById("in-newsurl").value.trim();
@@ -3890,9 +3521,6 @@ function saveSettingsFromPanel(){
   store.garbage = readGarbageRows("in-garbage-rows");
   var _pp = PREFS[prefPickIndex(document.getElementById("in-pref"))] || PREFS[12];
   store.lat = String(_pp[1]); store.lon = String(_pp[2]); store.pref = _pp[0];
-  var _cn2 = document.getElementById("in-charname"); if (_cn2) store.charName = _cn2.value.trim();
-  var _ww2 = document.getElementById("in-wakeword"); if (_ww2) store.wakeWord = _ww2.value.trim();
-  var _wo2 = document.getElementById("in-wakeon"); if (_wo2) store.wakeOn = _wo2.checked ? "1" : "0";
   store.todayUrl = document.getElementById("in-todayurl").value.trim();
   store.calGoogleUrl = document.getElementById("in-calgoogle").value.trim();
   store.calYahooUrl = document.getElementById("in-calyahoo").value.trim();
@@ -3907,7 +3535,7 @@ function saveSettingsFromPanel(){
     radio.push({label:(p[0]||"ラジオ").trim(), url:(p[1]||"").trim()});
   });
   if (radio.length) store.radio = radio;
-  save(); museWeatherPush(store.lat, store.lon); buildRadioInputs(); setTabBuilt.radio = true; buildStations(); applyImages(); tick(); loadWeather(); fetchToday(); fetchCalendar(); panel.classList.remove("on"); stopWake(); startWake(); toast("保存しました");
+  save(); buildRadioInputs(); setTabBuilt.radio = true; buildStations(); applyImages(); tick(); loadWeather(); fetchToday(); fetchCalendar(); panel.classList.remove("on"); toast("保存しました");
 
 }
 
@@ -3962,9 +3590,6 @@ function openWizard(){
     });
     prefPickSet(sel, best);
   }
-  document.getElementById("wz-wakeword").value = cfg("wakeWord");
-  document.getElementById("wz-wakeon").checked = store.wakeOn !== "0";
-  document.getElementById("wz-charname").value = cfg("charName");
   buildGarbageRows("wz-garbage-rows", store.garbage || GARBAGE_DEFAULT);
   var box = document.getElementById("wz-news");
   box.innerHTML = "";
@@ -3986,11 +3611,6 @@ document.getElementById("wz-save").addEventListener("click", function(){
   store.lat = String(p[1]); store.lon = String(p[2]);
   store.pref = p[0];
   store.locName = p[0];
-  var ww = document.getElementById("wz-wakeword").value.trim();
-  if (ww) store.wakeWord = ww;
-  store.wakeOn = document.getElementById("wz-wakeon").checked ? "1" : "0";
-  var cn = document.getElementById("wz-charname").value.trim();
-  if (cn) store.charName = cn;
   store.garbage = readGarbageRows("wz-garbage-rows");
   var picked = [];
   document.querySelectorAll("#wz-news input").forEach(function(cb){
@@ -4002,13 +3622,13 @@ document.getElementById("wz-save").addEventListener("click", function(){
   store.newsCats = kept.concat(picked);
   newsCat = picked.length ? picked[0].url : (kept.length ? kept[0].url : "");
   store.setupDone = "1";
-  save(); museWeatherPush(store.lat, store.lon); closeWizard();
+  save(); closeWizard();
   if (window.MuseBridge) MuseBridge.onDashboardConfigured();
-  tick(); loadWeather(); buildNewsTabs(); loadNews(); stopWake(); startWake();
+  tick(); loadWeather(); buildNewsTabs(); loadNews();
   toast("設定を保存しました");
 });
 document.getElementById("wz-skip").addEventListener("click", function(){
-  store.setupDone = "1"; save(); closeWizard(); startWake();
+  store.setupDone = "1"; save(); closeWizard();
   if (window.MuseBridge) MuseBridge.onDashboardConfigured();
   toast("あとで⚙設定から変えられます");
 });
@@ -4016,849 +3636,22 @@ document.getElementById("btn-wizard").addEventListener("click", function(){
   panel.classList.remove("on"); openWizard();
 });
 
-/* ===== ミューズエコー設定（ダッシュボード設定パネル内のタブ） =====
-   統合版では MuseBridge 経由でネイティブのミューズエコー設定を読み書きする。
-   画面切り替えはせず、このパネルの他のタブと同じ部品・色で描く。 */
-var museState = null;
-var museWakeMsg = "";
-var museSenseMsg = "";
-
-function mSec(t){ return '<h3 class="psec">' + mEsc(t) + '</h3>'; }
-function mNote(t){ return '<p class="note">' + mEsc(t) + '</p>'; }
-function mChoices(key, options, selected){
-  var h = '<div class="row" data-mchoices="' + key + '">';
-  options.forEach(function(o){
-    h += '<button type="button" data-v="' + mEsc(o.v) + '"' +
-      (String(o.v) === String(selected) ? ' class="sel"' : '') + '>' + mEsc(o.label) + '</button>';
-  });
-  return h + '</div>';
-}
-function mToggle(key, label, desc, on){
-  var h = '<label style="display:flex;gap:8px;align-items:center;font-size:13.5px;opacity:1">' +
-    '<input type="checkbox" data-mtoggle="' + key + '"' + (on ? ' checked' : '') +
-    ' style="width:auto;margin:0"> ' + mEsc(label) + '</label>';
-  if (desc) h += '<p class="note" style="margin-top:2px">' + mEsc(desc) + '</p>';
-  return h;
-}
-function mPrefPick(lat, lon){
-  var idx = prefIndexOf({ lat: lat, lon: lon });
-  return '<label>都道府県（天気の場所は県庁所在地になります）<button type="button" class="prefpick" data-mtext="weatherPref" data-pref-idx="' + idx + '">' + mEsc(PREFS[idx][0]) + '</button></label>';
-}
-function mText(key, label, value, placeholder){
-  return '<label>' + mEsc(label) + '<input data-mtext="' + key + '" value="' + mEsc(value) + '"' +
-    (placeholder ? ' placeholder="' + mEsc(placeholder) + '"' : '') + '></label>';
-}
-function mSaveRow(key, label){
-  return '<div class="row"><button type="button" data-msave="' + key + '">' + mEsc(label || "保存") +
-    '</button></div><p class="note" id="ms-msg-' + key + '"></p>';
-}
-function mAct(action, label, target){
-  return '<button type="button" data-mact="' + action + '"' +
-    (target ? ' data-mtarget="' + target + '"' : '') + '>' + mEsc(label) + '</button>';
-}
-function mSetText(id, text){
-  var el = document.getElementById(id);
-  if (el) el.textContent = text == null ? "" : String(text);
-}
-function mOptFind(options, v){
-  for (var i = 0; i < (options || []).length; i++) if (String(options[i].v) === String(v)) return options[i];
-  return null;
-}
-var M_ENERGY = [
-  { v: "0", label: "穏やか", desc: "穏やか: ゆっくり呼吸し、1時間に1回くらい何かします。" },
-  { v: "0.25", label: "のんびり", desc: "のんびり: 30分に1回くらい何かします。" },
-  { v: "0.5", label: "普通", desc: "普通: 20分に1回くらい何かします。" },
-  { v: "0.75", label: "活発", desc: "活発: 呼吸が速く、10分ごとに何かします。" },
-  { v: "1", label: "ハイテンション", desc: "ハイテンション: 跳ね回って、数分ごとに何かします。" }
-];
-function mEnergySel(x){
-  var best = "0.5", bd = 9;
-  M_ENERGY.forEach(function(e){
-    var d = Math.abs(Number(e.v) - Number(x));
-    if (d < bd) { bd = d; best = e.v; }
-  });
-  return best;
-}
-function mBrightNote(mode){
-  if (mode === "auto") return "部屋の明るさに合わせて、アプリが自動で調整します。暗い所では暗く、明るい所では明るく。";
-  if (mode === "manual") return "下のスライダーで決めた明るさに固定します。";
-  return "端末の明るさ設定に従います。端末に明るさの自動調整があれば、それが効きます。";
-}
-function mSensDesc(v, phrase){
-  if (v === "LOW") return '近距離ではっきりした "' + phrase + '" が必要です。誤作動が一番少ないです。';
-  if (v === "MEDIUM") return "部屋の向こうからでも聞き取ります。フレーズ全体をはっきり言う必要があります。既定におすすめです。";
-  return "一番起きやすいです。小さな声や遠くの声、最後の単語だけでも反応します。誤作動は一番多いです。";
-}
-
-function museBuildHtml(s){
-  var h = '<p class="note" id="ms-action-msg"></p>';
-  /* 接続・ペアリング */
-  h += mSec("接続");
-  h += '<label>この Echo Show は ' + mEsc(s.bleName) + '（' + mEsc(s.nodeId) + '）です</label>';
-  if (s.paired) {
-    h += '<label style="color:#9fd8c9">ペアリング済み ✓ <span id="ms-link-text">' + mEsc(s.linkText) + '</span></label>';
-    h += '<div class="row">' + mAct("reconnect", "再接続") +
-      '<button type="button" data-mact="unpairAsk" data-mtarget="ms-pair-msg">ペアリング解除</button></div>';
-    h += '<div class="row"><button type="button" id="ms-show-pair">トークンとペアリング…</button></div>';
-  }
-  h += '<p class="note" id="ms-pair-msg"></p>';
-  h += '<div id="ms-pairbox"' + (s.paired ? ' style="display:none"' : '') + '>';
-  h += mSec("1 · SDKトークン");
-  if (s.hasToken) h += '<label style="color:#9fd8c9">保存済み ✓ 下で差し替えられます</label>';
-  else h += '<label>gadgets.muse.ai → Account → SDK tokens で取得して、ここに貼ってください</label>';
-  h += '<div class="row">' + mAct("openTokenPage", "トークンの取得ページを開く（gadgets.muse.ai）") + '</div>';
-  h += mNote("開いたページで Account → SDK tokens を選ぶと、トークンを発行してコピーできます。コピーしたら、この画面に戻って下の欄に貼ってください。");
-  h += mText("token", "SDKトークン", "", "mgst_…");
-  h += mSaveRow("token");
-  h += mSec("2 · Muse アプリとペアリング");
-  h += '<label id="ms-pair-help">' + mEsc(s.pairHelp) + '</label>';
-  h += '<p class="note" id="ms-ble-detail">' + mEsc(s.bleDetail) + '</p>';
-  h += '<div class="row">';
-  if (s.ble === "ADVERTISING" || s.ble === "CONNECTED") {
-    h += mAct("cancelPair", "ペアリングを止める");
-  } else if (s.bleSupported) {
-    h += '<button type="button" data-mact="pair" data-mtarget="ms-pair-msg"' +
-      (s.hasToken ? '' : ' disabled style="opacity:.45"') + '>' + (s.paired ? "もう一度ペアリング" : "ペアリング開始") + '</button>';
-  }
-  h += '</div></div>';
-  /* ペアリング情報の受け渡し */
-  h += mSec("ペアリング情報の受け渡し");
-  h += mNote("Bluetooth でペアリングできない端末へ、ペアリング済みの端末から情報を移すための機能です。");
-  h += '<p class="note" id="ms-handoff-state">' + (s.pairingFiles && s.pairingFiles.length
-    ? "この端末にはペアリング情報があります（" + mEsc(s.pairingFiles.join("、")) + "）。"
-    : "この端末にはまだペアリング情報がありません。") + '</p>';
-  h += '<div class="row">' +
-    mAct("exportPairing", "ペアリング情報を書き出す", "ms-handoff-msg") +
-    mAct("qrSendPairing", "QRコードで送る", "ms-handoff-msg") + '</div>';
-  h += '<div class="row">' + mAct("qrReceivePairing", "QRコードでペアリング情報を受け取る") + '</div>';
-  h += '<p class="note" id="ms-handoff-msg"></p>';
-  /* 画面での名前 */
-  h += mSec("画面での名前");
-  h += mNote("画面であなたの Muse を何と呼ぶか。Muse 自身も設定できます（display.set_profile）。");
-  h += mText("museName", "名前", s.museName);
-  h += mSaveRow("museName");
-  /* ノートPC連携 */
-  h += mSec("ノートPC連携");
-  h += mNote(s.hasLaptopToken
-    ? "設定済み ✓  Muse がノートPCのショートカットを実行できます。"
-    : "Muse が Sofa のコーディングモードで使うノートPCのショートカットを実行できるようにします。ノートPCの ~/.config/sofa-laptop-companion/token のトークンを貼ってください。");
-  h += mText("laptopHost", "ホスト:ポート", s.laptopHost);
-  h += mText("laptopToken", "トークン", "");
-  h += mSaveRow("laptop");
-  /* クイックアクション */
-  h += mSec("クイックアクション");
-  h += mNote("ホーム画面のボタンです。各ボタンは " + s.museName + " にお願いを送ります。" + s.museName + " 側からも変更できます。");
-  h += '<div class="grows">';
-  s.quickActions.forEach(function(a, i){
-    h += '<div class="grow"><input data-qa-label="' + i + '" value="' + mEsc(a.label) +
-      '" placeholder="ボタン" style="flex:0 0 130px"><input data-qa-prompt="' + i + '" value="' +
-      mEsc(a.prompt) + '" placeholder="お願い"></div>';
-  });
-  h += '</div>';
-  h += '<div class="row"><button type="button" data-msave="quickActions">保存</button>' +
-    '<button type="button" data-mqa-reset="1">既定に戻す</button></div><p class="note" id="ms-msg-quickActions"></p>';
-  /* 時計の文字盤 */
-  h += mSec("時計の文字盤");
-  h += mChoices("clockFace", s.clockFaces, s.clockFace);
-  /* フォトフレーム */
-  h += mSec("フォトフレーム");
-  h += mNote(s.photoCount === 0
-    ? "まだ写真がありません。ノートPCの「Pictures/Echo Frame」に画像を入れると（Syncthing が 15分以内に運んできます）、または " + s.museName + " が追加できます（frame.add）。"
-    : "写真 " + s.photoCount + " 枚。Echo がこの時間だけ何もなければ始まり、タップで終わります。ノートPCの「Pictures/Echo Frame」フォルダの新しい画像は自動で届きます。");
-  h += '<label>スライドショー時計</label>';
-  h += mChoices("frameClock", s.frameClocks, s.frameClock);
-  h += '<div class="row">' + mAct("syncPhotos", "今すぐ写真を同期", "ms-sync-msg") + '</div>';
-  h += '<p class="note" id="ms-sync-msg"></p>';
-  h += '<label>何もなければ始まるまでの時間</label>';
-  h += mChoices("frameDelayMin",
-    [{v:"0",label:"オフ"},{v:"2",label:"2分"},{v:"5",label:"5分"},{v:"15",label:"15分"},{v:"30",label:"30分"}],
-    String(s.frameDelayMin));
-  /* 音声 */
-  h += mSec("音声");
-  h += '<p class="note" id="ms-voice-status">' + mEsc(s.voiceStatus) + '</p>';
-  h += '<label>読み上げエンジン</label>';
-  h += mChoices("ttsEngine", s.ttsEngineOptions, s.ttsEngine);
-  h += mNote("読み上げは端末の音声合成（システムの声）で行います。自動は、日本語の音声があるときだけ読み上げます。");
-  if (!s.systemJapanese) {
-    h += mNote("この端末には日本語の読み上げ音声がありません。このままでは Muse の返事は字幕だけで、声は出ません。読み上げるには、端末に日本語の音声合成（TTS）アプリをインストールしてください。");
-  }
-  h += '<label>読み上げの声</label>';
-  if (s.ttsVoices && s.ttsVoices.length > 1) {
-    h += mChoices("ttsVoice", s.ttsVoices, s.ttsVoice);
-  } else {
-    h += mNote("音声エンジンの準備ができてから、声を選べます（今は自動）。");
-  }
-  h += '<label>読み上げの速さ</label>';
-  h += mChoices("ttsRate",
-    [{v:"0.75",label:"0.75倍"},{v:"1",label:"1.0倍（普通）"},{v:"1.25",label:"1.25倍"},{v:"1.5",label:"1.5倍"}],
-    String(s.ttsRate));
-  h += '<label>システムの声の速さ</label>';
-  h += mChoices("ttsRateSystem",
-    [{v:"0.75",label:"0.75倍"},{v:"1",label:"1.0倍（普通）"},{v:"1.25",label:"1.25倍"},{v:"1.5",label:"1.5倍"}],
-    String(s.ttsRateSystem));
-  h += '<label>読み上げの声の高さ</label>';
-  h += mChoices("ttsPitch",
-    [{v:"0.5",label:"0.5倍（低い）"},{v:"0.75",label:"0.75倍"},{v:"1",label:"1.0倍（普通）"},{v:"1.25",label:"1.25倍"},{v:"1.5",label:"1.5倍（高い）"}],
-    String(s.ttsPitch));
-  h += '<label>声の雰囲気プリセット</label>';
-  h += mChoices("voiceMood", s.voiceMoodOptions, s.voiceMood);
-  h += mNote("速さと高さをまとめて変えます。あとから上の速さ・高さで細かく調整もできます。");
-  h += '<label>文の間の間</label>';
-  h += mChoices("ttsSentencePauseMs",
-    [{v:"0",label:"なし"},{v:"300",label:"短い（0.3秒）"},{v:"600",label:"普通（0.6秒）"},{v:"1000",label:"長い（1秒）"}],
-    String(s.ttsSentencePauseMs));
-  h += '<div class="row">' + mAct("testSpeak", "試しに読み上げる", "ms-test-msg") + '</div>';
-  h += '<p class="note" id="ms-test-msg"></p>';
-  /* 静止 */
-  h += mSec("静止");
-  h += '<p class="note" id="ms-still-line">' + mEsc(s.stillOn
-    ? s.stillText
-    : s.blobCalled + " と友だちは、待機中に呼吸したり漂ったりそわそわします。しばらく止める:") + '</p>';
-  h += mChoices("stillMin",
-    [{v:"0",label:"オフ"},{v:"30",label:"30分"},{v:"60",label:"1時間"},{v:"120",label:"2時間"},{v:"-1",label:"自分でオフにするまで"}],
-    s.stillOn ? "" : "0");
-  /* 元気 */
-  h += mSec(s.blobCalled + "の元気");
-  h += mChoices("blobEnergy", M_ENERGY, mEnergySel(s.blobEnergy));
-  var eSel = mOptFind(M_ENERGY, mEnergySel(s.blobEnergy));
-  h += '<p class="note" id="ms-energy-note">' + mEsc(eSel ? eSel.desc : "") + '</p>';
-  /* ウェイクワードの感度 */
-  h += mSec("ウェイクワードの感度");
-  h += mChoices("wakeSensitivity", s.wakeSensitivities, s.wakeSensitivity);
-  h += '<p class="note" id="ms-sens-note">' + mEsc(mSensDesc(s.wakeSensitivity, s.wakePhrase)) + '</p>';
-  /* ウェイクワード */
-  h += mSec("ウェイクワード");
-  h += mChoices("wakePhrase", s.wakePresets.map(function(p){ return { v: p, label: '"' + p + '"' }; }), s.wakePhrase);
-  h += mNote(s.wakeModel
-    ? "フレーズを言ってから話しかけてください。話し終わると送信されます。認識は Echo 上でオフラインで行います。"
-    : "オフライン音声モデルがまだ Echo に入っていません。");
-  h += mWakeModelHtml(s);
-  h += '<p class="note" id="ms-wakelisten"' + (s.wakeListenText ? '' : ' style="display:none"') + '>' + mEsc(s.wakeListenText || "") + '</p>';
-  h += mNote("フレーズは自由に変えられますが、Vosk日本語モデルの語彙に無い単語は検出できません。「ミューズ」だけでも使えますが、会話やテレビの音で誤作動しやすくなります。");
-  h += mText("wakePhraseText", "フレーズ", s.wakePhrase);
-  h += mToggle("wakeEnabled", "ウェイクワードを有効にする", "", s.wakeEnabled);
-  h += '<div class="row"><button type="button" data-msave="wakePhrase">このフレーズを使う</button></div>';
-  h += '<p class="note" id="ms-wake-msg"></p>';
-  h += mText("wakePhrase2Text", "フレーズ2（任意）", s.wakePhrase2);
-  h += mNote("2つ目のフレーズも登録できます。どちらを言っても反応します。空欄にすると1つだけになります。");
-  h += '<div class="row"><button type="button" data-msave="wakePhrase2">フレーズ2を使う</button></div>';
-  h += mToggle("wakeAutoSensitivity", "感度を自動で合わせる", "起動してしばらく経つと、部屋の静かさに合わせて感度を自動で選びます（静かな部屋では敏感に、騒がしい部屋では厳しめに）", s.wakeAutoSensitivity);
-  h += mToggle("wakeLowMemory", "省メモリモード", "メモリの少ない端末向けに、聞き取りのメモリ使用を抑えます。再開した直後の反応が少し遅くなります", s.wakeLowMemory);
-  /* 音声の文字起こし */
-  h += mSec("音声の文字起こし");
-  h += mNote(s.senseVoiceModel
-    ? "話した声は、この端末の中で日本語の文字に変えてから送ります。Meta のサーバーでの文字起こしは通らないので、日本語が英語に化けません。"
-    : "音声モデル（SenseVoice）がまだ入っていません。入れるまでは、話した声は今まで通り音声のまま送られます。");
-  h += mSenseVoiceHtml(s);
-  h += mToggle("transcribeOnDevice", "端末で文字起こしする", "オフにすると速さ優先になり、声は今まで通り音声のまま送ります。この端末だけの設定です", s.transcribeOnDevice);
-  h += mToggle("reduceAnimations", "画面の切り替えアニメーションを減らす", "オンにすると画面の切り替えがアニメーションなしになります。動きが重いときにどうぞ。この端末だけの設定です", s.reduceAnimations);
-  /* 動作 */
-  h += mSec("動作");
-  h += mToggle("speakReplies", "Muse の返事を読み上げる", "読み上げエンジンが必要です（例: F-Droid の RHVoice）", s.speakReplies);
-  h += '<label>字幕の大きさ</label>';
-  h += mChoices("captionSize",
-    [{v:"0.85",label:"小"},{v:"1",label:"中"},{v:"1.3",label:"大"}],
-    String(s.captionSize));
-  h += mToggle("comeToFront", "前面に出る", "Muse が何か表示したら他のアプリより前に出て、1分何もなければ戻ります", s.comeToFront);
-  h += '<label>画面の明るさ</label>';
-  h += mChoices("brightnessMode", s.brightnessModes || [], s.brightnessMode);
-  h += '<p class="note" id="ms-bright-note">' + mEsc(mBrightNote(s.brightnessMode)) + '</p>';
-  h += '<div class="row" id="ms-bright-slider"' + (s.brightnessMode === "manual" ? '' : ' style="display:none"') + '>' +
-    '<input type="range" min="5" max="100" step="1" value="' + (s.brightnessLevel || 50) + '" data-mrange="brightnessLevel" style="flex:1;accent-color:#2e7d68">' +
-    '<span id="ms-bright-pct" style="min-width:3.4em;text-align:right">' + (s.brightnessLevel || 50) + '%</span></div>';
-  h += mToggle("guestMode", "ゲストモード", "予定・メモ・履歴・リマインダーを4時間隠します（上の目のボタンでも同じ）", s.guestOn);
-  h += mToggle("laptopNotifications", "ノートPCの通知", "ノートPCの通知を小さく表示します（おやすみ時間とゲストモードでは表示しません）", s.laptopNotifications);
-  if (s.laptopNotifications) {
-    if (!s.laptopApps.length) h += mNote("ノートPCが通知を送るとアプリがここに表示されます。不要なものはオフにしてください。");
-    s.laptopApps.forEach(function(a){
-      h += '<label style="display:flex;gap:8px;align-items:center;font-size:13.5px;opacity:1">' +
-        '<input type="checkbox" data-mtoggle="laptopApp" data-app="' + mEsc(a.name) + '"' +
-        (a.on ? ' checked' : '') + ' style="width:auto;margin:0"> ' + mEsc(a.name) + '</label>';
-    });
-  }
-  h += mNote("Change all of this from the laptop too: open http://" + s.hubHost + "/settings");
-  h += mToggle("returnToFront", "前面を保つ", "他のアプリ（やうっかりタップ）で画面が変わっても、1分で戻ります", s.returnToFront);
-  h += mToggle("followUp", "続けて聞き取り", s.museName + " が答えた後、数秒間はウェイクワードなしで返事を聞き取ります", s.followUp);
-  h += mToggle("showMuseInitiated", s.museName + " からのメッセージ", "リマインダーのように " + s.museName + " が自分から送るものを表示して読み上げます", s.showMuseInitiated);
-  h += mToggle("showServerPill", "サーバー状態の表示", "接続表示の隣に Latitude の状態を表示します", s.showServerPill);
-  h += mToggle("showGadgetAlerts", "ガジェット通知", "他のガジェット（サーバー）からのメッセージと " + s.museName + " の答えを知らせます", s.showGadgetAlerts);
-  h += mToggle("bargeIn", "読み上げ中の割り込み", "読み上げ中に「ストップ」や呼びかけで止めて、そのまま聞き取りを始めます", s.bargeIn);
-  h += mToggle("ttsAutoVolume", "周囲の騒がしさで音量を自動調整", "静かな部屋では読み上げを少し小さくし、騒がしい部屋では通常の音量にします", s.ttsAutoVolume);
-  h += '<label>タイマーとアラームの音量</label>';
-  h += mChoices("timerVolume",
-    [{v:"0.25",label:"25%"},{v:"0.5",label:"50%"},{v:"0.75",label:"75%"},{v:"1",label:"100%"}],
-    String(s.timerVolume));
-  h += mToggle("timerCountdownVoice", "タイマーの最後を声でカウントダウン", "タイマーが終わる3秒前から「三、二、一」と声で数えます（おやすみ時間中は数えません）", s.timerCountdownVoice);
-  /* 天気の場所 */
-  h += mSec("天気の場所");
-  h += mPrefPick(s.weatherLat, s.weatherLon);
-  h += mSaveRow("weather");
-  /* アップデート */
-  h += mSec("アップデート");
-  h += mToggle("autoUpdate", "自動更新", "新しいミューズホームが公開されたら、起動時と6時間ごとに確認して知らせます。インストールのたびに Android が確認します", s.autoUpdate);
-  h += mNote("新しいビルドは GitHub のミューズホームのリリース、または Latitude の echo-hub から来ます。これはバージョン " + s.versionName + " です。");
-  h += mText("hubHost", "echo-hub", s.hubHost);
-  h += '<div class="row"><button type="button" data-msave="hubCheck">今すぐ確認</button>' +
-    (s.pendingUpdate ? mAct("installUpdate", "インストール", "ms-update-msg") : '') + '</div>';
-  h += '<p class="note" id="ms-update-msg">' +
-    (s.pendingUpdate ? "新しいバージョン " + mEsc(s.pendingUpdate) + " があります。" : '') + '</p>';
-  /* バックアップ */
-  h += mSec("バックアップ");
-  if (s.lastBackupMs) {
-    var bd = new Date(s.lastBackupMs);
-    h += mNote("毎晩 Latitude にバックアップしています。最終: " + (bd.getMonth() + 1) + "月" + bd.getDate() +
-      "日（" + "日月火水木金土"[bd.getDay()] + "）" + bd.getHours() + ":" + ("0" + bd.getMinutes()).slice(-2));
-  } else {
-    h += mNote("設定・ペアリング・メモなどを毎晩（午前3時ごろ）Latitude にバックアップします。まだバックアップがありません。");
-  }
-  h += '<div class="row">' + mAct("backupNow", "今すぐバックアップ", "ms-backup-msg") +
-    '<button type="button" data-mact="restoreAsk">バックアップから復元…</button></div>';
-  h += '<div id="ms-restore-confirm" style="display:none">' +
-    mNote("この Echo の設定・ペアリング・メモを、Latitude の最新バックアップで置き換えますか？アプリが再起動します。") +
-    '<div class="row">' + mAct("restoreBackup", "復元", "ms-backup-msg") +
-    '<button type="button" data-mact="restoreCancel">キャンセル</button></div></div>';
-  h += '<p class="note" id="ms-backup-msg"></p>';
-  h += '<label>設定の自動書き出し</label>';
-  h += mChoices("autoExportFreq", s.autoExportFreqOptions, s.autoExportFreq);
-  h += '<label>自動書き出しの保持件数</label>';
-  h += mChoices("autoExportKeep",
-    [{v:"3",label:"3件"},{v:"5",label:"5件"},{v:"10",label:"10件"},{v:"20",label:"20件"}],
-    String(s.autoExportKeep));
-  h += mToggle("autoRestartWeekly", "週に1回の自動再起動", "おやすみ時間中に、1週間以上動いていたら自動で再起動します", s.autoRestartWeekly);
-  h += mNote(s.autoExportFolderSet
-    ? (s.autoExportLastMs ? "前回の自動書き出し: " + new Date(s.autoExportLastMs).toLocaleString("ja-JP") : "保存先フォルダは設定済みです。")
-    : "保存先フォルダはネイティブ設定（ミューズエコー画面の設定）の「自動書き出し」で選んでください。");
-  /* テーマ・背景 */
-  h += mSec("テーマ");
-  h += mChoices("theme", s.themes, s.theme);
-  h += mSec("背景");
-  h += mChoices("background", s.backgrounds, s.background);
-  h += '<p class="note" id="ms-bg-blurb">' + mEsc(s.backgroundBlurb) + '</p>';
-  if (s.theme === "LAPTOP_COLOURS" || s.background === "LAPTOP_WALLPAPER") {
-    h += mNote("ノートPCは muse-echo リポジトリの tools/desktop-sync でこれらを送ります（そこの install.sh）。");
-  }
-  /* ページ */
-  h += mSec("ページ");
-  h += mNote("時計からスワイプして行くページです。↑ ↓ で並び替え、オフにすると隠れます。");
-  s.pages.forEach(function(pg, i){
-    h += '<div class="nset-row"><span style="flex:none;width:2em">' + (i + 1) + '.</span>' +
-      '<span style="flex:1">' + mEsc(pg.label) + '</span>' +
-      '<button type="button" data-mpage-up="' + mEsc(pg.name) + '"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
-      '<button type="button" data-mpage-down="' + mEsc(pg.name) + '"' + (i === s.pages.length - 1 ? ' disabled' : '') + '>↓</button>' +
-      '<label style="margin:0;display:flex;align-items:center;gap:4px;font-size:12.5px">' +
-      '<input type="checkbox" data-mpage-vis="' + mEsc(pg.name) + '"' + (pg.hidden ? '' : ' checked') +
-      ' style="width:auto;margin:0">表示</label></div>';
-  });
-  /* ホームと部屋 */
-  h += mSec("ホームと部屋");
-  h += mText("blobName", s.blobName ? "名前" : "ブロブの名前", s.blobName);
-  h += mSaveRow("blobName");
-  if (!s.blobName) h += mNote("空のままだと、" + s.museName + " がそのうち名前を決めます。");
-  h += mToggle("roomSense", "部屋の明るさ感知", "夜に電気が消えると Echo が眠ります。朝に電気がつくと " + s.blobCalled + " が起きます。", s.roomSense);
-  h += mToggle("blobRoom", s.blobCalled + "の部屋", "週を重ねて集めたものが、後ろに薄く描かれます", s.blobRoom);
-  h += mToggle("blobFriend", "友だちの訪問", "友だちがおしゃべりやゲーム、昼寝に立ち寄ります", s.blobFriend);
-  h += mToggle("laptopBreak", "ノートPCの休憩", "ノートPCを2時間使うと声かけ、夜更けには切り上げのヒント", s.laptopBreak);
-  h += mToggle("warmEvenings", "夕方の暖色", "日没から日の出まで画面が少し暖かい色になります", s.warmEvenings);
-  h += mToggle("dayNightLook", "昼と夜の見た目", "明るい部屋では軽やかに、暗い部屋では深くまぶしさ控えめに（光センサーから）", s.dayNightLook);
-  h += mToggle("ambience", "雰囲気", "昼は薄い塵、夕方はホタル、冬は雪", s.ambience);
-  h += mToggle("weatherAccents", "天気の色", "雨では青く、晴れでは金色に、雪では冷たい白にアクセントが寄ります", s.weatherAccents);
-  h += mToggle("thinkingCue", "考え中の合図音", "返事を待っている間に短い音で知らせます（おやすみ時間は鳴りません）", s.thinkingCue);
-  h += mToggle("errorCue", "エラーの合図音", "エラーが記録されたときに短い音で知らせます（おやすみ時間は鳴りません）", s.errorCue);
-  h += mToggle("pairingCue", "ペアリング完了の合図音", "ペアリングが終わったときに音で知らせます（おやすみ時間は鳴りません）", s.pairingCue);
-  h += mToggle("bedtimeHint", "就寝リマインダー", "普段電気が消える時間を覚え、それよりずっと遅くまで起きていると声をかけます", s.bedtimeHint);
-  h += mNote("おかえり機能: ノートPCの設定ページ（http://" + s.hubHost + "/settings）でスマホを選んでください。");
-  /* 健康リマインダー */
-  h += mSec("健康リマインダー");
-  h += mToggle("wellnessWater", "水を飲む", "1時間ごと", s.wellnessWater);
-  h += mToggle("wellnessStretch", "立って伸びをする", "50分ごと", s.wellnessStretch);
-  h += mToggle("wellnessEyes", "目を休める", "20分ごと（20秒間、遠くを見る）", s.wellnessEyes);
-  h += mNote(s.wellnessStart + "時から " + s.wellnessEnd + "時まで。" + s.blobCalled + " からの吹き出しのみで、読み上げません。");
-  h += mChoices("wellnessStart",
-    [{v:"8",label:"8 時から"},{v:"9",label:"9 時から"},{v:"10",label:"10 時から"},{v:"12",label:"12 時から"}],
-    String(s.wellnessStart));
-  h += mChoices("wellnessEnd",
-    [{v:"17",label:"17 時まで"},{v:"19",label:"19 時まで"},{v:"21",label:"21 時まで"},{v:"23",label:"23 時まで"}],
-    String(s.wellnessEnd));
-  /* 夜間画面 */
-  h += mSec("夜間画面");
-  h += mChoices("nightScene", s.nightScenes, s.nightScene);
-  h += '<p class="note" id="ms-night-blurb">' + mEsc(s.nightBlurb) + '。夜に画面が眠っている間の表示です。タップで起きます。</p>';
-  /* おやすみ時間 */
-  h += mSec("おやすみ時間");
-  h += mNote("ウェイクワードなし、読み上げなし、画面は暗く、タイマーの音は小さく。アラームは鳴ります。");
-  h += mText("quietStart", "開始", s.quietStart);
-  h += mText("quietEnd", "終了", s.quietEnd);
-  h += mText("quietStartWeekend", "週末の開始", s.quietStartWeekend);
-  h += mText("quietEndWeekend", "週末の終了", s.quietEndWeekend);
-  h += mNote("週末（土・日）は別の時間にできます。空欄なら平日と同じです。上の「保存」で一緒に保存されます。");
-  h += mSaveRow("quietTimes");
-  h += mToggle("quietEnabled", "おやすみ時間を有効にする", "", s.quietEnabled);
-  h += mToggle("quietDim", "おやすみ時間中は画面を暗くする", "おやすみ時間に入ると画面の明るさを約15%に下げ、終わると元の明るさに戻します", s.quietDim);
-  h += '<label>おやすみ時間中、何も操作がなければ画面をオフにするまでの時間:</label>';
-  h += mChoices("nightOffMin",
-    [{v:"0",label:"しない（暗くするだけ）"},{v:"2",label:"2分"},{v:"5",label:"5分"},{v:"15",label:"15分"}],
-    String(s.nightOffMin));
-  /* ログ */
-  h += mSec("ログ");
-  h += '<div id="ms-log" style="font-family:monospace;font-size:11.5px;line-height:1.6;opacity:.85;white-space:pre-wrap;word-break:break-all">' +
-    s.log.map(mEsc).join("<br>") + '</div>';
-  return h;
-}
-
-/* ウェイクワードモデルのブロック（状態・進み具合・ダウンロードボタン）。
-   ミューズ設定の「ウェイクワード」節と、初回設定のモデルステップで共用する。
-   要素の id と data-mact は両方で同じで、ポーリングとクリック処理も共用。 */
-function mWakeModelHtml(s){
-  var h = '<p class="note" id="ms-wakemodel-status">モデル：' + (s.wakeModel ? "あり" : "なし") + '</p>';
-  if (s.wakeModelDownloading) {
-    h += '<p class="note" id="ms-wakemodel-p1">ダウンロード中… ' + (s.wakeModelProgress || 0) + '%</p>';
-    h += '<p class="note" id="ms-wakemodel-p2">' + mEsc(s.wakeModelDetail || "") + '</p>';
-    h += '<div class="row"><button type="button" data-mact="cancelWakeModel">ダウンロードを中止</button></div>';
-  } else {
-    h += '<div class="row">' + mAct("downloadWakeModel",
-      s.wakeModel ? "モデルを入れ直す（約48MB）" : "モデルをダウンロード（約48MB）", "ms-wakemodel-msg") + '</div>';
-  }
-  h += '<p class="note" id="ms-wakemodel-msg"></p>';
-  return h;
-}
-/* 音声の文字起こしモデル（SenseVoice）のブロック。mWakeModelHtml と同じ共用。 */
-function mSenseVoiceHtml(s){
-  var h = '<p class="note" id="ms-sensevoice-status">モデル：' + (s.senseVoiceModel ? "あり" : "なし") + '</p>';
-  if (s.senseVoiceDownloading) {
-    h += '<p class="note" id="ms-sensevoice-p1">ダウンロード中… ' + (s.senseVoiceProgress || 0) + '%</p>';
-    h += '<p class="note" id="ms-sensevoice-p2">' + mEsc(s.senseVoiceDetail || "") + '</p>';
-    h += '<div class="row"><button type="button" data-mact="cancelSenseVoice">ダウンロードを中止</button></div>';
-  } else {
-    h += '<div class="row">' + mAct("downloadSenseVoice",
-      s.senseVoiceModel ? "モデルを入れ直す（約239MB）" : "モデルをダウンロード（約239MB）", "ms-sensevoice-msg") + '</div>';
-  }
-  h += '<p class="note" id="ms-sensevoice-msg"></p>';
-  return h;
-}
-/* 初回設定のモデルステップの内容（モデル2件だけ）。描き方は "models" の間だけ
-   museRender がこちらを使う。ダウンロードは任意で、「次へ」で進んでも裏で続く
-   （ダウンロード自体はネイティブ側のスコープで走るため、この画面を閉じても止まらない）。 */
-var museRenderMode = "full";
-function museModelsBuildHtml(s){
-  var h = "";
-  h += mNote("この端末で使う音声モデルです。今のうちにダウンロードしておくと、設定が終わってすぐ使えます。あとからミューズエコーの設定でもダウンロードできます。");
-  h += mSec("ウェイクワードモデル");
-  h += mNote("「" + (s.wakePhrase || "") + "」などの呼びかけを聞き取るためのモデル（約48MB）です。これがないと呼びかけでは反応できません。認識は端末の中でオフラインで行います。");
-  h += mWakeModelHtml(s);
-  h += mSec("音声の文字起こしモデル");
-  h += mNote("話した声を、この端末の中で日本語の文字に変えるためのモデル（SenseVoice、約239MB）です。入れるまでは、話した声は音声のまま送られます。");
-  h += mSenseVoiceHtml(s);
-  h += mNote("ダウンロードの途中で「次へ」を押しても、ダウンロードは止まらず裏で続きます。");
-  return h;
-}
-
-function museRender(){
-  var box = document.getElementById("muse-settings");
-  if (!box) return;
-  if (!mBridgeOk()) {
-    box.innerHTML = '<p class="note">この画面は統合版アプリでのみ使えます。</p>';
-    return;
-  }
-  var s = museFetch();
-  if (!s) {
-    box.innerHTML = '<p class="note">読み込めませんでした。</p>';
-    return;
-  }
-  museState = s;
-  box.innerHTML = museRenderMode === "models" ? museModelsBuildHtml(s) : museBuildHtml(s);
-}
-
-function mInput(key){
-  return document.querySelector('[data-mtext="' + key + '"]');
-}
-function mMsg(key, msg){
-  mSetText("ms-msg-" + key, msg || "保存しました");
-}
-
-var museBoxEl = document.getElementById("muse-settings");
-museBoxEl.addEventListener("click", function(ev){
-  var t = ev.target;
-  if (!t || !t.getAttribute) return;
-  /* ページの並び替え */
-  var up = t.getAttribute("data-mpage-up"), down = t.getAttribute("data-mpage-down");
-  if (up || down) {
-    MuseBridge.setMuseSetting("pageMove",
-      JSON.stringify({ name: up || down, dir: up ? -1 : 1 }));
-    museRender();
-    return;
-  }
-  if (t.id === "ms-show-pair") {
-    var pb = document.getElementById("ms-pairbox");
-    if (pb) pb.style.display = (pb.style.display === "none") ? "" : "none";
-    return;
-  }
-  if (t.getAttribute("data-mtext") === "weatherPref") { prefPickOpen(t); return; }
-  if (t.getAttribute("data-mqa-reset")) {
-    if (museState) {
-      museState.qaDefaults.forEach(function(a, i){
-        var l = document.querySelector('[data-qa-label="' + i + '"]');
-        var p = document.querySelector('[data-qa-prompt="' + i + '"]');
-        if (l) l.value = a.label;
-        if (p) p.value = a.prompt;
-      });
-      mSetText("ms-msg-quickActions", "既定に戻しました。保存すると確定します");
-    }
-    return;
-  }
-  /* 選択肢 */
-  var row = t.parentNode;
-  if (t.tagName === "BUTTON" && row && row.getAttribute && row.getAttribute("data-mchoices")) {
-    var key = row.getAttribute("data-mchoices");
-    var v = t.getAttribute("data-v");
-    var msg = MuseBridge.setMuseSetting(key, v);
-    var btns = row.querySelectorAll("button");
-    for (var i = 0; i < btns.length; i++) btns[i].classList.toggle("sel", btns[i] === t);
-    if (key === "wakeSensitivity") mSetText("ms-sens-note", mSensDesc(v, mInput("wakePhraseText") ? mInput("wakePhraseText").value : ""));
-    if (key === "wakePhrase") { var wi = mInput("wakePhraseText"); if (wi) wi.value = v; if (msg) mSetText("ms-wake-msg", msg); }
-    if (key === "background") { var bo = museState && mOptFind(museState.backgrounds, v); if (bo) mSetText("ms-bg-blurb", bo.blurb); }
-    if (key === "nightScene") { var no = museState && mOptFind(museState.nightScenes, v); if (no) mSetText("ms-night-blurb", no.blurb + "。夜に画面が眠っている間の表示です。タップで起きます。"); }
-    if (key === "blobEnergy") { var eo = mOptFind(M_ENERGY, v); if (eo) mSetText("ms-energy-note", eo.desc); }
-    if (key === "brightnessMode") {
-      mSetText("ms-bright-note", mBrightNote(v));
-      var bsl = document.getElementById("ms-bright-slider");
-      if (bsl) bsl.style.display = (v === "manual") ? "" : "none";
-    }
-    if (key === "stillMin") setTimeout(musePollOnce, 400);
-    return;
-  }
-  /* 保存ボタン */
-  var saveKey = t.getAttribute("data-msave");
-  if (saveKey) {
-    var msg2 = "";
-    if (saveKey === "token") {
-      msg2 = MuseBridge.setMuseSetting("token", mInput("token").value);
-      if (msg2 === "保存しました") { mInput("token").value = ""; setTimeout(museRender, 400); }
-      mMsg("token", msg2);
-    } else if (saveKey === "museName") {
-      mMsg("museName", MuseBridge.setMuseSetting("museName", mInput("museName").value));
-    } else if (saveKey === "blobName") {
-      mMsg("blobName", MuseBridge.setMuseSetting("blobName", mInput("blobName").value));
-    } else if (saveKey === "laptop") {
-      mMsg("laptop", MuseBridge.setMuseSetting("laptop", JSON.stringify({
-        host: mInput("laptopHost").value, token: mInput("laptopToken").value })));
-      mInput("laptopToken").value = "";
-    } else if (saveKey === "quickActions") {
-      var list = [];
-      for (var qi = 0; qi < 4; qi++) {
-        list.push({
-          label: document.querySelector('[data-qa-label="' + qi + '"]').value,
-          prompt: document.querySelector('[data-qa-prompt="' + qi + '"]').value });
-      }
-      mMsg("quickActions", MuseBridge.setMuseSetting("quickActions", JSON.stringify(list)));
-    } else if (saveKey === "weather") {
-      var _pv = PREFS[prefPickIndex(document.querySelector('[data-mtext="weatherPref"]'))] || PREFS[12];
-      mMsg("weather", MuseBridge.setMuseSetting("weather", JSON.stringify({
-        lat: String(_pv[1]), lon: String(_pv[2]) })));
-      /* ダッシュボード側のストアにも同じ場所を書く（天気ブロックと設定行が待たずに追いつく） */
-      store.lat = String(_pv[1]); store.lon = String(_pv[2]); store.pref = _pv[0]; save(); loadWeather();
-    } else if (saveKey === "quietTimes") {
-      mMsg("quietTimes", MuseBridge.setMuseSetting("quietTimes", JSON.stringify({
-        start: mInput("quietStart").value, end: mInput("quietEnd").value,
-        startWeekend: mInput("quietStartWeekend").value, endWeekend: mInput("quietEndWeekend").value })));
-    } else if (saveKey === "hubCheck") {
-      MuseBridge.setMuseSetting("hubHost", mInput("hubHost").value);
-      mSetText("ms-update-msg", "確認中…");
-      mSetText("ms-update-msg", MuseBridge.museAction("checkUpdate", ""));
-      setTimeout(museRender, 400);
-    } else if (saveKey === "wakePhrase") {
-      var wm = MuseBridge.setMuseSetting("wakePhrase", mInput("wakePhraseText").value);
-      mSetText("ms-wake-msg", wm || "保存しました");
-    } else if (saveKey === "wakePhrase2") {
-      var wm2 = MuseBridge.setMuseSetting("wakePhrase2", mInput("wakePhrase2Text").value);
-      mSetText("ms-wake-msg", wm2 || "保存しました");
-    }
-    return;
-  }
-  /* アクション */
-  var act = t.getAttribute("data-mact");
-  if (act) {
-    if (act === "unpairAsk") {
-      t.textContent = "本当に解除する";
-      t.setAttribute("data-mact", "unpair");
-      return;
-    }
-    if (act === "restoreAsk") {
-      var rc = document.getElementById("ms-restore-confirm");
-      if (rc) rc.style.display = "";
-      return;
-    }
-    if (act === "restoreCancel") {
-      var rc2 = document.getElementById("ms-restore-confirm");
-      if (rc2) rc2.style.display = "none";
-      return;
-    }
-    var arg = "";
-    var target = t.getAttribute("data-mtarget");
-    if (target) mSetText(target, "…");
-    var res = MuseBridge.museAction(act, arg);
-    if (target) mSetText(target, res);
-    if (act === "pair" || act === "cancelPair" || act === "unpair" || act === "reconnect") {
-      setTimeout(museRender, 700);
-    }
-    return;
-  }
-});
-museBoxEl.addEventListener("change", function(ev){
-  var t = ev.target;
-  if (!t || !t.getAttribute) return;
-  var rk = t.getAttribute("data-mrange");
-  if (rk) {
-    MuseBridge.setMuseSetting(rk, t.value);
-    return;
-  }
-  var vis = t.getAttribute("data-mpage-vis");
-  if (vis) {
-    MuseBridge.setMuseSetting("pageHidden",
-      JSON.stringify({ name: vis, hidden: !t.checked }));
-    return;
-  }
-  var key = t.getAttribute("data-mtoggle");
-  if (!key) return;
-  if (key === "guestMode") {
-    MuseBridge.setMuseSetting("guestMode", t.checked ? "4" : "0");
-  } else if (key === "laptopApp") {
-    MuseBridge.setMuseSetting("laptopApp",
-      JSON.stringify({ app: t.getAttribute("data-app"), on: t.checked }));
-  } else if (key === "wakeEnabled") {
-    var wm = MuseBridge.setMuseSetting("wakeEnabled", t.checked ? "1" : "0");
-    if (wm) mSetText("ms-wake-msg", wm);
-  } else {
-    MuseBridge.setMuseSetting(key, t.checked ? "1" : "0");
-  }
-});
-/* スライダーの％表示だけはドラッグ中にその場で追随させる（保存は change で） */
-museBoxEl.addEventListener("input", function(ev){
-  var t = ev.target;
-  if (!t || !t.getAttribute) return;
-  if (t.getAttribute("data-mrange") === "brightnessLevel") mSetText("ms-bright-pct", t.value + "%");
-});
-
-/* 状態表示だけを定期更新（入力中の欄は壊さない） */
-function musePollOnce(){
-  if (!museState) return;
-  var s = museFetch(true); /* 状態ポーリングは最新を取り、キャッシュも更新する */
-  if (!s) return;
-  if (s.wakeModelMessage) museWakeMsg = s.wakeModelMessage;
-  if (s.senseVoiceMessage) museSenseMsg = s.senseVoiceMessage;
-  if (s.paired !== museState.paired || s.hasToken !== museState.hasToken ||
-      (s.pendingUpdate || "") !== (museState.pendingUpdate || "") ||
-      s.wakeModel !== museState.wakeModel ||
-      !!s.wakeModelDownloading !== !!museState.wakeModelDownloading ||
-      s.senseVoiceModel !== museState.senseVoiceModel ||
-      s.transcribeOnDevice !== museState.transcribeOnDevice ||
-      s.reduceAnimations !== museState.reduceAnimations ||
-      !!s.senseVoiceDownloading !== !!museState.senseVoiceDownloading) {
-    var ae = document.activeElement;
-    if (!(ae && museBoxEl.contains(ae) && ae.tagName === "INPUT")) {
-      museRender();
-      if (museWakeMsg) { mSetText("ms-wakemodel-msg", museWakeMsg); museWakeMsg = ""; }
-      if (museSenseMsg) { mSetText("ms-sensevoice-msg", museSenseMsg); museSenseMsg = ""; }
-    }
-    return;
-  }
-  museState = s;
-  mSetText("ms-link-text", s.linkText);
-  mSetText("ms-ble-detail", s.bleDetail);
-  mSetText("ms-voice-status", s.voiceStatus);
-  if (s.actionMessage) mSetText("ms-action-msg", s.actionMessage);
-  if (s.pairingExportMessage) mSetText("ms-handoff-msg", s.pairingExportMessage);
-  if (document.getElementById("ms-wakemodel-p1")) {
-    mSetText("ms-wakemodel-p1", "ダウンロード中… " + (s.wakeModelProgress || 0) + "%");
-    mSetText("ms-wakemodel-p2", s.wakeModelDetail || "");
-  }
-  if (museWakeMsg) { mSetText("ms-wakemodel-msg", museWakeMsg); museWakeMsg = ""; }
-  if (document.getElementById("ms-sensevoice-p1")) {
-    mSetText("ms-sensevoice-p1", "ダウンロード中… " + (s.senseVoiceProgress || 0) + "%");
-    mSetText("ms-sensevoice-p2", s.senseVoiceDetail || "");
-  }
-  if (museSenseMsg) { mSetText("ms-sensevoice-msg", museSenseMsg); museSenseMsg = ""; }
-  var wl = document.getElementById("ms-wakelisten");
-  if (wl) {
-    wl.textContent = s.wakeListenText || "";
-    wl.style.display = s.wakeListenText ? "" : "none";
-  }
-  var log = document.getElementById("ms-log");
-  if (log) log.innerHTML = s.log.map(mEsc).join("<br>");
-}
-/* ===== 初回設定（統合版の初回起動フェーズ0） =====
-   ネイティブが window.__openMuseFirstRun() を呼ぶと、設定パネルを
-   ミューズエコー設定だけの初回モードで開く。見出しは「ミューズエコーの設定」、
-   タブ列（ホーム/音楽/ラジオ/聞き取り/ミューズエコー）は出さない。
-   下の「保存して閉じる」「閉じる」は通常の保存処理ではなく初回の閉じ処理に
-   横取りされる。閉じ処理はパネルを閉じず、その場でモデルのステップへ
-   姿を変え、MuseBridge.onFirstRunMuseClosed() でネイティブへ知らせる
-   （パネルを閉じてから次のステップが開くまでの間にホーム画面が
-   一瞬見えてしまう問題への対処）。 */
-var museFirstRun = false;
-window.__openMuseFirstRun = function(){
-  if (museFirstRun || window.__museFirstRunDone) return "done";
-  var panel = document.getElementById("panel");
-  var gear = document.getElementById("gear");
-  if (!panel || !gear || typeof showSetTab !== "function") return "wait";
-  /* ページ自身の初回ウィザードが前面に出ていたら退ける（順番はミューズ設定が先） */
-  var wiz = document.getElementById("wizard");
-  if (wiz && wiz.classList.contains("on")) closeWizard();
-  gear.click();
-  museFirstRun = true;
-  window.__museFirstRunDone = true;
-  var h2 = panel.getElementsByTagName("h2")[0];
-  if (h2) h2.textContent = "ミューズエコーの設定";
-  var tabs = document.getElementById("set-tabs");
-  if (tabs) tabs.style.display = "none";
-  var wz = document.getElementById("btn-wizard");
-  if (wz) wz.style.display = "none";
-  showSetTab("muse");
-  if (window.__setupCoverGone) __setupCoverGone();
+/* ===== 初回設定（ダッシュボードのみ） =====
+   ネイティブの初回フローから呼ばれる入口。設定パネルを開き、
+   開けたら "done" を返す（コア側のスタブが設定パートを読み込む
+   までは "loading" を返し、ネイティブは "done" が返るまで呼び
+   直す）。パネルを閉じると btn-close のハンドラが
+   MuseBridge.onDashboardConfigured を呼び、ネイティブ側で
+   初回フローが完了する。 */
+window.__openDashboardFirstRun = function(){
+  if (window.__dashboardFirstRunDone) return "done";
+  try { closeWizard(); } catch (e) {}
+  document.getElementById("gear").click();
+  window.__dashboardFirstRunDone = true;
+  if (window.__setupCoverGone) window.__setupCoverGone();
   return "done";
 };
-/* 「保存して閉じる」用: 入力欄に残っている未保存の値を、通常の保存と同じ経路で書き込む */
-function museCommitPending(){
-  if (!museState || !mBridgeOk()) return;
-  var v;
-  var tk = mInput("token");
-  if (tk && tk.value.trim()) MuseBridge.setMuseSetting("token", tk.value);
-  v = mInput("museName");
-  if (v && v.value !== museState.museName) MuseBridge.setMuseSetting("museName", v.value);
-  v = mInput("blobName");
-  if (v && v.value !== museState.blobName) MuseBridge.setMuseSetting("blobName", v.value);
-  var lh = mInput("laptopHost"), lt = mInput("laptopToken");
-  if ((lh && lh.value !== museState.laptopHost) || (lt && lt.value.trim())) {
-    MuseBridge.setMuseSetting("laptop", JSON.stringify({
-      host: lh ? lh.value : "", token: lt ? lt.value : "" }));
-  }
-  var _ps2 = document.querySelector('[data-mtext="weatherPref"]');
-  if (_ps2) {
-    var _pv2 = PREFS[prefPickIndex(_ps2)] || PREFS[12];
-    if (String(_pv2[1]) !== museState.weatherLat || String(_pv2[2]) !== museState.weatherLon) {
-      MuseBridge.setMuseSetting("weather", JSON.stringify({
-        lat: String(_pv2[1]), lon: String(_pv2[2]) }));
-    }
-  }
-  var qs = mInput("quietStart"), qe = mInput("quietEnd");
-  var qsw = mInput("quietStartWeekend"), qew = mInput("quietEndWeekend");
-  if ((qs && qs.value !== museState.quietStart) || (qe && qe.value !== museState.quietEnd) ||
-      (qsw && qsw.value !== (museState.quietStartWeekend || "")) ||
-      (qew && qew.value !== (museState.quietEndWeekend || ""))) {
-    MuseBridge.setMuseSetting("quietTimes", JSON.stringify({
-      start: qs ? qs.value : "", end: qe ? qe.value : "",
-      startWeekend: qsw ? qsw.value : "", endWeekend: qew ? qew.value : "" }));
-  }
-  v = mInput("wakePhraseText");
-  if (v && v.value !== museState.wakePhrase) MuseBridge.setMuseSetting("wakePhrase", v.value);
-  v = mInput("wakePhrase2Text");
-  if (v && v.value !== (museState.wakePhrase2 || "")) MuseBridge.setMuseSetting("wakePhrase2", v.value);
-  v = mInput("hubHost");
-  if (v && v.value !== museState.hubHost) MuseBridge.setMuseSetting("hubHost", v.value);
-  var qaList = [], qaDirty = false, qaOk = true;
-  for (var qi = 0; qi < 4; qi++) {
-    var ql = document.querySelector('[data-qa-label="' + qi + '"]');
-    var qp = document.querySelector('[data-qa-prompt="' + qi + '"]');
-    if (!ql || !qp) { qaOk = false; break; }
-    qaList.push({ label: ql.value, prompt: qp.value });
-    var cur = (museState.quickActions || [])[qi] || {};
-    if (ql.value !== (cur.label || "") || qp.value !== (cur.prompt || "")) qaDirty = true;
-  }
-  if (qaOk && qaDirty) MuseBridge.setMuseSetting("quickActions", JSON.stringify(qaList));
-}
-function museFirstRunClose(save){
-  if (save) museCommitPending();
-  museFirstRun = false;
-  if (window.MuseBridge && MuseBridge.onFirstRunMuseClosed) MuseBridge.onFirstRunMuseClosed();
-  /* パネルは閉じず、その場でモデルのステップへ姿を変える（ホームが
-     一瞬見える問題への対処）。タブ列とウィザードボタンは初回モードの
-     まま隠れているので触らない。パネルは開いたままなので startWake()
-     もしない。ネイティブのモデルステップ入口（__openModelsFirstRun）
-     は、ここで __modelsFirstRunDone を立てておくので即 "done" を返す。 */
-  var panel = document.getElementById("panel");
-  museRenderMode = "models";
-  var h2 = panel.getElementsByTagName("h2")[0];
-  if (h2) h2.textContent = "モデルのダウンロード";
-  var sv = document.getElementById("btn-save");
-  if (sv) { sv.setAttribute("data-models-label", sv.textContent); sv.textContent = "次へ"; }
-  modelsFirstRun = true;
-  window.__modelsFirstRunDone = true;
-  showSetTab("muse");
-}
-/* ===== 初回設定（統合版の初回起動フェーズ1: モデルのダウンロード） =====
-   ペアリング設定の次、ダッシュボード設定の前に、ネイティブが
-   window.__openModelsFirstRun() を呼ぶと、同じ設定パネルを
-   モデル2件だけのステップとして開く。見出しは「モデルのダウンロード」、
-   タブ列は出さない。下のボタンは「次へ」（旧「保存して閉じる」）と
-   「閉じる」で、どちらでも次へ進む（ダウンロードは任意）。
-   閉じ処理はパネルを閉じず、その場で通常のダッシュボード設定へ
-   姿を変え、MuseBridge.onFirstRunModelsClosed() でネイティブへ知らせる
-   （パネルを閉じてから開き直すまでの間にホーム画面が一瞬見えて
-   しまう問題への対処。ネイティブは続けて⚙を押し直すが、開いている
-   パネルへの⚙操作は開く方向にしか働かないので無害）。
-   ダウンロードはネイティブ側のスコープで走るので、このステップを
-   閉じても止まらない。状態はミューズ設定と同じポーリングで追える。 */
-var modelsFirstRun = false;
-window.__openModelsFirstRun = function(){
-  if (modelsFirstRun || window.__modelsFirstRunDone) return "done";
-  var panel = document.getElementById("panel");
-  var gear = document.getElementById("gear");
-  if (!panel || !gear || typeof showSetTab !== "function") return "wait";
-  /* ページ自身の初回ウィザードが前面に出ていたら退ける（順番はモデルのステップが先） */
-  var wiz = document.getElementById("wizard");
-  if (wiz && wiz.classList.contains("on")) closeWizard();
-  museRenderMode = "models";
-  gear.click();
-  modelsFirstRun = true;
-  window.__modelsFirstRunDone = true;
-  var h2 = panel.getElementsByTagName("h2")[0];
-  if (h2) h2.textContent = "モデルのダウンロード";
-  var tabs = document.getElementById("set-tabs");
-  if (tabs) tabs.style.display = "none";
-  var wz = document.getElementById("btn-wizard");
-  if (wz) wz.style.display = "none";
-  var sv = document.getElementById("btn-save");
-  if (sv) { sv.setAttribute("data-models-label", sv.textContent); sv.textContent = "次へ"; }
-  showSetTab("muse");
-  if (window.__setupCoverGone) __setupCoverGone();
-  return "done";
-};
-function modelsFirstRunClose(){
-  modelsFirstRun = false;
-  if (window.MuseBridge && MuseBridge.onFirstRunModelsClosed) MuseBridge.onFirstRunModelsClosed();
-  /* パネルは閉じず、その場で通常のダッシュボード設定へ姿を変える
-     （ホームが一瞬見える問題への対処）。パネルは開いたままなので
-     startWake() はしない（最終的に設定を閉じるときに通常の閉じ
-     処理が再開する）。 */
-  museRenderMode = "full";
-  var panel = document.getElementById("panel");
-  var h2 = panel.getElementsByTagName("h2")[0];
-  if (h2) h2.textContent = "設定";
-  var tabs = document.getElementById("set-tabs");
-  if (tabs) tabs.style.display = "";
-  var wz = document.getElementById("btn-wizard");
-  if (wz) wz.style.display = "";
-  var sv = document.getElementById("btn-save");
-  if (sv && sv.getAttribute("data-models-label")) {
-    sv.textContent = sv.getAttribute("data-models-label");
-    sv.removeAttribute("data-models-label");
-  }
-  showSetTab("home");
-}
-/* 初回モードの間だけ、パネル下の2ボタンを本来の処理より先に横取りする */
-document.getElementById("panel").addEventListener("click", function(ev){
-  var id = ev.target && ev.target.id;
-  if (id !== "btn-save" && id !== "btn-close") return;
-  if (modelsFirstRun) {
-    ev.stopPropagation();
-    ev.preventDefault();
-    modelsFirstRunClose();
-    return;
-  }
-  if (!museFirstRun) return;
-  ev.stopPropagation();
-  ev.preventDefault();
-  museFirstRunClose(id === "btn-save");
-}, true);
+
 /*__ENDPART__*/
 </script>
 </body>

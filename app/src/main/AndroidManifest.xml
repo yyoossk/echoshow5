@@ -5,73 +5,34 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Pairing-info transfer: the paired phone scans the receiving device's QR code. -->
-    <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Over-the-air updates from the Latitude's echo-hub (Android still asks before installing). -->
+    <!-- Over-the-air updates from GitHub (Android still asks before installing). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Lets the service bring the activity to the front when Muse shows something.
-         Grant with: adb shell appops set com.rusty.museecho SYSTEM_ALERT_WINDOW allow -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <uses-permission android:name="android.permission.WRITE_SETTINGS"
-        tools:ignore="ProtectedPermissions" />
-
-    <!-- Shared model folder (round-5 lightweighting, see SharedModels):
-         the two Muse apps keep ONE copy of the wake-word and
-         SenseVoice models in /sdcard/MuseEchoModels. The legacy
-         permissions cover Android 11 and below directly (the Echo);
-         MANAGE_EXTERNAL_STORAGE is the all-files-access declaration
-         newer Android requires for a raw shared path — where the
-         platform doesn't grant it, the apps fall back to their
-         private copies, exactly as before. -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
-
-    <!-- BLE pairing: install-time permissions up to Android 11 (the Echo's LineageOS 18). -->
-    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
-
-    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
-    <uses-feature android:name="android.hardware.microphone" android:required="false" />
-    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
-
-    <!-- Android 11+ package visibility: without this, no TTS engine is visible. -->
-    <queries>
-        <intent>
-            <action android:name="android.intent.action.TTS_SERVICE" />
-        </intent>
-        <!-- Sofa, which Muse can switch between modes. -->
-        <package android:name="com.rusty.sofa" />
-    </queries>
+    <!-- Weekly alarm: exact bookings so the alarm rings at the set
+         minute even in doze. USE_EXACT_ALARM is granted automatically
+         to alarm apps on Android 13+; SCHEDULE_EXACT_ALARM covers
+         Android 12 (where the user grants it in settings — the
+         scheduler falls back to an inexact booking without it). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
     <!-- largeHeap stays OFF (reviewed for the round-2 lightweighting):
-         the big memory in this app is native — sherpa-onnx/onnxruntime
-         (SenseVoice, in the :stt process) and Vosk allocate off-heap —
-         so a larger Java heap would not help the recogniser at all;
-         it would only let the Java side hold more before collecting. -->
+         the big memory in this app is the dashboard WebView's
+         renderer, which lives in its own process — a larger Java
+         heap would only let the Java side hold more before
+         collecting. -->
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:largeHeap="false"
-        android:requestLegacyExternalStorage="true"
         android:supportsRtl="true"
         android:theme="@style/Theme.MuseEcho"
         android:usesCleartextTraffic="true">
-        <!-- Plain HTTP is needed on the LAN: the Roku's ECP API (port 8060), the
-             laptop companion, and http:// images and radio streams. -->
+        <!-- Plain HTTP is needed on the LAN: the phone-upload server
+             is loopback, and radio streams and http:// images come
+             from the open internet. -->
 
         <activity
             android:name=".MainActivity"
@@ -83,31 +44,18 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 
-        <service
-            android:name=".gadget.GadgetService"
-            android:exported="false"
-            android:foregroundServiceType="connectedDevice|microphone" />
-
-        <!-- On-device transcription (SenseVoice) in its own process:
-             the recogniser's memory and any native crash land there,
-             not in the main app process (see SttService). -->
-        <service
-            android:name=".gadget.SttService"
-            android:exported="false"
-            android:process=":stt" />
-
-        <!-- Scheduled settings export, run by the OS job scheduler
-             so its wakeups batch with the system's (see ExportJob). -->
-        <service
-            android:name=".integrations.ExportJobService"
-            android:exported="false"
-            android:permission="android.permission.BIND_JOB_SERVICE" />
-
         <receiver
-            android:name=".integrations.InstallResultReceiver"
+            android:name=".update.InstallResultReceiver"
+            android:exported="false" />
+
+        <!-- The weekly alarm's firing entry (AlarmManager booking). -->
+        <receiver
+            android:name=".alarm.AlarmReceiver"
             android:exported="false" />
 
         <!-- AndroidX Startup audit (round-11 lightweighting, item 2):
@@ -119,9 +67,9 @@
              ProcessLifecycleInitializer and
              ProfileInstallerInitializer are KEPT deliberately:
              lifecycle-runtime is a direct dependency whose
-             ProcessLifecycleOwner other AndroidX parts (CameraX
-             included) may consult, and ProfileInstaller's baseline
-             profiles are this slow CPU's cheapest startup win. -->
+             ProcessLifecycleOwner other AndroidX parts may consult,
+             and ProfileInstaller's baseline profiles are this slow
+             CPU's cheapest startup win. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
@@ -138,7 +86,6 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="com.rusty.museecho.KEEPALIVE" />
             </intent-filter>
         </receiver>
     </application>

@@ -62,7 +62,6 @@ updateNpTrack();
 }
 if(!playing)document.getElementById("np-elapsed").textContent="";
 renderNowPlaying();
-refreshWakeGate();
 }
 function togglePlay(item){
 var key=item.kind+":"+item.idx;

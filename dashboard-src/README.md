@@ -17,9 +17,9 @@ In the source, part regions inside the main `<script>` are delimited
 by marker comments `/*__PART__:<name>__*/` … `/*__ENDPART__*/`;
 everything else is the core. The core owns the deferred loader
 (`loadPart`/`loadParts`), facade stubs for the part entry points,
-and every native bridge entry point (`show`, `__museLive`,
+and every native bridge entry point (`show`, `__alarmRing`,
 `__setDashActive`, `__setScreenOff`, `pauseAllPlayers`,
-`audioPlayingNow`, the first-run openers as stubs). Note the source
+the first-run opener `__openDashboardFirstRun` as a stub). Note the source
 file opened directly will not defer anything (the markers are just
 comments there and the loader has no part files to fetch in that
 layout beyond what the generated assets provide) — always test the

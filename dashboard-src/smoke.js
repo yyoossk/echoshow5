@@ -12,27 +12,21 @@
  *     for a location whose bottom tile row falls off-screen it emits
  *     12 images (6 tiles × 2 layers) instead of 18, and for the
  *     default location (all rows visible) the full 18;
- *   - the listen wave bars animate via transform, not height — round 4;
  *   - the deferred first-paint init (afterFirstPaint) actually runs
  *     the staged initial loads — round 4;
- *   - the first-run model-download step (__openModelsFirstRun) opens
- *     the settings panel in its models-only mode with both model
- *     download buttons wired to the bridge, and closing it through
- *     the panel's bottom buttons reports onFirstRunModelsClosed
- *     exactly once and morphs the panel in place back to the normal
- *     settings (it no longer closes, so the home cannot flash) —
- *     first-run models step.
- *   - the first-run muse step likewise morphs in place into the
- *     models step (panel keeps .on across both transitions, both
- *     bridge close notifications fire exactly once each), and the
- *     first-launch cover (#setupcover) is shown while setup is
- *     unfinished, removed when the first-run panel opens, and never
- *     shown once setup is done — first-run flow fixes.
- *   - the live conversation state (__museLive) renders its state
- *     label (listening / transcribing / sending / waiting) and the
- *     audio-fallback reason on the home, music and radio screens
- *     from the moment recording starts, and stays hidden on the
- *     listen screen — live state display.
+ *   - the first-run step (__openDashboardFirstRun) opens the
+ *     settings panel and closing it reports onDashboardConfigured
+ *     exactly once, and the first-launch cover (#setupcover) is
+ *     shown while setup is unfinished, removed when the first-run
+ *     panel opens, and never shown once setup is done — first-run
+ *     flow (dashboard-only since the muse-echo removal).
+ *   - the pager has exactly 4 entries (dash/music/radio/alarm), the
+ *     alarm screen builds its 7 weekday rows from the AlarmBridge
+ *     state and writes edits back through it, the ringing overlay
+ *     (__alarmRing) shows and its stop button reaches the bridge,
+ *     and neither the core nor the settings part references any
+ *     removed bridge surface (muse settings, live captions, the
+ *     listen screen, the mic button) — muse-echo removal + alarm.
  *   - the weather hi/lo row's children cannot shrink (flex:none)
  *     and keep a wide gap, so the two temperatures can no longer be
  *     squeezed into each other — weather arrow overlap fix 2.
@@ -43,9 +37,8 @@
  *     (and the JSON parser) untouched — round 6;
  *   - round 7: parseNewsAsync matches parseNews (worker fallback in
  *     jsdom), the music library windows long lists to 30 rows with
- *     spacers, muse settings are cached in-page until a bridge write
- *     or panel reopen, and __setScreenOff stops scheduler jobs
- *     (except the clock) until the screen returns.
+ *     spacers, and __setScreenOff stops scheduler jobs (except the
+ *     clock) until the screen returns.
  *   - round 8: radar reloads reuse the same tile elements (19), the
  *     equalizer starts fully stopped while silent (20), the only
  *     keyframes animate transform and no transition moves layout
@@ -61,12 +54,9 @@
  *     resumes when the user navigates back (14).
  *   - round 11: music and radio initialisation is deferred until the
  *     screens are first opened (radioEnsureInit / musicEnsureInit,
- *     mirroring radar) and works identically on first open (11);
- *     the mic-state bridge poll is gone — the button re-reads the
- *     bridge when the dash is shown — while the muse-settings poll
- *     is retained for native-originated changes (12); and the clock
- *     job's deadline always lands on a minute boundary, including
- *     after a run (13).
+ *     mirroring radar) and works identically on first open (11); and
+ *     the clock job's deadline always lands on a minute boundary,
+ *     including after a run (13).
  *   - round 12: the per-screen scripts (part-radar/radio/music/
  *     settings.js, sitting next to the page) are NOT loaded or parsed
  *     at page load — part-resident functions are absent and no part
@@ -125,19 +115,6 @@ const RADAR_FIXTURE = JSON.stringify({
   radar: { past: [{ time: 1700000000, path: "/v2/radar/1700000000" }] },
 });
 
-const MUSE_FIXTURE = {
-  wakePhrase: "ねえ ミューズ",
-  wakeModel: false, wakeModelDownloading: false, wakeModelProgress: 0, wakeModelDetail: "",
-  senseVoiceModel: false, senseVoiceDownloading: false, senseVoiceProgress: 0, senseVoiceDetail: "",
-  micOff: false,
-  /* Array-shaped fields the full muse-settings render iterates;
-     the real bridge always returns them. */
-  quickActions: [], log: [], pairingFiles: [], wakePresets: [], laptopApps: [], pages: [],
-  backgrounds: [], themes: [], clockFaces: [], frameClocks: [], nightScenes: [],
-  ttsVoices: [], ttsEngineOptions: [], voiceMoodOptions: [], autoExportFreqOptions: [],
-  wakeSensitivities: [], weatherAccents: [], brightnessModes: [],
-};
-
 function makeDom(storeJson, withBridge, extraStore, bridgeExtra) {
   const errors = [];
   const dom = new JSDOM(html, {
@@ -151,26 +128,34 @@ function makeDom(storeJson, withBridge, extraStore, bridgeExtra) {
         for (const k of Object.keys(extraStore)) window.localStorage.setItem(k, extraStore[k]);
       }
       if (withBridge) {
-        window.__smokeActions = [];
-        window.__smokeModelsClosed = false;
-        window.__smokeModelsClosedCount = 0;
-        window.__smokeMuseClosedCount = 0;
-        window.__smokeSettingsReads = 0;
+        window.__smokeConfiguredCount = 0;
         window.MuseBridge = {
-          getMuseSettings: () => { window.__smokeSettingsReads++; return JSON.stringify(MUSE_FIXTURE); },
-          getAllMuseSettings: () => { window.__smokeSettingsReads++; return JSON.stringify(MUSE_FIXTURE); },
-          setMuseSetting: () => "",
-          museAction: (a) => { window.__smokeActions.push(a); return ""; },
-          micOff: () => false,
-          getLiveCaptions: () => "{}",
-          onScreen: () => {},
-          onAudioPlaying: () => {},
-          onDashboardConfigured: () => {},
-          onFirstRunMuseClosed: () => { window.__smokeMuseClosedCount++; },
-          onFirstRunModelsClosed: () => { window.__smokeModelsClosed = true; window.__smokeModelsClosedCount++; },
-          openMuse: () => {},
+          setupPhase: () => 2,
+          onDashboardConfigured: () => { window.__smokeConfiguredCount++; },
         };
         if (bridgeExtra) Object.assign(window.MuseBridge, bridgeExtra);
+        /* Alarm fixture: Monday on at 7:00, everything else off at
+           7:00. Writes are recorded and applied to the fixture so a
+           re-read sees them, like the native store. */
+        window.__smokeAlarmState = { days: [
+          { on: true, hour: 7, minute: 0 },
+          { on: false, hour: 7, minute: 0 },
+          { on: false, hour: 7, minute: 0 },
+          { on: false, hour: 7, minute: 0 },
+          { on: false, hour: 7, minute: 0 },
+          { on: false, hour: 7, minute: 0 },
+          { on: false, hour: 7, minute: 0 },
+        ] };
+        window.__smokeAlarmWrites = [];
+        window.__smokeStopRingingCount = 0;
+        window.AlarmBridge = {
+          getAlarmState: () => JSON.stringify(window.__smokeAlarmState),
+          setDay: (i, on, hour, minute) => {
+            window.__smokeAlarmWrites.push([i, on, hour, minute]);
+            window.__smokeAlarmState.days[i] = { on, hour, minute };
+          },
+          stopRinging: () => { window.__smokeStopRingingCount++; },
+        };
       }
       window.fetch = (url) => {
         const u = String(url);
@@ -216,9 +201,9 @@ async function until(fn, timeoutMs) {
     }
     assert(typeof w.buildStations === "undefined", "radio-resident buildStations is absent at page load (round 12-1)");
     assert(typeof w.fpRender === "undefined", "music-resident fpRender is absent at page load (round 12-1)");
-    assert(typeof w.museBuildHtml === "undefined", "settings-resident museBuildHtml is absent at page load (round 12-1)");
+    assert(typeof w.saveSettingsFromPanel === "undefined", "settings-resident saveSettingsFromPanel is absent at page load (round 12-1)");
     assert(typeof w.qrcode === "undefined", "qrcode library is deferred with the music part (round 12-1)");
-    assert(typeof w.show === "function" && typeof w.__museLive === "function" &&
+    assert(typeof w.show === "function" && typeof w.__alarmRing === "function" &&
       typeof w.pauseAllPlayers === "function" && typeof w.__setDashActive === "function",
       "native bridge entry points stay in the core (round 12-1)");
     for (const name of ["radar", "radio", "music", "settings"]) {
@@ -270,10 +255,9 @@ async function until(fn, timeoutMs) {
     const { dom } = makeDom("{}");
     const w = dom.window;
     await sleep(300);
-    for (const fn of ["show", "tick", "loadWeather", "loadNews", "parseNews", "parseNewsAsync", "newsWorkerMain", "setScreenOff", "loadRadar", "openRadar", "waveLoop", "afterFirstPaint", "pauseAllPlayers", "schedEvery", "eqSync", "shapeWeather", "shapeWeatherAsync", "weatherWorkerMain", "fit", "addPreconnects", "condHeadersFor", "condStore", "condFetch", "radarEnsureInit"]) {
+    for (const fn of ["show", "tick", "loadWeather", "loadNews", "parseNews", "parseNewsAsync", "newsWorkerMain", "setScreenOff", "loadRadar", "openRadar", "afterFirstPaint", "pauseAllPlayers", "schedEvery", "eqSync", "shapeWeather", "shapeWeatherAsync", "weatherWorkerMain", "fit", "addPreconnects", "condHeadersFor", "condStore", "condFetch", "radarEnsureInit"]) {
       assert(typeof w[fn] === "function", "window." + fn + " is a function");
     }
-    assert(typeof w.__museLive === "function", "window.__museLive is a function");
 
     // Round 6: the station grid is not built at page load.
     assert(w.document.getElementById("mgrid").children.length === 0, "station grid is empty at page load (lazy)");
@@ -306,13 +290,6 @@ async function until(fn, timeoutMs) {
     assert(html.includes("content-visibility:auto"), "content-visibility:auto is in the page CSS (round 7-15)");
     assert(html.includes("contain-intrinsic-size:auto 68px"), "station cards carry a contain-intrinsic-size (round 7-15)");
     assert(html.includes('decoding="async"'), "images carry decoding=async hints (round 7-20)");
-
-    // Wave bars: transform, not height.
-    const bar = w.document.querySelector("#wave i");
-    assert(!!bar, "wave bars exist");
-    w.waveLoop(0);
-    assert(bar && bar.style.transform.indexOf("scaleY(") === 0, "waveLoop sets transform scaleY (got '" + (bar && bar.style.transform) + "')");
-    assert(bar && bar.style.height === "", "waveLoop no longer sets height");
 
     // Radar at the default location (Tokyo): the TOP tile row is
     // entirely above the viewport there, so 6 of 9 tiles load
@@ -424,69 +401,6 @@ async function until(fn, timeoutMs) {
     dom.window.close();
   }
 
-  // --- first-run model-download step (bridge stubbed) ---
-  {
-    const { dom } = makeDom("{}", true);
-    const w = dom.window;
-    await sleep(300);
-    assert(typeof w.__openModelsFirstRun === "function", "window.__openModelsFirstRun is a function");
-    // Round 12: the core stub loads the settings part first and the
-    // native side retries until "done" — mirror that contract here.
-    let modelsRet = "";
-    for (let i = 0; i < 50 && modelsRet !== "done"; i++) { modelsRet = w.__openModelsFirstRun(); if (modelsRet !== "done") await sleep(100); }
-    assert(modelsRet === "done", "__openModelsFirstRun returns done (after the settings part loads)");
-    const panel = w.document.getElementById("panel");
-    assert(panel.classList.contains("on"), "models step opens the settings panel");
-    const h2 = panel.getElementsByTagName("h2")[0];
-    assert(h2 && h2.textContent === "モデルのダウンロード", "models step heading is モデルのダウンロード (got '" + (h2 && h2.textContent) + "')");
-    assert(w.document.getElementById("set-tabs").style.display === "none", "models step hides the tab row");
-    const box = w.document.getElementById("muse-settings");
-    assert(box.innerHTML.includes('data-mact="downloadWakeModel"'), "models step shows the wake-model download button");
-    assert(box.innerHTML.includes('data-mact="downloadSenseVoice"'), "models step shows the SenseVoice download button");
-    assert((box.innerHTML.match(/モデル：なし/g) || []).length === 2, "models step shows both models as not downloaded");
-    const saveBtn = w.document.getElementById("btn-save");
-    assert(saveBtn.textContent === "次へ", "models step relabels the primary button to 次へ (got '" + saveBtn.textContent + "')");
-    box.querySelector('[data-mact="downloadWakeModel"]').click();
-    box.querySelector('[data-mact="downloadSenseVoice"]').click();
-    assert(w.__smokeActions.includes("downloadWakeModel"), "wake download button reaches the bridge");
-    assert(w.__smokeActions.includes("downloadSenseVoice"), "SenseVoice download button reaches the bridge");
-    saveBtn.click();
-    assert(w.__smokeModelsClosed === true, "closing the models step reports onFirstRunModelsClosed");
-    assert(w.__smokeModelsClosedCount === 1, "onFirstRunModelsClosed fires exactly once");
-    assert(panel.classList.contains("on"), "models step close morphs in place: the panel stays open as the normal settings (no home flash)");
-    assert(h2.textContent === "設定", "models step close restores the panel heading");
-    assert(saveBtn.textContent === "保存して閉じる", "models step close restores the primary button label");
-    assert(w.document.getElementById("set-tabs").style.display === "", "models step close shows the tab row again");
-    dom.window.close();
-  }
-
-  // --- first-run chain: the muse step morphs into the models step ---
-  {
-    const { dom } = makeDom("{}", true);
-    const w = dom.window;
-    await sleep(300);
-    let museRet = "";
-    for (let i = 0; i < 50 && museRet !== "done"; i++) { museRet = w.__openMuseFirstRun(); if (museRet !== "done") await sleep(100); }
-    assert(museRet === "done", "__openMuseFirstRun returns done (after the settings part loads)");
-    const panel = w.document.getElementById("panel");
-    const h2 = panel.getElementsByTagName("h2")[0];
-    assert(panel.classList.contains("on"), "muse first-run step opens the settings panel");
-    assert(h2 && h2.textContent === "ミューズエコーの設定", "muse first-run heading is ミューズエコーの設定 (got '" + (h2 && h2.textContent) + "')");
-    const saveBtn = w.document.getElementById("btn-save");
-    w.document.getElementById("btn-close").click();
-    assert(w.__smokeMuseClosedCount === 1, "closing the muse step reports onFirstRunMuseClosed exactly once");
-    assert(panel.classList.contains("on"), "muse step close morphs in place: the panel stays open (no home flash)");
-    assert(h2.textContent === "モデルのダウンロード", "muse step close turns the panel into the models step");
-    assert(saveBtn.textContent === "次へ", "the morphed models step relabels the primary button to 次へ");
-    assert(w.__openModelsFirstRun() === "done", "the models entry point is already done after the morph");
-    saveBtn.click();
-    assert(w.__smokeModelsClosedCount === 1, "closing the morphed models step reports onFirstRunModelsClosed exactly once");
-    assert(panel.classList.contains("on"), "models step close morphs in place: the panel stays open as the normal settings");
-    assert(h2.textContent === "設定", "the first-run chain ends on the normal settings heading");
-    assert(saveBtn.textContent === "保存して閉じる", "the first-run chain restores the primary button label");
-    dom.window.close();
-  }
-
   // --- first-launch cover: hides the home until the panel opens ---
   {
     const { dom } = makeDom("{}", true, null, { setupPhase: () => 0 });
@@ -494,9 +408,9 @@ async function until(fn, timeoutMs) {
     await sleep(300);
     const cover = w.document.getElementById("setupcover");
     assert(cover && cover.style.display !== "none", "setup cover is shown at boot while setup is unfinished");
-    let museRet = "";
-    for (let i = 0; i < 50 && museRet !== "done"; i++) { museRet = w.__openMuseFirstRun(); if (museRet !== "done") await sleep(100); }
-    assert(museRet === "done", "the first-run panel opens under the cover scenario");
+    let dashRet = "";
+    for (let i = 0; i < 50 && dashRet !== "done"; i++) { dashRet = w.__openDashboardFirstRun(); if (dashRet !== "done") await sleep(100); }
+    assert(dashRet === "done", "the first-run panel opens under the cover scenario");
     assert(cover.style.display === "none", "setup cover is removed when the first-run panel opens");
     dom.window.close();
   }
@@ -506,42 +420,6 @@ async function until(fn, timeoutMs) {
     await sleep(300);
     const cover = w.document.getElementById("setupcover");
     assert(cover && cover.style.display === "none", "setup cover is never shown once setup is done");
-    dom.window.close();
-  }
-
-  // --- live conversation state on the dash / music / radio screens ---
-  {
-    const { dom } = makeDom("{}", true);
-    const w = dom.window;
-    await sleep(300);
-    const box = w.document.getElementById("capbox");
-    const state = w.document.getElementById("cap-state");
-    w.show("dash");
-    w.__museLive({ talk: "LISTENING", heard: "", reply: "", speaking: false, transcribing: false, audioFallback: "" });
-    assert(box.style.display !== "none", "caption box shows on the home screen from the moment recording starts");
-    assert(state.textContent === "聞き取り中…", "home screen shows 聞き取り中 while listening (got '" + state.textContent + "')");
-    assert(box.style.left === "30px", "caption box keeps its home-screen position on the home screen");
-    w.__museLive({ talk: "SENDING", heard: "", reply: "", speaking: false, transcribing: false, audioFallback: "" });
-    assert(state.textContent === "送信中…", "home screen shows 送信中 while sending (got '" + state.textContent + "')");
-    w.__museLive({ talk: "WAITING", heard: "", reply: "", speaking: false, transcribing: true, audioFallback: "" });
-    assert(state.textContent === "端末で文字起こし中…", "home screen shows 端末で文字起こし中 while transcribing (got '" + state.textContent + "')");
-    w.__museLive({ talk: "WAITING", heard: "", reply: "", speaking: false, transcribing: false, audioFallback: "" });
-    assert(state.textContent === "考え中…", "home screen shows 考え中 while waiting for the reply (got '" + state.textContent + "')");
-    w.show("music");
-    w.__museLive({ talk: "LISTENING", heard: "", reply: "", speaking: false, transcribing: false, audioFallback: "" });
-    assert(box.style.display !== "none", "caption box shows on the music screen while listening");
-    assert(state.textContent === "聞き取り中…", "music screen shows 聞き取り中 while listening");
-    assert(box.style.left === "378px", "caption box shifts right on the music screen, clear of the player panel");
-    w.show("radio");
-    w.__museLive({ talk: "WAITING", heard: "", reply: "", speaking: false, transcribing: true, audioFallback: "" });
-    assert(box.style.display !== "none", "caption box shows on the radio screen while transcribing");
-    assert(state.textContent === "端末で文字起こし中…", "radio screen shows 端末で文字起こし中 while transcribing");
-    w.__museLive({ talk: "IDLE", heard: "", reply: "", speaking: false, transcribing: false, audioFallback: "端末で文字起こしできなかったため、音声で送信しました" });
-    const fb = w.document.getElementById("cap-fallback");
-    assert(box.style.display !== "none", "caption box stays up for the audio-fallback reason after the turn");
-    assert(fb.textContent === "端末で文字起こしできなかったため、音声で送信しました", "the audio-fallback reason renders in the caption box");
-    w.show("listen");
-    assert(box.style.display === "none", "caption box stays hidden on the listen screen (it has its own display)");
     dom.window.close();
   }
 
@@ -606,34 +484,6 @@ async function until(fn, timeoutMs) {
     assert(rows.length === 30, "window stays 30 rows after scrolling (got " + rows.length + ")");
     assert(box.textContent.includes("曲50"), "scrolling moves the window to the scrolled-to tracks");
     assert(!box.textContent.includes("曲00"), "the first track is no longer in the DOM after scrolling away");
-    dom.window.close();
-  }
-
-  // --- round 7 (18): muse settings are cached in-page while the panel
-  // is open; a bridge write or a panel reopen invalidates the cache.
-  // (Fully synchronous after load so the 3s status poll cannot interleave.)
-  {
-    const { dom } = makeDom("{}", true);
-    const w = dom.window;
-    await sleep(300);
-    w.loadPart("settings"); // round 12: museRender & friends live in the settings part
-    await until(() => w.partDone("settings"));
-    assert(w.MuseBridge.__cacheWrapped === true, "bridge write methods are wrapped for cache invalidation");
-    w.museRenderMode = "models"; // the bridge fixture only carries the model fields
-    const r0 = w.__smokeSettingsReads;
-    w.museRender();
-    assert(w.__smokeSettingsReads === r0 + 1, "first museRender reads the bridge once (reads: " + w.__smokeSettingsReads + ")");
-    w.museRender();
-    assert(w.__smokeSettingsReads === r0 + 1, "second museRender is served from the settings cache");
-    assert(w.museSettingsCache && w.museSettingsCache.valid === true, "settings cache object holds a valid entry");
-    w.MuseBridge.setMuseSetting("micOff", "1");
-    w.museRender();
-    assert(w.__smokeSettingsReads === r0 + 2, "a setMuseSetting write invalidates the cache (re-read on next render)");
-    w.document.getElementById("gear").click();
-    await sleep(100);
-    const rGear = w.__smokeSettingsReads;
-    w.museRender();
-    assert(w.__smokeSettingsReads === rGear + 1, "reopening the panel invalidates the cache (re-read on next render)");
     dom.window.close();
   }
 
@@ -934,7 +784,7 @@ async function until(fn, timeoutMs) {
     dom.window.close();
   }
 
-  // --- round 11 (13/12): clock minute alignment; mic poll converted ---
+  // --- round 11 (13): clock minute alignment; the bridge polls are gone ---
   {
     const { dom } = makeDom("{}", true);
     const w = dom.window;
@@ -945,13 +795,8 @@ async function until(fn, timeoutMs) {
     w.schedRun();
     assert(w.schedJobs.clock.next % 60000 === 0 && w.schedJobs.clock.next > Date.now(),
       "clock reschedules onto the next minute boundary after running (round 11-13)");
-    assert(!w.schedJobs.micbtn, "mic state is no longer polled on a timer (round 11-12)");
-    assert(!!w.schedJobs.musepoll, "muse settings poll is retained for native-originated changes (round 11-12)");
-    w.MuseBridge.micOff = () => true;
-    w.show("listen");
-    w.show("dash");
-    assert(w.document.getElementById("micbtn").classList.contains("off"),
-      "mic button re-reads the bridge state when the dash is shown (round 11-12)");
+    assert(!w.schedJobs.micbtn, "no mic-state poll exists (the mic button is removed)");
+    assert(!w.schedJobs.musepoll, "no muse-settings poll exists (the muse settings are removed)");
     dom.window.close();
   }
 
@@ -1020,24 +865,8 @@ async function until(fn, timeoutMs) {
     dom.window.close();
   }
 
-  // --- correctness audit: a double listen open leaks no wave timer ---
-  {
-    const { dom } = makeDom("{}");
-    const w = dom.window;
-    await sleep(300);
-    w.show("listen"); w.show("listen");
-    const bar = w.document.querySelector("#wave i");
-    w.show("dash");
-    await sleep(200);
-    const t1 = bar.style.transform;
-    await sleep(450);
-    assert(bar.style.transform === t1,
-      "leaving the listen screen stops the wave animation even after a double open (audit)");
-    dom.window.close();
-  }
-
   // --- bug fix: a pager-requested screen is the page's FIRST screen ---
-  // Returning from the native muse screen used to boot the recreated
+  // Returning to the dashboard used to boot the recreated
   // page into its persisted mode (the screen the user had left) and
   // only switch to the requested screen when the native backstop got
   // to it — the old screen flashed. The boot now pulls the pending
@@ -1076,6 +905,102 @@ async function until(fn, timeoutMs) {
     await sleep(300);
     assert(w.document.getElementById("scr-radio").classList.contains("on"),
       "a bridge without pendingPageMode boots into the persisted screen (pager flash fix)");
+    dom.window.close();
+  }
+
+  // --- first-run step (dashboard-only): opens the settings panel ---
+  {
+    const { dom } = makeDom("{}", true);
+    const w = dom.window;
+    await sleep(300);
+    assert(typeof w.__openDashboardFirstRun === "function", "window.__openDashboardFirstRun is a function");
+    // The core stub loads the settings part first and the native
+    // side retries until "done" — mirror that contract here.
+    let ret = "";
+    for (let i = 0; i < 50 && ret !== "done"; i++) { ret = w.__openDashboardFirstRun(); if (ret !== "done") await sleep(100); }
+    assert(ret === "done", "__openDashboardFirstRun returns done (after the settings part loads)");
+    const panel = w.document.getElementById("panel");
+    assert(panel.classList.contains("on"), "first-run step opens the settings panel");
+    assert(w.__openDashboardFirstRun() === "done", "the first-run entry point stays done once opened");
+    w.document.getElementById("btn-close").click();
+    assert(w.__smokeConfiguredCount === 1, "closing the first-run panel reports onDashboardConfigured exactly once");
+    assert(!panel.classList.contains("on"), "closing the first-run panel closes it (no morph — there is no next step)");
+    dom.window.close();
+  }
+
+  // --- muse-echo removal: pager shape, no removed surfaces ---
+  {
+    const { dom } = makeDom("{}", true);
+    const w = dom.window;
+    await sleep(300);
+    const btns = [...w.document.querySelectorAll("#pager button")];
+    assert(btns.length === 4, "pager has exactly 4 entries (got " + btns.length + ")");
+    assert(btns.map((b) => b.getAttribute("data-go")).join(",") === "dash,music,radio,alarm",
+      "pager entries are dash/music/radio/alarm (got " + btns.map((b) => b.getAttribute("data-go")).join(",") + ")");
+    assert(w.document.getElementById("pager-muse") === null, "the muse pager button is gone");
+    assert(w.document.getElementById("micbtn") === null, "the mic button is gone");
+    assert(w.document.getElementById("capbox") === null, "the live-captions box is gone");
+    assert(w.document.getElementById("scr-listen") === null, "the listen screen is gone");
+    assert(w.document.getElementById("tab-muse") === null, "the muse settings tab page is gone");
+    assert(w.document.getElementById("tabbtn-muse") === null, "the muse settings tab button is gone");
+    const settingsSrc = fs.readFileSync(path.join(pageDir, "part-settings.js"), "utf8");
+    for (const bad of ["getMuseSettings", "getAllMuseSettings", "setMuseSetting", "museAction",
+                       "getLiveCaptions", "LiveCaptions", "__museLive", "openMuse",
+                       "micbtn", "capbox", "scr-listen", "MuseBridge.micOff"]) {
+      assert(!html.includes(bad), "the page core does not reference " + bad + " (muse removal)");
+      assert(!settingsSrc.includes(bad), "the settings part does not reference " + bad + " (muse removal)");
+    }
+    dom.window.close();
+  }
+
+  // --- weekly alarm: screen, bridge writes, ringing overlay ---
+  {
+    const { dom } = makeDom("{}", true);
+    const w = dom.window;
+    await sleep(300);
+    assert(w.document.getElementById("scr-alarm") !== null, "the alarm screen exists");
+    w.show("alarm");
+    assert(w.document.getElementById("scr-alarm").classList.contains("on"), "show('alarm') turns the alarm screen on");
+    assert(!w.document.getElementById("scr-dash").classList.contains("on"), "show('alarm') turns the dash screen off");
+    const rows = w.document.querySelectorAll("#alarm-rows .arow");
+    assert(rows.length === 7, "the alarm screen builds 7 weekday rows (got " + rows.length + ")");
+    assert(rows[0].querySelector(".aday").textContent === "月曜日", "the first row is Monday");
+    assert(rows[6].querySelector(".aday").textContent === "日曜日", "the last row is Sunday");
+    assert(rows[0].querySelector(".aon").checked === true, "Monday reflects the bridge state (on)");
+    assert(rows[0].querySelector(".ah").textContent === "7" && rows[0].querySelector(".am").textContent === "00",
+      "Monday reflects the bridge time 7:00");
+    assert(rows[1].querySelector(".aon").checked === false, "Tuesday reflects the bridge state (off)");
+    assert(rows[1].classList.contains("off"), "an off day row is dimmed");
+    assert(w.document.getElementById("alarm-next").textContent.includes("次の目覚まし: 月曜日 7:00"),
+      "the next-alarm label names Monday 7:00 (got '" + w.document.getElementById("alarm-next").textContent + "')");
+    // Steppers write through the bridge immediately.
+    rows[0].querySelector(".ahp").click();
+    assert(w.__smokeAlarmWrites.length === 1 && w.__smokeAlarmWrites[0].join(",") === "0,true,8,0",
+      "hour + writes setDay(0, true, 8, 0) (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
+    assert(rows[0].querySelector(".ah").textContent === "8", "the row repaints to hour 8 after stepping");
+    rows[0].querySelector(".amm").click();
+    assert(w.__smokeAlarmWrites.length === 2 && w.__smokeAlarmWrites[1].join(",") === "0,true,8,55",
+      "minute - wraps 0 -> 55 and writes setDay(0, true, 8, 55) (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
+    // The toggle writes through too.
+    const tue = rows[1].querySelector(".aon");
+    tue.checked = true;
+    tue.dispatchEvent(new w.Event("change"));
+    assert(w.__smokeAlarmWrites.length === 3 && w.__smokeAlarmWrites[2].join(",") === "1,true,7,0",
+      "toggling Tuesday on writes setDay(1, true, 7, 0) (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
+    assert(!rows[1].classList.contains("off"), "the toggled-on row is no longer dimmed");
+    // Ringing overlay: native pushes __alarmRing, stop reaches the bridge.
+    w.__alarmRing(true, "7:00");
+    const ring = w.document.getElementById("alarmring");
+    assert(ring.style.display === "flex", "__alarmRing(true) shows the ringing overlay above the alarm screen");
+    assert(w.document.getElementById("alarmring-time").textContent === "7:00", "the ringing overlay shows the alarm time");
+    w.document.getElementById("alarmring-stop").click();
+    assert(w.__smokeStopRingingCount === 1, "the stop button calls AlarmBridge.stopRinging exactly once");
+    assert(ring.style.display === "none", "the stop button hides the ringing overlay");
+    w.__alarmRing(true, "8:55");
+    assert(ring.style.display === "flex" && w.document.getElementById("alarmring-time").textContent === "8:55",
+      "a second ring re-shows the overlay with the new time");
+    w.__alarmRing(false);
+    assert(ring.style.display === "none", "__alarmRing(false) hides the overlay (native-side stop)");
     dom.window.close();
   }
 
