@@ -40,6 +40,12 @@ private const val UPDATE_RECHECK_MS = 6 * 60 * 60 * 1000L
  */
 @Composable
 fun GithubUpdateGate() {
+    // On the Amazon Echo the auto-update feature is removed (user's
+    // instruction, 2026-12-06): no automatic check ever runs and no
+    // offer can appear. The manual check in Setup calls
+    // GithubUpdater.checkDetailed() directly and is unaffected, on
+    // every device.
+    if (com.rusty.museecho.gadget.DeviceKind.isEchoDevice()) return
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var release by remember { mutableStateOf<GithubRelease?>(null) }

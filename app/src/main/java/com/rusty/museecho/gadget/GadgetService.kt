@@ -512,15 +512,23 @@ class GadgetService : Service() {
         GadgetState.setFrameMarks(Prefs(this).frameFavs, Prefs(this).frameHidden)
         watchVolume()
         watchLight()
-        scope.launch {
-            // The first check waits a few seconds (round-2
-            // lightweighting): launch and the SenseVoice preload get
-            // the device to themselves first. The cadence after that
-            // is the update mechanism's own, unchanged.
-            delay(STARTUP_UPDATE_DELAY_MS)
-            while (true) {
-                checkForUpdate()
-                delay(6 * 3600_000L)
+        // On the Amazon Echo the auto-update feature is removed
+        // (user's instruction, 2026-12-06): this periodic hub update
+        // check never runs there, so GadgetState.update is never set
+        // automatically and no update chip can appear. The manual
+        // check in Setup goes through actions.checkForUpdate() and
+        // is unaffected, on every device.
+        if (!DeviceKind.isEchoDevice()) {
+            scope.launch {
+                // The first check waits a few seconds (round-2
+                // lightweighting): launch and the SenseVoice preload get
+                // the device to themselves first. The cadence after that
+                // is the update mechanism's own, unchanged.
+                delay(STARTUP_UPDATE_DELAY_MS)
+                while (true) {
+                    checkForUpdate()
+                    delay(6 * 3600_000L)
+                }
             }
         }
         com.rusty.museecho.BootReceiver.scheduleKeepAlive(this)
@@ -4034,14 +4042,16 @@ class Prefs(context: Context) {
     /**
      * Reduce screen-transition animations (round-3 lightweighting):
      * on the Echo's GPU a cross-fade between screens is real work,
-     * so the user can trade it for instant cuts. Default off — the
-     * animations stay unless the device feels slow. Device-local
-     * like the transcription switch: it is about this screen, not
-     * about the account, so it stays out of the settings backup's
-     * carried set (see EchoBackup's keep-local list).
+     * so screens cut instantly instead. Default ON (user's
+     * instruction, 2026-12-06); the toggle in Setup can still turn
+     * the animations back on, and a stored value stays as stored.
+     * Device-local like the transcription switch: it is about this
+     * screen, not about the account, so it stays out of the
+     * settings backup's carried set (see EchoBackup's keep-local
+     * list).
      */
     var reduceAnimations: Boolean
-        get() = prefs.getBoolean("reduce_animations", false)
+        get() = prefs.getBoolean("reduce_animations", REDUCE_ANIMATIONS_DEFAULT)
         set(v) = prefs.edit().putBoolean("reduce_animations", v).apply()
 
     /** Weather location; defaults to Jacksonville, FL (Sofa's setting). */
@@ -4310,6 +4320,9 @@ class Prefs(context: Context) {
 
         /** On-device transcription is on unless the user chose the speed-priority mode. */
         const val TRANSCRIBE_ON_DEVICE_DEFAULT = true
+
+        /** Reduced screen-transition animations start ON (user's instruction, 2026-12-06). */
+        const val REDUCE_ANIMATIONS_DEFAULT = true
 
         /** Every SharedPreferences key owned by [Prefs] (see [resetToDefaults]). */
         private val RESET_KEYS = listOf(
