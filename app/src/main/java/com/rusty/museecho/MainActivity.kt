@@ -76,13 +76,16 @@ class MainActivity : ComponentActivity() {
 /**
  * The non-visual native loops behind the dashboard:
  *
- *  - First launch: while the stored setup phase is not DONE, keep
- *    asking the page to open its first-run dashboard setup
+ *  - First launch: the WebView starts on the lightweight
+ *    first-run bootstrap page (see DashboardWebViewHolder), and
+ *    while the stored setup phase is not DONE, keep asking the
+ *    page to open its first-run dashboard setup
  *    (window.__openDashboardFirstRun, which answers "loading" until
  *    the settings part is in and "done" once the panel is open).
  *    When the panel (or the wizard) closes, the page reports
  *    through MuseBridge.onDashboardConfigured and the phase is
- *    written DONE. Stored phases from older builds — pairing (0),
+ *    written DONE; the same event moves the WebView from the
+ *    bootstrap to the full dashboard page. Stored phases from older builds — pairing (0),
  *    dashboard settings (1), model downloads (3) — all normalize
  *    to the one remaining step (see [SetupPhase.normalize]).
  *  - Alarm ringing: while [AlarmRingState] says the alarm is
@@ -111,6 +114,11 @@ private fun DashboardRoot() {
                 prefs.edit().putInt("setup_phase", SetupPhase.DONE).apply()
                 phase = SetupPhase.DONE
             }
+            // If the WebView is still on the first-run bootstrap,
+            // setup just finished there: move it to the full
+            // dashboard page. No-op on every later report (ordinary
+            // panel closes on the full page).
+            DashboardWebViewHolder.loadFullDashboard()
         }
     }
 

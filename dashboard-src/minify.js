@@ -14,6 +14,10 @@
  *     open (round 12-1; the wizard was split out of the settings
  *     part later so the native first-run panel path never parses
  *     it).
+ *   - first-run.html next to it: the first-run bootstrap page
+ *     (settings panel only), assembled from the same source —
+ *     see the /*__BOOT__*\/ and /*__BOOTONLY__*\/ regions and the
+ *     assembly at the end of main().
  * The HTML structure itself is untouched.
  *
  * How the split is declared in the source: inside the main <script>,
@@ -276,24 +280,72 @@ const PART_NAMES = ["radar", "radio", "music", "settings", "wizard"];
 
 /* Split the main script source into the core and the named parts.
    Marker comments are comments, so they never reach the token
-   streams; the core is the concatenation of the unmarked segments. */
+   streams; the core is the concatenation of the unmarked segments.
+   Two further region kinds serve the first-run bootstrap page
+   (first-run.html, generated below): /*__BOOT__*\/ regions are
+   shared — they stay in the core AND are collected, in source
+   order, into the bootstrap script; /*__BOOTONLY__*\/ regions
+   are excluded from the core and exist only in the bootstrap
+   script (its stubs and self-start). */
 function splitMainScript(src) {
-  const re = /\/\*__PART__:(\w+)__\*\/([\s\S]*?)\/\*__ENDPART__\*\//g;
+  const re = /\/\*__(PART__:(\w+)|BOOT|BOOTONLY)__\*\//g;
   const parts = {};
-  let core = "", last = 0, m;
+  let core = "", boot = "", last = 0, m;
   while ((m = re.exec(src)) !== null) {
     core += src.slice(last, m.index);
-    const name = m[1];
-    if (!PART_NAMES.includes(name)) throw new Error("unknown part name: " + name);
-    if (parts[name] !== undefined) throw new Error("duplicate part: " + name);
-    parts[name] = m[2];
-    last = m.index + m[0].length;
+    const isPart = m[2] !== undefined;
+    const closer = isPart ? "/*__ENDPART__*/" : (m[1] === "BOOT" ? "/*__ENDBOOT__*/" : "/*__ENDBOOTONLY__*/");
+    const end = src.indexOf(closer, re.lastIndex);
+    if (end < 0) throw new Error("unclosed region: " + m[0]);
+    const body = src.slice(re.lastIndex, end);
+    if (isPart) {
+      const name = m[2];
+      if (!PART_NAMES.includes(name)) throw new Error("unknown part name: " + name);
+      if (parts[name] !== undefined) throw new Error("duplicate part: " + name);
+      parts[name] = body;
+    } else if (m[1] === "BOOT") {
+      core += body;
+      boot += body;
+    } else {
+      boot += body;
+    }
+    last = end + closer.length;
+    re.lastIndex = last;
   }
   core += src.slice(last);
   for (const name of PART_NAMES) {
     if (parts[name] === undefined) throw new Error("missing part region: " + name);
   }
-  return { core, parts };
+  return { core, parts, boot };
+}
+
+/* Extract one element (with its nested same-tag children) from the
+   source body by id — used to lift the settings panel, the wizard,
+   the prefecture popups, the cover and the toast
+   into the first-run bootstrap page verbatim, so the settings form
+   exists in exactly one source. */
+function extractElement(htmlSrc, id) {
+  const idIdx = htmlSrc.indexOf('id="' + id + '"');
+  if (idIdx < 0) throw new Error("bootstrap markup: element not found: #" + id);
+  const tagStart = htmlSrc.lastIndexOf("<", idIdx);
+  const tagName = /^<([a-zA-Z0-9]+)/.exec(htmlSrc.slice(tagStart, tagStart + 32))[1];
+  const openRe = new RegExp("<" + tagName + "(?=[\\s>])", "g");
+  const closeRe = new RegExp("</" + tagName + ">", "g");
+  let depth = 0, pos = tagStart;
+  for (;;) {
+    openRe.lastIndex = pos; closeRe.lastIndex = pos;
+    const mo = openRe.exec(htmlSrc), mc = closeRe.exec(htmlSrc);
+    if (!mc) throw new Error("bootstrap markup: unclosed element: #" + id);
+    if (mo && mo.index < mc.index) {
+      const gt = htmlSrc.indexOf(">", mo.index);
+      if (htmlSrc[gt - 1] !== "/") depth++;
+      pos = gt + 1;
+    } else {
+      depth--;
+      pos = mc.index + mc[0].length;
+      if (depth === 0) return htmlSrc.slice(tagStart, pos);
+    }
+  }
 }
 
 function main() {
@@ -313,11 +365,13 @@ function main() {
   const qrSrc = html.slice(qrBlock.start, qrBlock.end);
   const mainSrc = html.slice(mainBlock.start, mainBlock.end);
 
-  const { core, parts } = splitMainScript(mainSrc);
+  const { core, parts, boot } = splitMainScript(mainSrc);
 
   // Verify every output script BEFORE writing anything.
   const minCore = minifyJs(core);
   verifyJs(core, minCore, "core");
+  const minBoot = minifyJs(boot);
+  verifyJs(boot, minBoot, "first-run bootstrap");
   const minQr = minifyJs(qrSrc);
   verifyJs(qrSrc, minQr, "qrcode (music part)");
   const minParts = {};
@@ -358,6 +412,36 @@ function main() {
     fs.writeFileSync(p, partContents[name]);
     console.log("part-" + name + ".js: " + partContents[name].length + " bytes -> " + p);
   }
+
+  /* The first-run bootstrap page: on a genuine first run the
+     WebView loads this instead of the full page. It carries the
+     same minified stylesheet and ONLY the settings-flow markup
+     (cover, prefecture popups, toast, panel, wizard —
+     extracted verbatim from the same source body) plus the
+     bootstrap script (the shared /*__BOOT__*\/ core fragments and
+     the /*__BOOTONLY__*\/ tail), which loads the real settings
+     and wizard parts from this same folder. No dash/music/radio/
+     alarm/news screen DOM, no other parts, no core remainder is
+     parsed before the panel can open. After setup is saved, the
+     native side loads the full page (and never returns). */
+  const headEnd = html.indexOf("</head>") + "</head>".length;
+  let bootHead = html.slice(0, styleBlocks[0].start) + "\n" + minStyle + "\n" + html.slice(styleBlocks[0].end, headEnd);
+  const bootBanner = "<!-- GENERATED from dashboard-src/index.html by dashboard-src/minify.js — do not edit this file directly. -->\n";
+  const bootDoctypeEnd = bootHead.indexOf("\n") + 1;
+  bootHead = bootHead.slice(0, bootDoctypeEnd) + bootBanner + bootHead.slice(bootDoctypeEnd);
+  const bootHtml = bootHead + "\n<body>\n" +
+    '<div id="viewport"><div id="stage">\n' +
+    extractElement(html, "setupcover") + "\n" +
+    '<div style="display:none"><button id="btn-radar" type="button"></button><button id="radar-close" type="button"></button></div>\n' +
+    extractElement(html, "prefpop") + "\n" +
+    extractElement(html, "toast") + "\n" +
+    extractElement(html, "panel") + "\n" +
+    extractElement(html, "wizard") + "\n" +
+    "</div></div>\n" +
+    "<script>\n\"use strict\";\n" + minBoot + "</script>\n</body>\n</html>\n";
+  const bootPath = path.join(dstDir, "first-run.html");
+  fs.writeFileSync(bootPath, bootHtml);
+  console.log("first-run bootstrap: script " + boot.length + " -> " + minBoot.length + " bytes; page " + bootHtml.length + " bytes -> " + bootPath);
 }
 
 main();

@@ -54,12 +54,12 @@ object DashboardNav {
         configuredEvents.value += 1
     }
 
-    /** Ask the dashboard page to open its settings panel (the gear button). */
+    /** Ask the dashboard page to open its settings panel (the pager's settings button). */
     fun openDashboardSettings() {
         val wv = DashboardWebViewHolder.webView ?: return
         wv.post {
             wv.evaluateJavascript(
-                "(function(){var g=document.getElementById('gear'); if(g) g.click();})()",
+                "(function(){var g=document.getElementById('pager-settings'); if(g) g.click();})()",
                 null,
             )
         }
@@ -112,6 +112,34 @@ object DashboardWebViewHolder {
     @Volatile
     var webView: WebView? = null
         private set
+
+    /**
+     * True while the WebView is showing the first-run bootstrap
+     * page (first-run.html) instead of the full dashboard. Set when
+     * the view is built; cleared by [loadFullDashboard], which the
+     * setup-completion event triggers exactly once.
+     */
+    @Volatile
+    private var showingBootstrap = false
+
+    /**
+     * Move the WebView from the first-run bootstrap to the full
+     * dashboard page. Called when the page reports its setup was
+     * completed (MuseBridge.onDashboardConfigured): on the
+     * bootstrap that is the moment setup was saved/closed, and the
+     * full page — which boots with the phase already DONE — takes
+     * over from there. A no-op whenever the full page is already
+     * showing, so ordinary settings-panel closes (which report the
+     * same event) never reload anything.
+     */
+    fun loadFullDashboard() {
+        val wv = webView ?: return
+        synchronized(this) {
+            if (!showingBootstrap) return
+            showingBootstrap = false
+        }
+        wv.post { wv.loadUrl("file:///android_asset/dashboard/index.html") }
+    }
 
     /** Set by DashboardScreen while composed; starts the system file picker. */
     @Volatile
@@ -296,7 +324,22 @@ object DashboardWebViewHolder {
                 com.rusty.museecho.dashboard.EchoBridge(context),
                 "EchoBridge",
             )
-            wv.loadUrl("file:///android_asset/dashboard/index.html")
+            // First run (setup phase not DONE): load the lightweight
+            // bootstrap page — settings panel only — instead of the
+            // full dashboard, so the panel opens without parsing
+            // every screen's DOM and the whole core script. When the
+            // bootstrap reports setup complete, MainActivity calls
+            // loadFullDashboard() and this view moves to the full
+            // page; every later launch loads the full page directly.
+            val firstRun = SetupPhase.normalize(
+                context.getSharedPreferences("integrated", Context.MODE_PRIVATE)
+                    .getInt("setup_phase", SetupPhase.DASHBOARD_SETTINGS),
+            ) != SetupPhase.DONE
+            showingBootstrap = firstRun
+            wv.loadUrl(
+                if (firstRun) "file:///android_asset/dashboard/first-run.html"
+                else "file:///android_asset/dashboard/index.html",
+            )
             webView = wv
             return wv
         }

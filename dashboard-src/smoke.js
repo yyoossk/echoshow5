@@ -27,7 +27,8 @@
  *     wallpaper decodes, the persisted station grid, the
  *     preconnect hints, the news tab build and the first clock
  *     render — first-run speed.
- *   - the pager has exactly 4 entries (dash/music/radio/alarm), the
+ *   - the pager has exactly 6 boxes (dash/music/radio/news/alarm
+ *     screens plus the settings button), the
  *     alarm screen builds its 7 weekday rows from the AlarmBridge
  *     state and writes edits back through it, tapping a row opens
  *     the time editor (steppers with exactly 1-minute steps edit a
@@ -96,6 +97,26 @@
  *     defined once as SVG <symbol>s in a sprite and referenced with
  *     <use> per forecast row, in the main renderer and the worker
  *     alike (3).
+ *   - round 72: saving the first-run panel reports setup
+ *     completion (the save path used to be the one close path that
+ *     never called onDashboardConfigured, so the panel reopened on
+ *     every relaunch) and a saved state relaunches straight to the
+ *     dashboard; home news items carry no tag label and their
+ *     headlines wrap instead of clipping; the calendar's
+ *     has-events dot appears only on days with real, titled,
+ *     non-cancelled events; a dedicated news screen sits in the
+ *     pager (tag chips filter the list, the list scrolls, and the
+ *     days-to-show stepper on the screen and in the settings panel
+ *     write the one store.newsDays); and the first-run bootstrap
+ *     page (first-run.html, generated next to the page) contains
+ *     the settings-flow markup only — no screen DOM — and still
+ *     opens the panel and reports completion on save; and the
+ *     weather card's pin + 「天気」 header is deleted, with the
+ *     radar button moved into that top-left spot (still wired);
+ *     the standalone settings icon is deleted and a settings box
+ *     in the pager (right of the alarm box) opens the panel; and
+ *     the calendar panel is extended upward (top 80px → 14px)
+ *     without moving the weather card.
  * The part files are served to jsdom by a request interceptor that
  * maps part-*.js URLs to the files next to the page (in the app they
  * are sibling assets loaded by relative URL from the same folder).
@@ -541,17 +562,20 @@ async function until(fn, timeoutMs) {
     dom.window.close();
   }
 
-  // --- round 12 (1): first gear click loads the settings part and
-  // opens the panel; saving preloads the radio/music parts and the
-  // save completes exactly as before (panel closes, toast shows) ---
+  // --- round 12 (1): first settings-button click loads the settings
+  // part and opens the panel; saving preloads the radio/music parts
+  // and the save completes exactly as before (panel closes, toast
+  // shows). Round 72: the entry is the pager's settings button —
+  // the standalone gear icon is gone. ---
   {
     const { dom } = makeDom(JSON.stringify({ setupDone: "1" }), true);
     const w = dom.window;
     await sleep(300);
-    assert(w.partDone("settings") === false, "settings part is not loaded before the first gear click (round 12-1)");
-    w.document.getElementById("gear").click();
+    assert(w.document.getElementById("gear") === null, "the standalone gear icon is gone (round 72 item 7)");
+    assert(w.partDone("settings") === false, "settings part is not loaded before the first settings click (round 12-1)");
+    w.document.getElementById("pager-settings").click();
     const opened = await until(() => w.document.getElementById("panel").classList.contains("on"));
-    assert(opened, "first gear click loads the settings part and opens the panel (round 12-1)");
+    assert(opened, "first settings-button click loads the settings part and opens the panel (round 12-1)");
     assert(w.partDone("radio") === false && w.partDone("music") === false,
       "opening settings alone does not load the radio/music parts (round 12-1)");
     w.document.getElementById("btn-save").click();
@@ -1111,9 +1135,12 @@ async function until(fn, timeoutMs) {
     const w = dom.window;
     await sleep(300);
     const btns = [...w.document.querySelectorAll("#pager button")];
-    assert(btns.length === 4, "pager has exactly 4 entries (got " + btns.length + ")");
-    assert(btns.map((b) => b.getAttribute("data-go")).join(",") === "dash,music,radio,alarm",
-      "pager entries are dash/music/radio/alarm (got " + btns.map((b) => b.getAttribute("data-go")).join(",") + ")");
+    assert(btns.length === 6, "pager has exactly 6 boxes (got " + btns.length + ")");
+    assert(btns.map((b) => b.getAttribute("data-go")).join(",") === "dash,music,radio,news,alarm,",
+      "pager order is dash/music/radio/news/alarm/settings (got " + btns.map((b) => b.getAttribute("data-go")).join(",") + ")");
+    assert(btns[5].id === "pager-settings" && btns[5].getAttribute("aria-label") === "設定",
+      "the settings box sits immediately right of the alarm box (round 72 item 7)");
+    assert(w.document.getElementById("gear") === null, "the standalone gear icon is gone (round 72 item 7)");
     assert(w.document.getElementById("pager-muse") === null, "the muse pager button is gone");
     assert(w.document.getElementById("micbtn") === null, "the mic button is gone");
     assert(w.document.getElementById("capbox") === null, "the live-captions box is gone");
@@ -1341,7 +1368,8 @@ async function until(fn, timeoutMs) {
 
   /* ===== バグ修正: 天気の最高/最低の矢印が重ならない形 =====
      最高/最低の行 (.hilo) には矢印2組だけを折り返しなしで並べ、
-     レーダーボタンは行の外 (カード右上に絶対配置) に出す。
+     レーダーボタンは行の外に出す（ラウンド72で、見出しを消して
+     空いたカード左上に移動）。
      さらに行の子は縮ませない (flex:none): 子が内容幅より狭く
      潰れると、折り返し禁止の文字が隣へはみ出して重なるため。
      jsdom はレイアウトを持たないので、ここでは計算済みスタイルで
@@ -1362,9 +1390,24 @@ async function until(fn, timeoutMs) {
       assert(ks.flexShrink === "0" && ks.flexGrow === "0",
         "hi/lo item " + i + " can neither shrink nor grow (flex:none), so the temperatures cannot be squeezed into each other (got shrink=" + ks.flexShrink + " grow=" + ks.flexGrow + ")");
     });
-    const radarStyle = w.getComputedStyle(w.document.getElementById("btn-radar"));
-    assert(radarStyle.position === "absolute",
-      "the radar button sits outside the hi/lo line, anchored to the card (weather arrow overlap fix)");
+    /* ラウンド72 項目6（ユーザー指示）: 見出しのピンと「天気」の
+       文字は削除し、レーダーボタンはその空いた左上（.wxnow の
+       先頭・通常フロー）に置く。最高/最低の行の中には無いこと、
+       ボタンの配線（クリックでレーダーが開く）が生きていること
+       をここで固定する。 */
+    const wxnow = w.document.querySelector("#scr-dash .wxnow");
+    assert(wxnow.querySelector(".whead") === null,
+      "the weather card header (pin + 天気 label) is gone (round 72 item 6)");
+    const radarBtn = w.document.getElementById("btn-radar");
+    assert(radarBtn !== null && radarBtn.parentElement === wxnow && wxnow.firstElementChild === radarBtn,
+      "the radar button sits at the top of the weather card (round 72 item 6)");
+    assert(w.getComputedStyle(radarBtn).position === "static",
+      "the radar button is in flow at the card's top-left, not overlaid (round 72 item 6)");
+    assert(w.document.querySelector("#scr-dash .hilo #btn-radar") === null,
+      "the radar button is not inside the hi/lo line (weather arrow overlap fix)");
+    radarBtn.click();
+    const radarOpened = await until(() => w.document.getElementById("radar").classList.contains("on"));
+    assert(radarOpened, "the radar button still opens the radar (round 72 item 6)");
     /* バグ修正3: 重なりの相手は .hilo の中ではなく、左カラムを
        流れるメモ行 (.gomi) の「明日」側だった。.gomi の箱は
        天気カード (.wxnow、左端307px) に届かない幅に制限され、
@@ -1385,6 +1428,265 @@ async function until(fn, timeoutMs) {
     assert(tomStyle.marginLeft === "18px",
       "the tomorrow half no longer pushes 140px toward the weather card (got '" + tomStyle.marginLeft + "')");
     dom.window.close();
+  }
+
+  /* ===== round 72: 初回設定の保存で完了が伝わること =====
+     保存ボタンは、閉じるボタンとウィザードと並ぶ「設定を終える」
+     経路の1つ。ここが onDashboardConfigured を呼ばないと、
+     ネイティブの完了印が立たず、次回起動でパネルが勝手に開く。 */
+  {
+    const { dom } = makeDom("{}", true, null, { setupPhase: () => 1 });
+    const w = dom.window;
+    await sleep(300);
+    let ret = "";
+    for (let i = 0; i < 50 && ret !== "done"; i++) { ret = w.__openDashboardFirstRun(); if (ret !== "done") await sleep(100); }
+    assert(ret === "done", "first-run panel opens for the save-path test (round 72)");
+    w.document.getElementById("btn-save").click();
+    const reported = await until(() => w.__smokeConfiguredCount >= 1);
+    assert(reported, "saving the first-run panel reports onDashboardConfigured (round 72 item 1)");
+    await sleep(200);
+    assert(w.__smokeConfiguredCount === 1, "the save reports completion exactly once (got " + w.__smokeConfiguredCount + ")");
+    assert(!w.document.getElementById("panel").classList.contains("on"), "the panel closes after save (round 72 item 1)");
+    const savedStore = JSON.parse(w.localStorage.getItem("echoshow5-fe-v1") || "{}");
+    assert(savedStore.setupDone === "1", "the save sets the page-side setupDone marker (round 72 item 1)");
+    dom.window.close();
+  }
+
+  /* ===== round 72: 保存済みの状態で再起動したら何も開かない ===== */
+  {
+    const { dom } = makeDom(JSON.stringify({ setupDone: "1" }), true);
+    const w = dom.window;
+    await sleep(400);
+    assert(!w.document.getElementById("panel").classList.contains("on"),
+      "a saved state relaunches without the settings panel (round 72 item 1)");
+    assert(!w.document.getElementById("wizard").classList.contains("on"),
+      "a saved state relaunches without the wizard (round 72 item 1)");
+    dom.window.close();
+  }
+  {
+    /* ページ側の完了印が無くても、ネイティブが完了 (DONE) なら
+       取り込んでウィザードを開かない（ブートストラップ経由の
+       完了や、旧ビルドで保存した端末の移行経路）。 */
+    const { dom } = makeDom("{}", true);
+    const w = dom.window;
+    await sleep(400);
+    const adopted = JSON.parse(w.localStorage.getItem("echoshow5-fe-v1") || "{}");
+    assert(adopted.setupDone === "1", "a native-DONE state is adopted into the page marker (round 72 item 1)");
+    assert(!w.document.getElementById("wizard").classList.contains("on"),
+      "a native-DONE state does not open the wizard (round 72 item 1)");
+    assert(!w.document.getElementById("panel").classList.contains("on"),
+      "a native-DONE state does not open the panel (round 72 item 1)");
+    dom.window.close();
+  }
+
+  /* ===== round 72: ホームのニュースはタグなし・見出しは折り返す ===== */
+  {
+    const { dom } = makeDom(JSON.stringify({
+      setupDone: "1",
+      newsCats: [{ label: "全体", src: "Yahoo!ニュース", url: "https://example.com/top.xml" }],
+    }), true);
+    const w = dom.window;
+    await sleep(300);
+    const LONG = "とても長い見出しです。これは折り返して全文が読めることを確かめるための見出しです。途中で切れてはいけません。";
+    w.renderNews([{ title: LONG, link: "https://example.com/a" }, { title: "短い見出し", link: "" }]);
+    const items = [...w.document.querySelectorAll("#news-list .nitem")];
+    assert(items.length === 2, "home news renders the items (round 72 item 2)");
+    assert(items.every((n) => n.querySelector(".cat") === null),
+      "home news items carry no tag label (round 72 item 2)");
+    assert(items[0].querySelector(".ttl").textContent === LONG,
+      "the home headline text is complete in the DOM (round 72 item 2)");
+    const ttlStyle = w.getComputedStyle(items[0].querySelector(".ttl"));
+    assert(ttlStyle.whiteSpace === "normal",
+      "home headlines wrap (white-space:normal, got '" + ttlStyle.whiteSpace + "') (round 72 item 2)");
+    assert(w.getComputedStyle(items[0]).alignItems === "flex-start",
+      "home news items align to the first line (round 72 item 2)");
+    dom.window.close();
+  }
+
+  /* ===== round 72: カレンダーの「予定あり」は本当にある日だけ ===== */
+  {
+    const now = new Date();
+    const Y = now.getFullYear(), M = now.getMonth() + 1;
+    const P2 = (n) => String(n).padStart(2, "0");
+    const D = (d, t) => "" + Y + P2(M) + P2(d) + (t || "");
+    const ICS = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//smoke//EN",
+      "BEGIN:VEVENT", "UID:s@x", "DTSTART:" + D(10, "T100000"), "DTEND:" + D(10, "T110000"), "SUMMARY:会議", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:a@x", "DTSTART;VALUE=DATE:" + D(15), "DTEND;VALUE=DATE:" + D(16), "SUMMARY:記念日", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:w@x", "DTSTART:" + D(1, "T090000"), "DTEND:" + D(1, "T093000"), "RRULE:FREQ=WEEKLY", "SUMMARY:週次定例", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:y@x", "DTSTART;VALUE=DATE:" + (Y - 3) + P2(M) + P2(20), "DTEND;VALUE=DATE:" + (Y - 3) + P2(M) + P2(21), "RRULE:FREQ=YEARLY", "SUMMARY:誕生日", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:e@x", "DTSTART:" + D(12, "T120000"), "DTEND:" + D(12, "T130000"), "SUMMARY:", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:c@x", "DTSTART:" + D(18, "T120000"), "DTEND:" + D(18, "T130000"), "SUMMARY:中止になった予定", "STATUS:CANCELLED", "END:VEVENT",
+      "END:VCALENDAR"].join("\r\n");
+    const { dom } = makeDom(JSON.stringify({
+      setupDone: "1", calGoogleUrl: "https://example.com/cal.ics",
+    }), true);
+    const w = dom.window;
+    await sleep(300);
+    w.fetch = (url) => {
+      if (String(url).includes("cal.ics")) {
+        return Promise.resolve({ ok: true, status: 200,
+          headers: { get: () => null },
+          text: () => Promise.resolve(ICS),
+          json: () => Promise.reject(new Error("no json")) });
+      }
+      return Promise.reject(new Error("offline in smoke test"));
+    };
+    w.fetchCalendar();
+    const dim = new Date(Y, M, 0).getDate();
+    const expected = new Set([10, 15, 20]);
+    for (let d = 1; d <= dim; d += 7) expected.add(d); /* weekly from the 1st */
+    const settled = await until(() => {
+      const dotted = new Set([...w.document.querySelectorAll("#cal-grid .cday")]
+        .filter((c) => c.querySelector("i")).map((c) => +c.getAttribute("data-k").slice(8)));
+      return dotted.size === expected.size && [...expected].every((d) => dotted.has(d));
+    });
+    const dotted = new Set([...w.document.querySelectorAll("#cal-grid .cday")]
+      .filter((c) => c.querySelector("i")).map((c) => +c.getAttribute("data-k").slice(8)));
+    assert(settled, "calendar dots land exactly on the real event days (got " +
+      [...dotted].sort((a, b) => a - b).join(",") + ") (round 72 calendar)");
+    assert(!dotted.has(12), "a day with only an untitled event gets no dot (round 72 calendar)");
+    assert(!dotted.has(18), "a day with only a cancelled event gets no dot (round 72 calendar)");
+    /* ラウンド72 項目8: カレンダーは上へ拡大（top 80px → 14px）。
+       天気カードの位置・幅は変えない（左への被りを作らない）。 */
+    const calStyle = w.getComputedStyle(w.document.getElementById("calpanel"));
+    assert(calStyle.top === "14px",
+      "the calendar panel is extended upward (top:14px, got '" + calStyle.top + "') (round 72 item 8)");
+    const wxStyle = w.getComputedStyle(w.document.querySelector("#scr-dash .wxnow"));
+    assert(wxStyle.left === "307px" && wxStyle.width === "246px",
+      "the weather card did not move or grow (round 72 item 8)");
+    dom.window.close();
+  }
+
+  /* ===== round 72: ニュース画面（タグ絞り込み・表示日数の共有） ===== */
+  {
+    const DAY = 86400000;
+    const P2 = (n) => String(n).padStart(2, "0");
+    const ago = (n, hh) => {
+      const d = new Date(Date.now() - n * DAY);
+      return d.getFullYear() + "-" + P2(d.getMonth() + 1) + "-" + P2(d.getDate()) + " " + P2(hh) + ":00:00";
+    };
+    const LONG = "サッカー日本代表、最終予選で劇的な逆転勝利　延長後半に決勝点が生まれる展開となりました";
+    const NEWS = {
+      top: [
+        { title: "今日のトップ見出し", link: "https://example.com/t0", pubDate: ago(0, 9) },
+        { title: "3日前のトップ見出し", link: "https://example.com/t3", pubDate: ago(3, 12) },
+        { title: "5日前のトップ見出し", link: "https://example.com/t5", pubDate: ago(5, 12) },
+      ],
+      sports: [
+        { title: LONG, link: "https://example.com/s1", pubDate: ago(1, 22) },
+        { title: "昨日のスポーツ見出し", link: "https://example.com/s2", pubDate: ago(2, 18) },
+      ],
+    };
+    const { dom } = makeDom(JSON.stringify({
+      setupDone: "1",
+      newsCats: [
+        { label: "全体", src: "Yahoo!ニュース", url: "https://example.com/top.xml" },
+        { label: "スポーツ", src: "Yahoo!ニュース", url: "https://example.com/sports.xml" },
+      ],
+    }), true);
+    const w = dom.window;
+    await sleep(300);
+    w.fetch = (url) => {
+      const u = String(url);
+      if (u.includes("rss2json")) {
+        const items = u.includes("sports") ? NEWS.sports : NEWS.top;
+        return Promise.resolve({ ok: true, status: 200,
+          headers: { get: () => null },
+          json: () => Promise.resolve({ status: "ok", items }),
+          text: () => Promise.resolve("") });
+      }
+      return Promise.reject(new Error("offline in smoke test"));
+    };
+    assert(w.document.querySelector('#pager button[data-go="news"]') !== null,
+      "the pager has a news entry (round 72 news screen)");
+    w.show("news");
+    assert(w.document.getElementById("scr-news").classList.contains("on"),
+      "show('news') turns the news screen on (round 72 news screen)");
+    const listCount = () => w.document.querySelectorAll("#news-full-list .nitem .ttl").length;
+    const titles = () => [...w.document.querySelectorAll("#news-full-list .nitem .ttl")].map((e) => e.textContent);
+    const loaded = await until(() => listCount() === 3);
+    assert(loaded, "the all-tags list shows the last 3 days by default (got " + listCount() + ": " + titles().join(" / ") + ") (round 72 news screen)");
+    assert(titles().includes(LONG), "the long headline is complete on the news screen (round 72 news screen)");
+    const chips = [...w.document.querySelectorAll("#news-tags button")];
+    assert(chips.length === 3 && chips[0].textContent === "すべて" && chips[0].classList.contains("sel"),
+      "the tag row starts on すべて (round 72 news screen)");
+    chips[2].click();
+    assert(listCount() === 2 && titles().every((t) => NEWS.sports.some((s) => s.title === t)),
+      "tapping the スポーツ chip filters to that tag only (got " + titles().join(" / ") + ") (round 72 news screen)");
+    [...w.document.querySelectorAll("#news-tags button")][0].click();
+    assert(listCount() === 3, "tapping すべて restores the merged list (round 72 news screen)");
+    /* 表示日数: 画面側のステッパー → store と一覧へ反映 */
+    w.document.getElementById("nd-plus").click();
+    w.document.getElementById("nd-plus").click();
+    let st = JSON.parse(w.localStorage.getItem("echoshow5-fe-v1") || "{}");
+    assert(st.newsDays === "5", "the news screen stepper writes store.newsDays=5 (got " + st.newsDays + ") (round 72 news screen)");
+    assert(w.document.getElementById("nd-val").textContent === "5日", "the news screen shows 5日 (round 72 news screen)");
+    assert(listCount() === 4 && titles().includes("3日前のトップ見出し"),
+      "5 days reaches the 3-day-old headline but not the 5-day-old one (got " + titles().join(" / ") + ") (round 72 news screen)");
+    /* 設定側のステッパー → 同じ store を読み書きし、画面側へも反映 */
+    w.document.getElementById("pager-settings").click();
+    const panelOpen = await until(() => w.document.getElementById("panel").classList.contains("on"));
+    assert(panelOpen, "the settings panel opens over the news screen (round 72 news screen)");
+    assert(w.document.getElementById("in-newsdays-val").textContent === "5日",
+      "the panel stepper shows the same 5日 (round 72 news screen)");
+    w.document.getElementById("in-newsdays-minus").click();
+    st = JSON.parse(w.localStorage.getItem("echoshow5-fe-v1") || "{}");
+    assert(st.newsDays === "4", "the panel stepper writes the same store.newsDays (got " + st.newsDays + ") (round 72 news screen)");
+    assert(w.document.getElementById("nd-val").textContent === "4日",
+      "the news screen reflects the panel's change (round 72 news screen)");
+    dom.window.close();
+  }
+
+  /* ===== round 72: 初回設定ブートストラップ (first-run.html) ===== */
+  {
+    const bootPath = path.join(pageDir, "first-run.html");
+    assert(fs.existsSync(bootPath), "first-run.html is generated next to the page (round 72 item 3)");
+    const bootHtml = fs.readFileSync(bootPath, "utf8");
+    assert(bootHtml.includes('id="panel"'), "the bootstrap carries the settings panel (round 72 item 3)");
+    assert(!bootHtml.includes('id="gear"') && !bootHtml.includes('id="pager"'),
+      "the bootstrap has no settings icon or pager (round 72 items 3+7)");
+    assert(bootHtml.includes('id="wizard"') && bootHtml.includes('id="prefpop"'),
+      "the bootstrap carries the wizard and the prefecture popups (round 72 item 3)");
+    for (const scr of ["scr-dash", "scr-music", "scr-radio", "scr-alarm", "scr-news"]) {
+      assert(!bootHtml.includes('id="' + scr + '"'),
+        "the bootstrap has no " + scr + " markup (round 72 item 3)");
+    }
+    assert(bootHtml.length < html.length / 2,
+      "the bootstrap page is less than half the full page (" + bootHtml.length + " vs " + html.length + ") (round 72 item 3)");
+    const bootDom = new JSDOM(bootHtml, {
+      url: "https://localhost/",
+      runScripts: "dangerously",
+      resources: { interceptors: [partInterceptor] },
+      pretendToBeVisual: true,
+      beforeParse(window) {
+        window.localStorage.setItem("echoshow5-fe-v1", "{}");
+        window.__smokeConfiguredCount = 0;
+        window.MuseBridge = {
+          setupPhase: () => 1,
+          onDashboardConfigured: () => { window.__smokeConfiguredCount++; },
+        };
+        window.fetch = () => Promise.reject(new Error("offline in smoke test"));
+        window.EventSource = class { constructor() {} close() {} };
+      },
+    });
+    const w = bootDom.window;
+    await sleep(300);
+    assert(typeof w.__openDashboardFirstRun === "function", "the bootstrap exposes the first-run entry (round 72 item 3)");
+    assert(typeof w.show === "undefined", "the bootstrap has no full-page screen switching (round 72 item 3)");
+    assert(typeof w.buildRadioInputs === "function", "the bootstrap shares the real radio-input builder (round 72 item 3)");
+    let ret = "";
+    for (let i = 0; i < 50 && ret !== "done"; i++) { ret = w.__openDashboardFirstRun(); if (ret !== "done") await sleep(100); }
+    assert(ret === "done", "the bootstrap opens the first-run panel (round 72 item 3)");
+    assert(w.document.getElementById("panel").classList.contains("on"),
+      "the bootstrap panel is open (round 72 item 3)");
+    assert(w.document.getElementById("setupcover").style.display === "none",
+      "the bootstrap cover lifts when the panel opens (round 72 item 3)");
+    w.document.getElementById("btn-save").click();
+    const reported = await until(() => w.__smokeConfiguredCount >= 1);
+    assert(reported, "saving on the bootstrap reports setup completion (round 72 items 1+3)");
+    const bst = JSON.parse(w.localStorage.getItem("echoshow5-fe-v1") || "{}");
+    assert(bst.setupDone === "1", "the bootstrap save sets the page-side marker (round 72 items 1+3)");
+    bootDom.window.close();
   }
 
   console.log(failures === 0 ? "SMOKE OK" : "SMOKE FAILED (" + failures + ")");
