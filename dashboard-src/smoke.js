@@ -19,14 +19,27 @@
  *     exactly once, and the first-launch cover (#setupcover) is
  *     shown while setup is unfinished, removed when the first-run
  *     panel opens, and never shown once setup is done — first-run
- *     flow (dashboard-only since the muse-echo removal).
+ *     flow (dashboard-only since the muse-echo removal). While the
+ *     native first-run flow is pending, the page builds no wizard
+ *     and defers its first weather/news/today/calendar loads until
+ *     the panel opens (__firstRunPanelOpened) — first-run speed.
  *   - the pager has exactly 4 entries (dash/music/radio/alarm), the
  *     alarm screen builds its 7 weekday rows from the AlarmBridge
- *     state and writes edits back through it, the ringing overlay
- *     (__alarmRing) shows and its stop button reaches the bridge,
- *     and neither the core nor the settings part references any
- *     removed bridge surface (muse settings, live captions, the
- *     listen screen, the mic button) — muse-echo removal + alarm.
+ *     state and writes edits back through it, tapping a row opens
+ *     the time editor (steppers with exactly 1-minute steps, plus
+ *     chips of the distinct times registered across the week),
+ *     every save toasts 保存しました, the alarm screen carries the
+ *     same wallpaper (bgimg + shade) as the other screens, the
+ *     ringing overlay (__alarmRing) shows and its stop button
+ *     reaches the bridge, and neither the core nor the settings
+ *     part references any removed bridge surface (muse settings,
+ *     live captions, the listen screen, the mic button) —
+ *     muse-echo removal + alarm.
+ *   - the settings panel's place-name field (#in-locname) and the
+ *     locName config key are deleted in full (input, load/save
+ *     wiring, heading use — in neither the core nor any part), the
+ *     prefecture picker (#in-pref) remains, and the weather heading
+ *     shows the selected prefecture's name — weather heading cleanup.
  *   - the weather hi/lo row's children cannot shrink (flex:none)
  *     and keep a wide gap, so the two temperatures can no longer be
  *     squeezed into each other — weather arrow overlap fix 2.
@@ -134,13 +147,14 @@ function makeDom(storeJson, withBridge, extraStore, bridgeExtra) {
           onDashboardConfigured: () => { window.__smokeConfiguredCount++; },
         };
         if (bridgeExtra) Object.assign(window.MuseBridge, bridgeExtra);
-        /* Alarm fixture: Monday on at 7:00, everything else off at
-           7:00. Writes are recorded and applied to the fixture so a
-           re-read sees them, like the native store. */
+        /* Alarm fixture: Monday on at 7:00, Wednesday off at 6:30
+           (a second registered time, for the editor's chips), the
+           rest off at 7:00. Writes are recorded and applied to the
+           fixture so a re-read sees them, like the native store. */
         window.__smokeAlarmState = { days: [
           { on: true, hour: 7, minute: 0 },
           { on: false, hour: 7, minute: 0 },
-          { on: false, hour: 7, minute: 0 },
+          { on: false, hour: 6, minute: 30 },
           { on: false, hour: 7, minute: 0 },
           { on: false, hour: 7, minute: 0 },
           { on: false, hour: 7, minute: 0 },
@@ -815,6 +829,64 @@ async function until(fn, timeoutMs) {
     assert(!html.includes(".head small"), "the .head small rule (no <small> exists) is gone (audit)");
   }
 
+  // --- weather heading: the place-name field is deleted in full, and
+  // the heading falls back to the selected prefecture's name ---
+  {
+    assert(!html.includes("in-locname") && !html.includes("locName"),
+      "the core page carries no place-name field and no locName key (weather heading cleanup)");
+    for (const part of ["part-radar.js", "part-radio.js", "part-music.js", "part-settings.js"]) {
+      const src = fs.readFileSync(path.join(pageDir, part), "utf8");
+      assert(!src.includes("in-locname") && !src.includes("locName"),
+        part + " carries no place-name field and no locName key (weather heading cleanup)");
+    }
+    const wxTimes = [];
+    for (let h = 0; h < 24; h++) wxTimes.push("2026-06-15T" + String(h).padStart(2, "0") + ":00");
+    const wxFixture = {
+      current: { temperature_2m: 21.4, relative_humidity_2m: 55, weather_code: 0 },
+      daily: { weather_code: [0], temperature_2m_max: [25.6], temperature_2m_min: [15.2] },
+      hourly: {
+        time: wxTimes,
+        temperature_2m: wxTimes.map((_, i) => 10 + i),
+        weather_code: wxTimes.map(() => 0),
+        precipitation_probability: wxTimes.map(() => null),
+      },
+    };
+    const wxNow = new Date(2026, 5, 15, 14, 30).getTime();
+    // The settings panel keeps the prefecture picker and has no
+    // place-name input; the heading follows the stored prefecture.
+    const a = makeDom(JSON.stringify({ pref: "山口県" }));
+    const aw = a.dom.window;
+    await sleep(300);
+    assert(aw.document.getElementById("in-locname") === null,
+      "the settings panel has no place-name input (weather heading cleanup)");
+    assert(aw.document.getElementById("in-pref") !== null,
+      "the prefecture picker is still in the settings panel (weather heading cleanup)");
+    aw.applyWeather(aw.shapeWeather(wxFixture, wxNow));
+    assert(aw.document.getElementById("wx-loc").textContent === "山口県",
+      "the weather heading shows the stored prefecture name (got '" +
+        aw.document.getElementById("wx-loc").textContent + "')");
+    a.dom.window.close();
+    // A store with only coordinates (no prefecture name saved)
+    // resolves to the same prefecture through the coordinates.
+    const b = makeDom(JSON.stringify({ lat: "34.19", lon: "131.47" }));
+    const bw = b.dom.window;
+    await sleep(300);
+    bw.applyWeather(bw.shapeWeather(wxFixture, wxNow));
+    assert(bw.document.getElementById("wx-loc").textContent === "山口県",
+      "the weather heading resolves the prefecture from the coordinates (got '" +
+        bw.document.getElementById("wx-loc").textContent + "')");
+    b.dom.window.close();
+    // The default store resolves to Tokyo.
+    const c = makeDom("{}");
+    const cw = c.dom.window;
+    await sleep(300);
+    cw.applyWeather(cw.shapeWeather(wxFixture, wxNow));
+    assert(cw.document.getElementById("wx-loc").textContent === "東京都",
+      "the weather heading defaults to Tokyo (got '" +
+        cw.document.getElementById("wx-loc").textContent + "')");
+    c.dom.window.close();
+  }
+
   // --- correctness audit: ICS titles are unescaped on every path ---
   {
     const { dom } = makeDom("{}");
@@ -928,6 +1000,36 @@ async function until(fn, timeoutMs) {
     dom.window.close();
   }
 
+  // --- first-run speed: while the native first-run flow is pending
+  // (setupPhase not DONE), the page builds no wizard and starts no
+  // first loads; the deferred loads start when the panel opens ---
+  {
+    const { dom } = makeDom("{}", true, null, { setupPhase: () => 1 });
+    const w = dom.window;
+    await sleep(300);
+    assert(w.document.getElementById("setupcover").style.display !== "none",
+      "the first-launch cover stays up while setup is unfinished (first-run speed)");
+    assert(!w.document.getElementById("wizard").classList.contains("on"),
+      "the page does not build the wizard when the native first-run flow drives (first-run speed)");
+    assert(w.document.getElementById("wx-cond").textContent === "取得中…",
+      "the first weather load has not started before the panel opens (got '" +
+        w.document.getElementById("wx-cond").textContent + "')");
+    assert(typeof w.__firstRunPanelOpened === "function", "the deferred-loads hook exists (first-run speed)");
+    const fetched = [];
+    w.fetch = (url) => { fetched.push(String(url)); return Promise.reject(new Error("offline in smoke test")); };
+    let ret = "";
+    for (let i = 0; i < 50 && ret !== "done"; i++) { ret = w.__openDashboardFirstRun(); if (ret !== "done") await sleep(100); }
+    assert(ret === "done", "__openDashboardFirstRun still returns done when setup is pending (first-run speed)");
+    assert(w.document.getElementById("panel").classList.contains("on"),
+      "the first-run panel opens when setup is pending (first-run speed)");
+    assert(w.document.getElementById("setupcover").style.display === "none",
+      "the cover lifts when the first-run panel opens (first-run speed)");
+    await sleep(50);
+    assert(fetched.some((u) => u.includes("api.open-meteo.com")),
+      "the deferred weather load starts when the panel opens (fetched " + fetched.length + " URLs)");
+    dom.window.close();
+  }
+
   // --- muse-echo removal: pager shape, no removed surfaces ---
   {
     const { dom } = makeDom("{}", true);
@@ -967,27 +1069,82 @@ async function until(fn, timeoutMs) {
     assert(rows[0].querySelector(".aday").textContent === "月曜日", "the first row is Monday");
     assert(rows[6].querySelector(".aday").textContent === "日曜日", "the last row is Sunday");
     assert(rows[0].querySelector(".aon").checked === true, "Monday reflects the bridge state (on)");
-    assert(rows[0].querySelector(".ah").textContent === "7" && rows[0].querySelector(".am").textContent === "00",
-      "Monday reflects the bridge time 7:00");
+    assert(rows[0].querySelector(".atime").textContent === "7:00",
+      "Monday reflects the bridge time 7:00 (got '" + rows[0].querySelector(".atime").textContent + "')");
     assert(rows[1].querySelector(".aon").checked === false, "Tuesday reflects the bridge state (off)");
     assert(rows[1].classList.contains("off"), "an off day row is dimmed");
+    // Wallpaper: the alarm screen carries the same bgimg + shade
+    // mechanism as the home, music and radio screens, lazy-loaded
+    // by show() from data-bg.
+    const abg = w.document.querySelector("#scr-alarm .bgimg");
+    assert(abg !== null && abg.getAttribute("data-bg") === "wp-dash-1.webp",
+      "the alarm screen carries a wallpaper image like the other screens");
+    assert(abg !== null && abg.src.includes("wp-dash-1.webp"),
+      "show('alarm') lazy-loads the alarm wallpaper (got '" + (abg && abg.src) + "')");
+    assert(w.document.querySelector("#scr-alarm .shade") !== null,
+      "the alarm screen carries the shade layer like the other screens");
     assert(w.document.getElementById("alarm-next").textContent.includes("次の目覚まし: 月曜日 7:00"),
       "the next-alarm label names Monday 7:00 (got '" + w.document.getElementById("alarm-next").textContent + "')");
-    // Steppers write through the bridge immediately.
-    rows[0].querySelector(".ahp").click();
-    assert(w.__smokeAlarmWrites.length === 1 && w.__smokeAlarmWrites[0].join(",") === "0,true,8,0",
-      "hour + writes setDay(0, true, 8, 0) (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
-    assert(rows[0].querySelector(".ah").textContent === "8", "the row repaints to hour 8 after stepping");
-    rows[0].querySelector(".amm").click();
-    assert(w.__smokeAlarmWrites.length === 2 && w.__smokeAlarmWrites[1].join(",") === "0,true,8,55",
-      "minute - wraps 0 -> 55 and writes setDay(0, true, 8, 55) (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
-    // The toggle writes through too.
+    // The toggle writes through, and the save toasts at the bottom.
     const tue = rows[1].querySelector(".aon");
     tue.checked = true;
     tue.dispatchEvent(new w.Event("change"));
-    assert(w.__smokeAlarmWrites.length === 3 && w.__smokeAlarmWrites[2].join(",") === "1,true,7,0",
+    assert(w.__smokeAlarmWrites.length === 1 && w.__smokeAlarmWrites[0].join(",") === "1,true,7,0",
       "toggling Tuesday on writes setDay(1, true, 7, 0) (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
     assert(!rows[1].classList.contains("off"), "the toggled-on row is no longer dimmed");
+    const toastEl = w.document.getElementById("toast");
+    assert(toastEl.textContent === "保存しました" && toastEl.style.display === "block",
+      "saving an alarm change toasts 保存しました at the bottom of the page");
+    // Tapping a row opens the time editor for that day.
+    const pop = w.document.getElementById("alarmpop");
+    assert(pop.style.display === "none", "the alarm editor starts closed");
+    rows[0].querySelector(".atime").click();
+    assert(pop.style.display === "flex", "tapping Monday's time opens the editor");
+    assert(w.document.getElementById("alarmpop-title").textContent === "月曜日の目覚まし",
+      "the editor names the tapped day (got '" + w.document.getElementById("alarmpop-title").textContent + "')");
+    assert(pop.querySelector(".ah").textContent === "7" && pop.querySelector(".am").textContent === "00",
+      "the editor starts from the day's time 7:00");
+    // The chips are the distinct times registered across the week.
+    let chips = [...pop.querySelectorAll(".apop-chip")];
+    assert(chips.map((c) => c.textContent).join(",") === "6:30,7:00",
+      "the editor chips are the week's registered times, sorted (got " +
+        chips.map((c) => c.textContent).join(",") + ")");
+    assert(chips[1].classList.contains("sel"), "the chip matching the day's time is marked");
+    // Tapping a chip applies that time to the day and writes through.
+    chips[0].click();
+    assert(w.__smokeAlarmWrites.length === 2 && w.__smokeAlarmWrites[1].join(",") === "0,true,6,30",
+      "tapping the 6:30 chip writes setDay(0, true, 6, 30) (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
+    assert(rows[0].querySelector(".atime").textContent === "6:30", "the row repaints to the chip's time");
+    assert(pop.querySelector(".ah").textContent === "6" && pop.querySelector(".am").textContent === "30",
+      "the editor repaints to the chip's time");
+    chips = [...pop.querySelectorAll(".apop-chip")];
+    assert(chips[0].classList.contains("sel") && !chips[1].classList.contains("sel"),
+      "the applied chip becomes the marked one");
+    assert(toastEl.textContent === "保存しました" && toastEl.style.display === "block",
+      "applying a chip toasts 保存しました too");
+    // Steppers write through; minutes move in exactly 1-minute steps.
+    pop.querySelector(".ahp").click();
+    assert(w.__smokeAlarmWrites.length === 3 && w.__smokeAlarmWrites[2].join(",") === "0,true,7,30",
+      "editor hour + writes setDay(0, true, 7, 30) (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
+    pop.querySelector(".amp").click();
+    assert(w.__smokeAlarmWrites.length === 4 && w.__smokeAlarmWrites[3].join(",") === "0,true,7,31",
+      "one editor minute + step changes the minute by exactly 1 (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
+    assert(pop.querySelector(".am").textContent === "31", "the editor repaints to minute 31");
+    pop.querySelector(".amm").click();
+    assert(w.__smokeAlarmWrites.length === 5 && w.__smokeAlarmWrites[4].join(",") === "0,true,7,30",
+      "one editor minute - step changes the minute by exactly 1 (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
+    w.document.getElementById("alarmpop-close").click();
+    assert(pop.style.display === "none", "the editor close button closes the editor");
+    // Minute - wraps 0 -> 59 in one 1-minute step (Tuesday is 7:00).
+    rows[1].querySelector(".atime").click();
+    assert(pop.style.display === "flex" &&
+      w.document.getElementById("alarmpop-title").textContent === "火曜日の目覚まし",
+      "tapping Tuesday's time opens the editor for Tuesday");
+    pop.querySelector(".amm").click();
+    assert(w.__smokeAlarmWrites.length === 6 && w.__smokeAlarmWrites[5].join(",") === "1,true,7,59",
+      "editor minute - wraps 0 -> 59 within the hour in a 1-minute step (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
+    w.document.getElementById("alarmpop-close").click();
+    assert(pop.style.display === "none", "the editor closes again");
     // Ringing overlay: native pushes __alarmRing, stop reaches the bridge.
     w.__alarmRing(true, "7:00");
     const ring = w.document.getElementById("alarmring");

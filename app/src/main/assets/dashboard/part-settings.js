@@ -2,7 +2,6 @@
 "use strict";
 var panel=document.getElementById("panel");
 document.getElementById("gear").addEventListener("click",function(){
-document.getElementById("in-locname").value=store.locName||"";
 prefPickSet(document.getElementById("in-pref"),prefIndexOf(store));
 document.getElementById("in-todayurl").value=store.todayUrl||"";
 document.getElementById("in-calgoogle").value=store.calGoogleUrl||"";
@@ -31,7 +30,6 @@ loadParts(["radio","music"],function(){saveSettingsFromPanel();});
 });
 function saveSettingsFromPanel(){
 ensureSetTab("home");ensureSetTab("radio");
-store.locName=document.getElementById("in-locname").value.trim();
 store.garbage=readGarbageRows("in-garbage-rows");
 var _pp=PREFS[prefPickIndex(document.getElementById("in-pref"))]||PREFS[12];
 store.lat=String(_pp[1]);store.lon=String(_pp[2]);store.pref=_pp[0];
@@ -118,7 +116,6 @@ document.getElementById("wz-save").addEventListener("click",function(){
 var p=PREFS[prefPickIndex(document.getElementById("wz-pref"))]||PREFS[12];
 store.lat=String(p[1]);store.lon=String(p[2]);
 store.pref=p[0];
-store.locName=p[0];
 store.garbage=readGarbageRows("wz-garbage-rows");
 var picked=[];
 document.querySelectorAll("#wz-news input").forEach(function(cb){

@@ -22,7 +22,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.rusty.museecho.alarm.AlarmRingState
 import com.rusty.museecho.alarm.AlarmScheduler
-import com.rusty.museecho.dashboard.PhoneUpload
 import com.rusty.museecho.ui.ArticleOverlay
 import com.rusty.museecho.ui.DashboardNav
 import com.rusty.museecho.ui.DashboardScreen
@@ -43,10 +42,11 @@ import kotlin.coroutines.resume
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Phone music upload for the dashboard (LAN server on port 8932).
-        // It needs no runtime permission — INTERNET and friends are
-        // install-time and already declared — so it just starts here.
-        PhoneUpload.ensureStarted(this)
+        // The phone music upload server is started by
+        // DashboardWebViewHolder when the WebView is built (one
+        // frame later), not here: on a fresh install the first-run
+        // setup panel is the priority, and the server only needs to
+        // exist once the page does.
         // Rebook the weekly alarm on every launch: cheap, and it
         // self-heals any booking the system dropped (a timezone
         // change, a force-stop, an update that slipped past the
@@ -129,7 +129,12 @@ private fun DashboardRoot() {
                 }
                 if (answer == "\"done\"") break
             }
-            delay(400)
+            // The loop only lives until the first-run panel opens,
+            // so a short cadence costs nothing and trims the dead
+            // waiting between "the page is ready" and "the panel
+            // opens" (each stage used to be able to hide a full
+            // 400 ms of polling behind it).
+            delay(150)
         }
     }
 
