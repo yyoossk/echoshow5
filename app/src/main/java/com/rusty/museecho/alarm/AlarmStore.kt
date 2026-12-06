@@ -25,4 +25,38 @@ object AlarmStore {
             .putInt("day_${index}_m", day.minute.coerceIn(0, 59))
             .apply()
     }
+
+    private const val PRESET_KEY = "preset_times"
+
+    /**
+     * The editor's registered times (minutes of day, sorted). The
+     * set lives in this same file so it survives with the rest of
+     * the alarm state. On first use — the key has never been
+     * written — it is seeded from the week's current distinct
+     * times and the seed is persisted, so later deletions (even
+     * deleting every preset) are never undone by a re-seed.
+     */
+    fun loadPresets(context: Context): List<Int> {
+        val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        if (!p.contains(PRESET_KEY)) {
+            val seed = AlarmPresets.seedFrom(load(context))
+            savePresets(context, seed)
+            return seed
+        }
+        return AlarmPresets.decode(p.getString(PRESET_KEY, "")) ?: emptyList()
+    }
+
+    fun addPreset(context: Context, hour: Int, minute: Int) {
+        savePresets(context, AlarmPresets.add(loadPresets(context), hour, minute))
+    }
+
+    fun removePreset(context: Context, hour: Int, minute: Int) {
+        savePresets(context, AlarmPresets.remove(loadPresets(context), hour, minute))
+    }
+
+    private fun savePresets(context: Context, times: List<Int>) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString(PRESET_KEY, AlarmPresets.encode(times))
+            .apply()
+    }
 }

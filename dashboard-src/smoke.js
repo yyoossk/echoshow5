@@ -21,14 +21,21 @@
  *     panel opens, and never shown once setup is done — first-run
  *     flow (dashboard-only since the muse-echo removal). While the
  *     native first-run flow is pending, the page builds no wizard
+ *     (the wizard is its own part and is never loaded on that path)
  *     and defers its first weather/news/today/calendar loads until
- *     the panel opens (__firstRunPanelOpened) — first-run speed.
+ *     the panel opens (__firstRunPanelOpened), together with the
+ *     wallpaper decodes, the persisted station grid and the
+ *     preconnect hints — first-run speed.
  *   - the pager has exactly 4 entries (dash/music/radio/alarm), the
  *     alarm screen builds its 7 weekday rows from the AlarmBridge
  *     state and writes edits back through it, tapping a row opens
- *     the time editor (steppers with exactly 1-minute steps, plus
- *     chips of the distinct times registered across the week),
- *     every save toasts 保存しました, the alarm screen carries the
+ *     the time editor (steppers with exactly 1-minute steps edit a
+ *     draft only — nothing is written until the register button is
+ *     pressed, which also files the time as a preset; the preset
+ *     list sets the draft on tap and deletes presets without
+ *     touching any weekday's time), today's weekday label carries
+ *     the accent colour and follows the date, every save toasts
+ *     保存しました, the alarm screen carries the
  *     same wallpaper (bgimg + shade) as the other screens, the
  *     ringing overlay (__alarmRing) shows and its stop button
  *     reaches the bridge, and neither the core nor the settings
@@ -108,7 +115,7 @@ function assert(cond, label) {
 /* Serve the deferred part scripts from the page's own directory;
    every other subresource gets an empty body (wallpapers etc.). */
 const partInterceptor = requestInterceptor(async (request) => {
-  const m = /\/(part-(?:radar|radio|music|settings)\.js)$/.exec(request.url);
+  const m = /\/(part-(?:radar|radio|music|settings|wizard)\.js)$/.exec(request.url);
   if (m) {
     return new Response(fs.readFileSync(path.join(pageDir, m[1])),
       { headers: { "Content-Type": "application/javascript" } });
@@ -162,6 +169,11 @@ function makeDom(storeJson, withBridge, extraStore, bridgeExtra) {
         ] };
         window.__smokeAlarmWrites = [];
         window.__smokeStopRingingCount = 0;
+        /* Preset fixture: null until first read, then seeded from
+           the fixture week's distinct times (6:30 and 7:00), like
+           the native store. Adds/removes are recorded. */
+        window.__smokeAlarmPresets = null;
+        window.__smokePresetOps = [];
         window.AlarmBridge = {
           getAlarmState: () => JSON.stringify(window.__smokeAlarmState),
           setDay: (i, on, hour, minute) => {
@@ -169,6 +181,28 @@ function makeDom(storeJson, withBridge, extraStore, bridgeExtra) {
             window.__smokeAlarmState.days[i] = { on, hour, minute };
           },
           stopRinging: () => { window.__smokeStopRingingCount++; },
+          getAlarmPresets: () => {
+            if (window.__smokeAlarmPresets === null) {
+              const seen = new Set(window.__smokeAlarmState.days.map((d) => d.hour * 60 + d.minute));
+              window.__smokeAlarmPresets = [...seen].sort((a, b) => a - b);
+            }
+            return JSON.stringify({ times: window.__smokeAlarmPresets });
+          },
+          addAlarmPreset: (hour, minute) => {
+            window.__smokePresetOps.push(["add", hour, minute]);
+            const t = hour * 60 + minute;
+            if (window.__smokeAlarmPresets === null) window.AlarmBridge.getAlarmPresets();
+            if (!window.__smokeAlarmPresets.includes(t)) {
+              window.__smokeAlarmPresets.push(t);
+              window.__smokeAlarmPresets.sort((a, b) => a - b);
+            }
+          },
+          removeAlarmPreset: (hour, minute) => {
+            window.__smokePresetOps.push(["remove", hour, minute]);
+            const t = hour * 60 + minute;
+            if (window.__smokeAlarmPresets === null) window.AlarmBridge.getAlarmPresets();
+            window.__smokeAlarmPresets = window.__smokeAlarmPresets.filter((x) => x !== t);
+          },
         };
       }
       window.fetch = (url) => {
@@ -208,7 +242,7 @@ async function until(fn, timeoutMs) {
     const { dom } = makeDom(JSON.stringify({ setupDone: "1" }));
     const w = dom.window;
     await sleep(300);
-    for (const name of ["radar", "radio", "music", "settings"]) {
+    for (const name of ["radar", "radio", "music", "settings", "wizard"]) {
       assert(w.partDone(name) === false, "part-" + name + ".js is not loaded at page load (round 12-1)");
       assert(w.document.querySelector('script[src="part-' + name + '.js"]') === null,
         "no <script> for part-" + name + " exists at page load (round 12-1)");
@@ -216,11 +250,12 @@ async function until(fn, timeoutMs) {
     assert(typeof w.buildStations === "undefined", "radio-resident buildStations is absent at page load (round 12-1)");
     assert(typeof w.fpRender === "undefined", "music-resident fpRender is absent at page load (round 12-1)");
     assert(typeof w.saveSettingsFromPanel === "undefined", "settings-resident saveSettingsFromPanel is absent at page load (round 12-1)");
+    assert(typeof w.openWizard === "undefined", "wizard-resident openWizard is absent at page load (wizard split)");
     assert(typeof w.qrcode === "undefined", "qrcode library is deferred with the music part (round 12-1)");
     assert(typeof w.show === "function" && typeof w.__alarmRing === "function" &&
       typeof w.pauseAllPlayers === "function" && typeof w.__setDashActive === "function",
       "native bridge entry points stay in the core (round 12-1)");
-    for (const name of ["radar", "radio", "music", "settings"]) {
+    for (const name of ["radar", "radio", "music", "settings", "wizard"]) {
       const p = path.join(pageDir, "part-" + name + ".js");
       assert(fs.existsSync(p) && fs.statSync(p).size > 0, "part-" + name + ".js exists next to the page (round 12-1)");
     }
@@ -834,7 +869,7 @@ async function until(fn, timeoutMs) {
   {
     assert(!html.includes("in-locname") && !html.includes("locName"),
       "the core page carries no place-name field and no locName key (weather heading cleanup)");
-    for (const part of ["part-radar.js", "part-radio.js", "part-music.js", "part-settings.js"]) {
+    for (const part of ["part-radar.js", "part-radio.js", "part-music.js", "part-settings.js", "part-wizard.js"]) {
       const src = fs.readFileSync(path.join(pageDir, part), "utf8");
       assert(!src.includes("in-locname") && !src.includes("locName"),
         part + " carries no place-name field and no locName key (weather heading cleanup)");
@@ -997,6 +1032,12 @@ async function until(fn, timeoutMs) {
     w.document.getElementById("btn-close").click();
     assert(w.__smokeConfiguredCount === 1, "closing the first-run panel reports onDashboardConfigured exactly once");
     assert(!panel.classList.contains("on"), "closing the first-run panel closes it (no morph — there is no next step)");
+    // The wizard lives in its own part: the panel's wizard button
+    // reaches openWizard through it (loaded on demand).
+    w.document.getElementById("btn-wizard").click();
+    const wzReady = await until(() => w.document.getElementById("wizard").classList.contains("on"));
+    assert(wzReady && w.partDone("wizard") === true,
+      "the panel's wizard button loads the wizard part and opens the wizard (wizard split)");
     dom.window.close();
   }
 
@@ -1004,7 +1045,9 @@ async function until(fn, timeoutMs) {
   // (setupPhase not DONE), the page builds no wizard and starts no
   // first loads; the deferred loads start when the panel opens ---
   {
-    const { dom } = makeDom("{}", true, null, { setupPhase: () => 1 });
+    const { dom } = makeDom("{}", true,
+      { "echoshow5-stations-v1": JSON.stringify({ fp: "x", html: '<div class="stcard">局カード</div>' }) },
+      { setupPhase: () => 1 });
     const w = dom.window;
     await sleep(300);
     assert(w.document.getElementById("setupcover").style.display !== "none",
@@ -1015,6 +1058,10 @@ async function until(fn, timeoutMs) {
       "the first weather load has not started before the panel opens (got '" +
         w.document.getElementById("wx-cond").textContent + "')");
     assert(typeof w.__firstRunPanelOpened === "function", "the deferred-loads hook exists (first-run speed)");
+    assert(w.document.getElementById("mgrid").children.length === 0,
+      "the persisted station grid is not built before the panel opens (first-run speed 2)");
+    assert(w.document.head.querySelectorAll('link[rel="preconnect"]').length === 0,
+      "no preconnect hints are added before the panel opens (first-run speed 2)");
     const fetched = [];
     w.fetch = (url) => { fetched.push(String(url)); return Promise.reject(new Error("offline in smoke test")); };
     let ret = "";
@@ -1027,6 +1074,13 @@ async function until(fn, timeoutMs) {
     await sleep(50);
     assert(fetched.some((u) => u.includes("api.open-meteo.com")),
       "the deferred weather load starts when the panel opens (fetched " + fetched.length + " URLs)");
+    assert(w.partDone("settings") === true && w.partDone("wizard") === false &&
+      typeof w.openWizard === "undefined",
+      "the panel opens with the settings part only; the wizard part is never loaded (first-run speed 2)");
+    assert(w.document.getElementById("mgrid").children.length > 0,
+      "the persisted station grid is built once the panel is open (first-run speed 2)");
+    assert(w.document.head.querySelectorAll('link[rel="preconnect"]').length > 0,
+      "the preconnect hints are added once the panel is open (first-run speed 2)");
     dom.window.close();
   }
 
@@ -1104,45 +1158,105 @@ async function until(fn, timeoutMs) {
       "the editor names the tapped day (got '" + w.document.getElementById("alarmpop-title").textContent + "')");
     assert(pop.querySelector(".ah").textContent === "7" && pop.querySelector(".am").textContent === "00",
       "the editor starts from the day's time 7:00");
-    // The chips are the distinct times registered across the week.
-    let chips = [...pop.querySelectorAll(".apop-chip")];
-    assert(chips.map((c) => c.textContent).join(",") === "6:30,7:00",
-      "the editor chips are the week's registered times, sorted (got " +
-        chips.map((c) => c.textContent).join(",") + ")");
-    assert(chips[1].classList.contains("sel"), "the chip matching the day's time is marked");
-    // Tapping a chip applies that time to the day and writes through.
-    chips[0].click();
-    assert(w.__smokeAlarmWrites.length === 2 && w.__smokeAlarmWrites[1].join(",") === "0,true,6,30",
-      "tapping the 6:30 chip writes setDay(0, true, 6, 30) (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
-    assert(rows[0].querySelector(".atime").textContent === "6:30", "the row repaints to the chip's time");
-    assert(pop.querySelector(".ah").textContent === "6" && pop.querySelector(".am").textContent === "30",
-      "the editor repaints to the chip's time");
-    chips = [...pop.querySelectorAll(".apop-chip")];
-    assert(chips[0].classList.contains("sel") && !chips[1].classList.contains("sel"),
-      "the applied chip becomes the marked one");
-    assert(toastEl.textContent === "保存しました" && toastEl.style.display === "block",
-      "applying a chip toasts 保存しました too");
-    // Steppers write through; minutes move in exactly 1-minute steps.
-    pop.querySelector(".ahp").click();
-    assert(w.__smokeAlarmWrites.length === 3 && w.__smokeAlarmWrites[2].join(",") === "0,true,7,30",
-      "editor hour + writes setDay(0, true, 7, 30) (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
+    // The chip row is gone: nothing in the editor applies instantly.
+    assert(pop.querySelectorAll(".apop-chip").length === 0 &&
+      w.document.getElementById("alarmpop-chips") === null,
+      "the editor has no instant-apply chips any more (alarm editor rework)");
+    // Steppers edit the draft only: 1-minute steps, wrap inside the
+    // hour, and NOTHING is written until 登録 is pressed.
     pop.querySelector(".amp").click();
-    assert(w.__smokeAlarmWrites.length === 4 && w.__smokeAlarmWrites[3].join(",") === "0,true,7,31",
-      "one editor minute + step changes the minute by exactly 1 (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
-    assert(pop.querySelector(".am").textContent === "31", "the editor repaints to minute 31");
+    assert(pop.querySelector(".am").textContent === "01",
+      "one editor minute + step moves the draft by exactly 1 minute");
     pop.querySelector(".amm").click();
-    assert(w.__smokeAlarmWrites.length === 5 && w.__smokeAlarmWrites[4].join(",") === "0,true,7,30",
-      "one editor minute - step changes the minute by exactly 1 (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
+    pop.querySelector(".amm").click();
+    assert(pop.querySelector(".am").textContent === "59",
+      "editor minute - wraps 0 -> 59 within the hour in a 1-minute step (draft)");
+    pop.querySelector(".ahp").click();
+    assert(pop.querySelector(".ah").textContent === "8", "the hour stepper edits the draft too");
+    assert(w.__smokeAlarmWrites.length === 1,
+      "steppers write nothing before 登録 (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
+    assert(rows[0].querySelector(".atime").textContent === "7:00",
+      "the row still shows the saved time while the draft is edited");
+    // Closing without 登録 discards the draft.
     w.document.getElementById("alarmpop-close").click();
     assert(pop.style.display === "none", "the editor close button closes the editor");
-    // Minute - wraps 0 -> 59 in one 1-minute step (Tuesday is 7:00).
+    assert(w.__smokeAlarmWrites.length === 1 &&
+      w.__smokeAlarmState.days[0].hour === 7 && w.__smokeAlarmState.days[0].minute === 0,
+      "closing without 登録 leaves the day untouched");
+    // 登録 commits the draft, toasts, closes, and files a preset.
+    rows[0].querySelector(".atime").click();
+    assert(pop.querySelector(".ah").textContent === "7" && pop.querySelector(".am").textContent === "00",
+      "reopening the editor starts from the saved time again (the draft was discarded)");
+    pop.querySelector(".amp").click();
+    w.document.getElementById("alarmpop-save").click();
+    assert(w.__smokeAlarmWrites.length === 2 && w.__smokeAlarmWrites[1].join(",") === "0,true,7,1",
+      "pressing 登録 writes setDay(0, true, 7, 1) (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
+    assert(pop.style.display === "none", "登録 closes the editor");
+    assert(rows[0].querySelector(".atime").textContent === "7:01", "the row repaints to the registered time");
+    assert(toastEl.textContent === "保存しました" && toastEl.style.display === "block",
+      "登録 toasts 保存しました");
+    assert(JSON.parse(w.AlarmBridge.getAlarmPresets()).times.join(",") === "390,420,421",
+      "登録 also files the time as a preset (got " +
+        JSON.parse(w.AlarmBridge.getAlarmPresets()).times.join(",") + ")");
+    // The preset list: seeded from the week, sorted; a tap sets the
+    // draft (still uncommitted); 登録 then commits it.
     rows[1].querySelector(".atime").click();
-    assert(pop.style.display === "flex" &&
-      w.document.getElementById("alarmpop-title").textContent === "火曜日の目覚まし",
+    assert(w.document.getElementById("alarmpop-title").textContent === "火曜日の目覚まし",
       "tapping Tuesday's time opens the editor for Tuesday");
-    pop.querySelector(".amm").click();
-    assert(w.__smokeAlarmWrites.length === 6 && w.__smokeAlarmWrites[5].join(",") === "1,true,7,59",
-      "editor minute - wraps 0 -> 59 within the hour in a 1-minute step (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
+    w.document.getElementById("alarmpop-presets").click();
+    const plist = w.document.getElementById("alarmplist");
+    assert(plist.style.display === "flex", "the 登録ずみ時刻 button opens the preset list");
+    let prows = [...plist.querySelectorAll(".apreset-row")];
+    assert(prows.map((r) => r.querySelector(".apreset-time").textContent).join(",") === "6:30,7:00,7:01",
+      "the preset list shows the registered times sorted (got " +
+        prows.map((r) => r.querySelector(".apreset-time").textContent).join(",") + ")");
+    prows[0].querySelector(".apreset-time").click();
+    assert(plist.style.display === "none", "tapping a preset closes the list");
+    assert(pop.querySelector(".ah").textContent === "6" && pop.querySelector(".am").textContent === "30",
+      "tapping a preset sets it as the editor's draft");
+    assert(w.__smokeAlarmWrites.length === 2, "picking a preset writes nothing by itself");
+    w.document.getElementById("alarmpop-save").click();
+    assert(w.__smokeAlarmWrites.length === 3 && w.__smokeAlarmWrites[2].join(",") === "1,true,6,30",
+      "登録 commits the picked preset to Tuesday (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
+    assert(JSON.parse(w.AlarmBridge.getAlarmPresets()).times.join(",") === "390,420,421",
+      "registering an already-known time does not duplicate the preset");
+    // Deleting a preset: inline confirmation, presets only — the
+    // weekdays' set times do not move.
+    rows[0].querySelector(".atime").click();
+    w.document.getElementById("alarmpop-presets").click();
+    prows = [...plist.querySelectorAll(".apreset-row")];
+    const row700 = prows.find((r) => r.querySelector(".apreset-time") &&
+      r.querySelector(".apreset-time").textContent === "7:00");
+    row700.querySelector(".apreset-del").click();
+    const confirmRow = [...plist.querySelectorAll(".apreset-row")]
+      .find((r) => r.querySelector(".apreset-q"));
+    assert(!!confirmRow && confirmRow.querySelector(".apreset-q").textContent.includes("7:00 を削除しますか？"),
+      "tapping 削除 asks for confirmation inline (the playlist pattern)");
+    assert(JSON.parse(w.AlarmBridge.getAlarmPresets()).times.join(",") === "390,420,421",
+      "nothing is deleted before the confirmation");
+    confirmRow.querySelector(".apreset-del.yes").click();
+    assert(JSON.parse(w.AlarmBridge.getAlarmPresets()).times.join(",") === "390,421",
+      "削除する removes the preset (got " +
+        JSON.parse(w.AlarmBridge.getAlarmPresets()).times.join(",") + ")");
+    assert(w.__smokeAlarmWrites.length === 3 &&
+      w.__smokeAlarmState.days[0].hour === 7 && w.__smokeAlarmState.days[0].minute === 1 &&
+      w.__smokeAlarmState.days[1].hour === 6 && w.__smokeAlarmState.days[1].minute === 30,
+      "deleting a preset leaves every weekday's time untouched");
+    prows = [...plist.querySelectorAll(".apreset-row")];
+    assert(prows.length === 2, "the list repaints without the deleted preset");
+    // Deleting the rest leaves the empty state.
+    for (const label of ["6:30", "7:01"]) {
+      const r = [...plist.querySelectorAll(".apreset-row")]
+        .find((x) => x.querySelector(".apreset-time") && x.querySelector(".apreset-time").textContent === label);
+      r.querySelector(".apreset-del").click();
+      const cr = [...plist.querySelectorAll(".apreset-row")].find((x) => x.querySelector(".apreset-q"));
+      cr.querySelector(".apreset-del.yes").click();
+    }
+    assert(plist.querySelector(".apreset-empty") !== null &&
+      plist.querySelector(".apreset-empty").textContent === "登録ずみの時刻はありません",
+      "an empty preset set shows the empty-state line");
+    w.document.getElementById("alarmplist-close").click();
+    assert(plist.style.display === "none", "the preset list close button closes the list");
     w.document.getElementById("alarmpop-close").click();
     assert(pop.style.display === "none", "the editor closes again");
     // Ringing overlay: native pushes __alarmRing, stop reaches the bridge.
@@ -1158,6 +1272,49 @@ async function until(fn, timeoutMs) {
       "a second ring re-shows the overlay with the new time");
     w.__alarmRing(false);
     assert(ring.style.display === "none", "__alarmRing(false) hides the overlay (native-side stop)");
+    dom.window.close();
+  }
+
+  // --- weekly alarm: today's weekday label is accented, and the
+  // marker follows the actual date (recomputed on show and on the
+  // minute tick, not only at first load) ---
+  {
+    const { dom } = makeDom("{}", true);
+    const w = dom.window;
+    await sleep(300);
+    const RealDate = w.Date;
+    // Anchor on a real Wednesday (alarm index 2), then roll over.
+    let probe = new RealDate(2026, 5, 14, 12, 0);
+    while (probe.getDay() !== 3) probe = new RealDate(probe.getTime() + 86400000);
+    let fixedMs = probe.getTime();
+    function FakeDate() {
+      if (arguments.length) return new RealDate(...Array.from(arguments));
+      return new RealDate(fixedMs);
+    }
+    FakeDate.now = function () { return fixedMs; };
+    FakeDate.parse = RealDate.parse;
+    FakeDate.UTC = RealDate.UTC;
+    FakeDate.prototype = RealDate.prototype;
+    w.Date = FakeDate;
+    w.show("alarm");
+    let rows = w.document.querySelectorAll("#alarm-rows .arow");
+    let todays = [...rows].filter((r) => r.querySelector(".aday").classList.contains("today"));
+    assert(todays.length === 1 && todays[0] === rows[2],
+      "exactly today's (Wednesday) label carries the today marker (got " + todays.length + ")");
+    assert(w.getComputedStyle(rows[2].querySelector(".aday")).color === "rgb(87, 230, 163)",
+      "today's label is painted in the page's accent colour (got '" +
+        w.getComputedStyle(rows[2].querySelector(".aday")).color + "')");
+    assert(w.getComputedStyle(rows[0].querySelector(".aday")).color !== "rgb(87, 230, 163)",
+      "the other days keep the normal label colour");
+    // The date rolls over while the page sits open: the next
+    // minute tick re-marks the new today.
+    fixedMs += 86400000;
+    w.tick();
+    rows = w.document.querySelectorAll("#alarm-rows .arow");
+    todays = [...rows].filter((r) => r.querySelector(".aday").classList.contains("today"));
+    assert(todays.length === 1 && todays[0] === rows[3],
+      "after the date changes, the marker follows to Thursday on the next tick");
+    w.Date = RealDate;
     dom.window.close();
   }
 

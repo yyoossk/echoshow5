@@ -9,8 +9,11 @@
  *   - dst.html (app/src/main/assets/dashboard/index.html): the page
  *     with the CORE script only;
  *   - part-radar.js / part-radio.js / part-music.js /
- *     part-settings.js next to it: the per-screen scripts the core
- *     loads (and thereby parses) only on first open (round 12-1).
+ *     part-settings.js / part-wizard.js next to it: the per-screen
+ *     scripts the core loads (and thereby parses) only on first
+ *     open (round 12-1; the wizard was split out of the settings
+ *     part later so the native first-run panel path never parses
+ *     it).
  * The HTML structure itself is untouched.
  *
  * How the split is declared in the source: inside the main <script>,
@@ -269,7 +272,7 @@ function extractBlocks(html, tag) {
   return blocks;
 }
 
-const PART_NAMES = ["radar", "radio", "music", "settings"];
+const PART_NAMES = ["radar", "radio", "music", "settings", "wizard"];
 
 /* Split the main script source into the core and the named parts.
    Marker comments are comments, so they never reach the token
@@ -345,6 +348,7 @@ function main() {
     radio: partBanner + minParts.radio,
     music: partBanner + minQr + minParts.music,
     settings: partBanner + minParts.settings,
+    wizard: partBanner + minParts.wizard,
   };
 
   fs.writeFileSync(dstPath, out);

@@ -38,6 +38,33 @@ class AlarmBridge(context: Context) {
         AlarmScheduler.reschedule(appContext)
     }
 
+    /**
+     * The editor's registered times as JSON: {"times":[minutes of
+     * day, sorted]}. Reading seeds the set from the week's times on
+     * first use (see [AlarmStore.loadPresets]).
+     */
+    @JavascriptInterface
+    fun getAlarmPresets(): String {
+        val times = JSONArray()
+        AlarmStore.loadPresets(appContext).forEach { times.put(it) }
+        return JSONObject().put("times", times).toString()
+    }
+
+    /** The editor's register button also files the time as a preset. */
+    @JavascriptInterface
+    fun addAlarmPreset(hour: Int, minute: Int) {
+        AlarmStore.addPreset(appContext, hour, minute)
+    }
+
+    /**
+     * The preset list's delete: removes the preset only. No
+     * weekday's already-set time changes, and nothing reschedules.
+     */
+    @JavascriptInterface
+    fun removeAlarmPreset(hour: Int, minute: Int) {
+        AlarmStore.removePreset(appContext, hour, minute)
+    }
+
     /** The ringing overlay's stop button: silence the sound and drop the overlay state. */
     @JavascriptInterface
     fun stopRinging() {

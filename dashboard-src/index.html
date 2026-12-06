@@ -182,9 +182,9 @@ button{font-family:inherit;cursor:pointer}
 #fplistpop .fpp-new input{flex:1;background:#1a2a55;border:1px solid #4662a8;color:#fff;border-radius:10px;padding:10px 12px;font-size:14.5px}
 #fplistpop .fpp-new button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-size:14px;cursor:pointer}
 #daypop{position:absolute;inset:0;z-index:40;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
-#daypop .dp-card, #fplistpop .dp-card, #prefpop .dp-card, #alarmpop .dp-card{width:520px;max-height:400px;overflow:auto;background:rgba(14,18,36,.94);border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:16px 20px;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,.5)}
-#daypop .dp-head, #fplistpop .dp-head, #prefpop .dp-head, #alarmpop .dp-head{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:800;margin-bottom:10px}
-#daypop .dp-head button, #fplistpop .dp-head button, #prefpop .dp-head button, #alarmpop .dp-head button{background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:8px 18px;font-size:13.5px;cursor:pointer}
+#daypop .dp-card, #fplistpop .dp-card, #prefpop .dp-card, #alarmpop .dp-card, #alarmplist .dp-card{width:520px;max-height:400px;overflow:auto;background:rgba(14,18,36,.94);border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:16px 20px;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+#daypop .dp-head, #fplistpop .dp-head, #prefpop .dp-head, #alarmpop .dp-head, #alarmplist .dp-head{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:800;margin-bottom:10px}
+#daypop .dp-head button, #fplistpop .dp-head button, #prefpop .dp-head button, #alarmpop .dp-head button, #alarmplist .dp-head button{background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:8px 18px;font-size:13.5px;cursor:pointer}
 #prefpop{position:absolute;inset:0;z-index:70;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
 #prefpop .pf-row{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.1);color:#fff;font-size:15.5px;padding:10px 2px;cursor:pointer}
 #prefpop .pf-row.sel{background:#2e7d68;border-radius:8px;font-weight:700}
@@ -246,6 +246,7 @@ button{font-family:inherit;cursor:pointer}
 .arow{display:flex;align-items:center;gap:16px;background:rgba(14,18,36,.55);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:7px 16px;margin-bottom:8px;cursor:pointer}
 .arow .aday{font-size:18px;font-weight:700;width:76px;flex:none}
 .arow.off .aday,.arow.off .atime{opacity:.45}
+.arow .aday.today{color:#57e6a3}
 .aswitch{display:flex;align-items:center;gap:8px;font-size:15px;cursor:pointer;flex:none}
 .aswitch input{width:24px;height:24px;accent-color:#2e7d68}
 .arow .atime{margin-left:auto;font-size:23px;font-weight:700;font-variant-numeric:tabular-nums;background:#22336b;border:1px solid #4662a8;color:#fff;border-radius:12px;padding:7px 16px;cursor:pointer;font-family:inherit}
@@ -258,10 +259,18 @@ button{font-family:inherit;cursor:pointer}
 #alarmpop .apop-step .tsep{font-size:24px;color:#9fb0d8}
 #alarmpop .apop-step button{width:40px;height:40px;border-radius:50%;border:1px solid #4662a8;background:#22336b;color:#fff;font-size:20px;line-height:1;cursor:pointer;flex:none;font-family:inherit}
 #alarmpop .apop-step button:active{transform:scale(.92)}
-#alarmpop .apop-label{font-size:13px;color:#9fb0d8;margin-bottom:8px}
-#alarmpop-chips{display:flex;flex-wrap:wrap;gap:8px}
-#alarmpop .apop-chip{background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:9px 18px;font-size:16px;cursor:pointer;font-family:inherit;font-variant-numeric:tabular-nums}
-#alarmpop .apop-chip.sel{background:#2e7d68;font-weight:700}
+#alarmpop .apop-actions{display:flex;gap:10px;justify-content:center}
+#alarmpop .apop-actions button{background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:10px 22px;font-size:15.5px;cursor:pointer;font-family:inherit}
+#alarmpop .apop-actions button:active{transform:scale(.96)}
+#alarmpop #alarmpop-save{background:#2e7d68;border-color:#2e7d68;font-weight:700}
+#alarmplist{position:absolute;inset:0;z-index:56;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
+#alarmplist .apreset-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.09)}
+#alarmplist .apreset-row:last-child{border-bottom:none}
+#alarmplist .apreset-time{flex:1;text-align:left;background:none;border:none;color:#fff;font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;font-family:inherit;padding:6px 4px}
+#alarmplist .apreset-del{background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:8px 16px;font-size:13.5px;cursor:pointer;font-family:inherit;flex:none}
+#alarmplist .apreset-del.yes{background:#a03d3d;border-color:#c05a5a;font-weight:700}
+#alarmplist .apreset-q{flex:1;font-size:15px}
+#alarmplist .apreset-empty{font-size:14.5px;color:#c6d2ee;padding:8px 2px}
 /* 目覚ましの鳴動オーバーレイ（ステージ全体・どの画面より上） */
 #alarmring{position:absolute;inset:0;background:#0b1530;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px}
 #alarmring .ar-time{font-size:92px;font-weight:800;color:#fff;line-height:1;font-variant-numeric:tabular-nums}
@@ -562,8 +571,16 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
         <span class="tsep">:</span>
         <button type="button" class="amm">−</button><span class="tnum am">00</span><button type="button" class="amp">＋</button>
       </div>
-      <div class="apop-label">登録ずみの時刻から選ぶ</div>
-      <div id="alarmpop-chips"></div>
+      <div class="apop-actions">
+        <button type="button" id="alarmpop-presets">登録ずみ時刻</button>
+        <button type="button" id="alarmpop-save">登録</button>
+      </div>
+    </div>
+  </div>
+  <div id="alarmplist" style="display:none">
+    <div class="dp-card">
+      <div class="dp-head"><span>登録ずみ時刻</span><button id="alarmplist-close" type="button">とじる</button></div>
+      <div id="alarmplist-rows"></div>
     </div>
   </div>
   <button id="gear" title="設定">⚙</button>
@@ -708,6 +725,14 @@ function cfg(k){ return (store[k] !== undefined && store[k] !== "") ? store[k] :
    進むので、閉じたときの表示は従来と変わらない。 */
 var bootSetupPending = !!window.setupCoverNeeded;
 var bootLoadsStarted = !bootSetupPending;
+/* 初回設定中は、取得と同じ理由で「見えない画面の仕事」もパネルが
+   開くまで遅らせる: 壁紙のデコード（applyImages と表示中画面の
+   bgimg）、保存済み局カードの組み立て、取得先への preconnect。
+   カバーが画面全体を覆っている間はどれも見えず、やるだけパネル
+   構築と CPU を取り合う。パネルが開いた瞬間にここでまとめて行う
+   （閉じたときの表示は従来と変わらない）。 */
+var bootImagesDeferred = false;
+var bootStationsDeferred = false;
 window.__firstRunPanelOpened = function(){
   if (bootLoadsStarted) return;
   bootLoadsStarted = true;
@@ -715,6 +740,10 @@ window.__firstRunPanelOpened = function(){
   try { loadNews(); } catch (e) {}
   try { fetchToday(); } catch (e) {}
   try { fetchCalendar(); } catch (e) {}
+  if (bootImagesDeferred) { bootImagesDeferred = false; try { applyImages(); } catch (e) {} }
+  if (bootStationsDeferred) { bootStationsDeferred = false; try { renderPersistedStations(); } catch (e) {} }
+  try { paintScreenBg(store.mode); } catch (e) {}
+  try { addPreconnects(); } catch (e) {}
 };
 
 /* ===== 画面別スクリプトの遅延パース（軽量化第12弾1） =====
@@ -733,8 +762,12 @@ window.__firstRunPanelOpened = function(){
    store）は全てコアに残す。初回設定の入口
    __openDashboardFirstRun もコアにスタブを置き、
    読み込み中は "loading" を返す（ネイティブは "done" が返るまで
-   150ms ごとに呼び直す設計なので、それで本物に届く）。 */
-var PART_FILES = { radar: "part-radar.js", radio: "part-radio.js", music: "part-music.js", settings: "part-settings.js" };
+   150ms ごとに呼び直す設計なので、それで本物に届く）。
+   初回設定ウィザードと都道府県ピッカーの UI は設定パートから
+   さらに分けたウィザードパートに置く: ネイティブの初回フローは
+   設定パネルしか開かないため、ウィザード側の解析はパネルが開く
+   までの経路に乗らない。 */
+var PART_FILES = { radar: "part-radar.js", radio: "part-radio.js", music: "part-music.js", settings: "part-settings.js", wizard: "part-wizard.js" };
 var partState = {}, partWaiters = {};
 function partDone(name){ return partState[name] === "done"; }
 function loadPart(name, cb){
@@ -828,16 +861,22 @@ if (navigator.wakeLock && navigator.wakeLock.request) {
 
 /* ===== 画面切替 ===== */
 var MODES = ["dash","music","radio","alarm"];
+/* 背景画像は、その画面が初めて表示されるときに読み込む（遅延読み込み）。
+   表示していない画面の壁紙まで先にデコードして保持しない。 */
+function paintScreenBg(mode){
+  var sec = document.getElementById("scr-"+mode);
+  var bi = sec ? sec.querySelector(".bgimg") : null;
+  if (bi && !bi.getAttribute("src") && bi.getAttribute("data-bg")) bi.src = bi.getAttribute("data-bg");
+}
 function show(mode){
   if (MODES.indexOf(mode) < 0) mode = "dash";
   MODES.forEach(function(m){
     document.getElementById("scr-"+m).classList.toggle("on", m===mode);
   });
-  /* 背景画像は、その画面が初めて表示されるときに読み込む（遅延読み込み）。
-     表示していない画面の壁紙まで先にデコードして保持しない。 */
-  var sec = document.getElementById("scr-"+mode);
-  var bi = sec ? sec.querySelector(".bgimg") : null;
-  if (bi && !bi.getAttribute("src") && bi.getAttribute("data-bg")) bi.src = bi.getAttribute("data-bg");
+  /* 初回設定中は、表示中画面の壁紙デコードもパネルが開くまで
+     遅らせる（カバーで隠れて見えない。__firstRunPanelOpened が
+     開いた瞬間に paintScreenBg で追いつく）。 */
+  if (!(bootSetupPending && !bootLoadsStarted)) paintScreenBg(mode);
   store.mode = mode; save();
   document.querySelectorAll("#pager button").forEach(function(b){
     b.classList.toggle("sel", b.getAttribute("data-go")===mode);
@@ -848,8 +887,9 @@ function show(mode){
      既にある）。 */
   if (mode === "dash" && !newsOpenedOnce) { newsOpenedOnce = true; if (!bootSetupPending) loadNews(); }
   /* 第10弾11: 初めてダッシュボードが表示されたら、取得先ホストへ
-     preconnect を張って次回以降の接続を温める。 */
-  if (mode === "dash") addPreconnects();
+     preconnect を張って次回以降の接続を温める。初回設定中は
+     パネルが開くまで遅らせる（__firstRunPanelOpened が呼ぶ）。 */
+  if (mode === "dash" && !(bootSetupPending && !bootLoadsStarted)) addPreconnects();
   /* 第10弾14: 画面が変わったらイコライザーの表示可否を付け直す */
   if (typeof eqSync === "function") { try { eqSync(); } catch(e){} }
   if (mode === "music") musicEnsureInit(); /* 第11弾11: 初めて開くときにだけ初期化する */
@@ -878,7 +918,14 @@ var setTabCurrent = "home";
 function buildSetTab(name){
   if (name === "home") {
     buildGarbageRows("in-garbage-rows", store.garbage || GARBAGE_DEFAULT);
-    renderNewsSettings();
+    /* ニュース設定の組み立て（候補行＋現在のタグ行）は、初回設定の
+       パネルが開くまでの間だけ次のフレームへ回す: パネルを開いた
+       瞬間に見えるのは先頭の曜日メモの節で、ニュースの節は下の方
+       にある。保存処理は DOM ではなく store を読むので、組み立て
+       を遅らせても値は壊れない。通常のパネル表示では従来どおり
+       その場で作る。 */
+    if (bootSetupPending && !bootLoadsStarted) afterFirstPaint(function(){ renderNewsSettings(); });
+    else renderNewsSettings();
   } else if (name === "radio") {
     buildRadioInputs();
   }
@@ -1032,6 +1079,9 @@ function tick(){
   document.getElementById("gomi-tom-lab").textContent = "明日・" + WD[tm.getDay()] + "曜";
   var e2 = document.getElementById("gomi-tom");
   e2.textContent = t2; e2.className = "val" + (t2 === "登録なし" ? " none" : "");
+  /* 日付が変わったら目覚まし画面の「今日」の色も付け直す（関数が
+     無い間は黙って飛ばす） */
+  try { alarmPaintToday(); } catch(e){}
 }
 function buildGarbageRows(boxId, srcText){
   var box = document.getElementById(boxId); if (!box) return;
@@ -3482,61 +3532,172 @@ function alarmRender(){
     if (box.children[i]) alarmPaintRow(box.children[i], days[i]);
   }
   alarmPaintNext();
+  alarmPaintToday();
+}
+/* 今日の曜日は文字の色を変える（ページ共通のアクセント色 #57e6a3）。
+   画面が表示されるたび（alarmRender）と分の切り替わり（tick）で
+   付け直すので、開いたまま日付が変わっても追従する。 */
+function alarmPaintToday(){
+  var box = document.getElementById("alarm-rows");
+  if (!box || !alarmBuilt) return;
+  var today = (new Date().getDay() + 6) % 7; /* 月曜=0 */
+  for (var i = 0; i < box.children.length; i++) {
+    var lab = box.children[i].querySelector(".aday");
+    if (lab) lab.classList.toggle("today", i === today);
+  }
 }
 /* 時刻エディタ: 曜日行をタップして開く。時・分ともステッパーで
-   調整でき、分は1分刻み（ユーザー指定）。週の中に登録ずみの時刻は
-   チップで並べ、タップでその曜日にそのまま適用する。 */
+   調整でき、分は1分刻み（ユーザー指定）。ステッパーは下書き
+   （alarmDraft）を変えるだけで、保存は「登録」ボタンを押した
+   ときだけ行う（ユーザー指定: 登録を押さないと登録しない）。
+   登録すると下書きがその曜日へ書き込まれ、その時刻は登録ずみ
+   時刻（プリセット）にも追加される。登録ずみ時刻は「登録ずみ
+   時刻」ボタンからリストで開き、タップで下書きへ入れられ
+   （確定はやはり「登録」）、行ごとに削除もできる。削除の対象は
+   プリセットだけで、曜日に設定済みの時刻は変わらない。
+   プリセットの正はネイティブ（AlarmBridge の getAlarmPresets /
+   addAlarmPreset / removeAlarmPreset）で、曜日の予定とは別の
+   集合としてアラーム側の保存に残る。 */
 var alarmEditDay = -1;
+var alarmDraft = null;
 function alarmOpenEditor(i){
   alarmLoad();
   alarmEditDay = i;
+  var d = alarmDays[i];
+  alarmDraft = { hour: d.hour, minute: d.minute };
   alarmPaintEditor();
   document.getElementById("alarmpop").style.display = "flex";
 }
 function alarmCloseEditor(){
   document.getElementById("alarmpop").style.display = "none";
   alarmEditDay = -1;
+  alarmDraft = null;
 }
 function alarmPaintEditor(){
-  if (alarmEditDay < 0 || !alarmDays) return;
-  var d = alarmDays[alarmEditDay];
+  if (alarmEditDay < 0 || !alarmDraft) return;
   var pop = document.getElementById("alarmpop");
   document.getElementById("alarmpop-title").textContent = ALARM_DAY_NAMES[alarmEditDay] + "の目覚まし";
-  pop.querySelector(".ah").textContent = String(d.hour);
-  pop.querySelector(".am").textContent = (d.minute < 10 ? "0" : "") + d.minute;
-  var seen = {}, times = [];
-  alarmDays.forEach(function(x){
-    var key = x.hour * 60 + x.minute;
-    if (!seen[key]) { seen[key] = 1; times.push({ hour: x.hour, minute: x.minute }); }
-  });
-  times.sort(function(a, b){ return (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute); });
-  var box = document.getElementById("alarmpop-chips");
-  box.innerHTML = "";
-  times.forEach(function(t){
-    var b = document.createElement("button");
-    b.type = "button";
-    b.className = "apop-chip" + ((t.hour === d.hour && t.minute === d.minute) ? " sel" : "");
-    b.textContent = alarmFmt(t);
-    b.addEventListener("click", function(){
-      if (alarmEditDay < 0 || !alarmDays) return;
-      var day = alarmDays[alarmEditDay];
-      day.hour = t.hour; day.minute = t.minute;
-      alarmSaveDay(alarmEditDay);
-      var rows = document.getElementById("alarm-rows");
-      if (rows.children[alarmEditDay]) alarmPaintRow(rows.children[alarmEditDay], day);
-      alarmPaintEditor();
-    });
-    box.appendChild(b);
-  });
+  pop.querySelector(".ah").textContent = String(alarmDraft.hour);
+  pop.querySelector(".am").textContent = (alarmDraft.minute < 10 ? "0" : "") + alarmDraft.minute;
 }
 function alarmEditorStep(field, delta, wrap){
-  if (alarmEditDay < 0 || !alarmDays) return;
-  var d = alarmDays[alarmEditDay];
-  d[field] = (d[field] + delta + wrap) % wrap;
-  alarmSaveDay(alarmEditDay);
-  var rows = document.getElementById("alarm-rows");
-  if (rows.children[alarmEditDay]) alarmPaintRow(rows.children[alarmEditDay], d);
+  if (alarmEditDay < 0 || !alarmDraft) return;
+  alarmDraft[field] = (alarmDraft[field] + delta + wrap) % wrap;
   alarmPaintEditor();
+}
+/* 「登録」: 下書きをその曜日へ書き込み（保存表示つき）、登録ずみ
+   時刻へも追加して、エディタを閉じる。 */
+function alarmRegister(){
+  if (alarmEditDay < 0 || !alarmDraft || !alarmDays) return;
+  var i = alarmEditDay;
+  var d = alarmDays[i];
+  d.hour = alarmDraft.hour;
+  d.minute = alarmDraft.minute;
+  alarmSaveDay(i);
+  try { if (window.AlarmBridge && AlarmBridge.addAlarmPreset) AlarmBridge.addAlarmPreset(d.hour, d.minute); } catch(e){}
+  if (alarmPresets) {
+    var t = d.hour * 60 + d.minute;
+    if (alarmPresets.indexOf(t) < 0) { alarmPresets.push(t); alarmPresets.sort(function(a, b){ return a - b; }); }
+  }
+  var rows = document.getElementById("alarm-rows");
+  if (rows.children[i]) alarmPaintRow(rows.children[i], d);
+  alarmCloseEditor();
+}
+/* ===== 登録ずみ時刻（プリセット） ===== */
+var alarmPresets = null;
+var alarmPresetConfirm = -1;
+function alarmPresetsLoad(){
+  if (alarmPresets) return alarmPresets;
+  alarmPresets = [];
+  var got = false;
+  try {
+    if (window.AlarmBridge && AlarmBridge.getAlarmPresets) {
+      var raw = JSON.parse(AlarmBridge.getAlarmPresets());
+      (raw.times || []).forEach(function(t){ if (typeof t === "number") alarmPresets.push(t); });
+      got = true;
+    }
+  } catch(e){}
+  if (!got && alarmDays) {
+    /* ブリッジが無い環境（PCブラウザでの確認など）では、週の
+       distinct な時刻をその場のプリセットとして表示だけする。 */
+    var seen = {};
+    alarmDays.forEach(function(x){
+      var t = x.hour * 60 + x.minute;
+      if (!seen[t]) { seen[t] = 1; alarmPresets.push(t); }
+    });
+    alarmPresets.sort(function(a, b){ return a - b; });
+  }
+  return alarmPresets;
+}
+function alarmFmtMin(t){ return Math.floor(t / 60) + ":" + ((t % 60) < 10 ? "0" : "") + (t % 60); }
+function alarmOpenPresets(){
+  alarmLoad();
+  alarmPresetsLoad();
+  alarmPresetConfirm = -1;
+  alarmPaintPresets();
+  document.getElementById("alarmplist").style.display = "flex";
+}
+function alarmClosePresets(){
+  document.getElementById("alarmplist").style.display = "none";
+  alarmPresetConfirm = -1;
+}
+function alarmPaintPresets(){
+  var box = document.getElementById("alarmplist-rows");
+  if (!box) return;
+  var list = alarmPresetsLoad();
+  box.innerHTML = "";
+  if (!list.length) {
+    var em = document.createElement("div");
+    em.className = "apreset-empty";
+    em.textContent = "登録ずみの時刻はありません";
+    box.appendChild(em);
+    return;
+  }
+  list.forEach(function(t){
+    var row = document.createElement("div");
+    row.className = "apreset-row";
+    if (alarmPresetConfirm === t) {
+      /* 削除の確認は、プレイリスト削除と同じインライン方式 */
+      var q = document.createElement("span");
+      q.className = "apreset-q";
+      q.textContent = alarmFmtMin(t) + " を削除しますか？";
+      var yes = document.createElement("button");
+      yes.type = "button";
+      yes.className = "apreset-del yes";
+      yes.textContent = "削除する";
+      yes.addEventListener("click", function(){ alarmDeletePreset(t); });
+      var no = document.createElement("button");
+      no.type = "button";
+      no.className = "apreset-del";
+      no.textContent = "やめる";
+      no.addEventListener("click", function(){ alarmPresetConfirm = -1; alarmPaintPresets(); });
+      row.appendChild(q); row.appendChild(yes); row.appendChild(no);
+    } else {
+      var time = document.createElement("button");
+      time.type = "button";
+      time.className = "apreset-time";
+      time.textContent = alarmFmtMin(t);
+      time.addEventListener("click", function(){
+        if (!alarmDraft) return;
+        alarmDraft = { hour: Math.floor(t / 60), minute: t % 60 };
+        alarmPaintEditor();
+        alarmClosePresets();
+      });
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "apreset-del";
+      del.textContent = "削除";
+      del.addEventListener("click", function(){ alarmPresetConfirm = t; alarmPaintPresets(); });
+      row.appendChild(time); row.appendChild(del);
+    }
+    box.appendChild(row);
+  });
+}
+function alarmDeletePreset(t){
+  try { if (window.AlarmBridge && AlarmBridge.removeAlarmPreset) AlarmBridge.removeAlarmPreset(Math.floor(t / 60), t % 60); } catch(e){}
+  if (alarmPresets) alarmPresets = alarmPresets.filter(function(x){ return x !== t; });
+  alarmPresetConfirm = -1;
+  alarmPaintPresets();
 }
 (function(){
   var pop = document.getElementById("alarmpop");
@@ -3545,7 +3706,12 @@ function alarmEditorStep(field, delta, wrap){
   pop.querySelector(".amm").addEventListener("click", function(){ alarmEditorStep("minute", -1, 60); });
   pop.querySelector(".amp").addEventListener("click", function(){ alarmEditorStep("minute", 1, 60); });
   document.getElementById("alarmpop-close").addEventListener("click", alarmCloseEditor);
+  document.getElementById("alarmpop-save").addEventListener("click", alarmRegister);
+  document.getElementById("alarmpop-presets").addEventListener("click", alarmOpenPresets);
   pop.addEventListener("click", function(e){ if (e.target === pop) alarmCloseEditor(); });
+  var pl = document.getElementById("alarmplist");
+  document.getElementById("alarmplist-close").addEventListener("click", alarmClosePresets);
+  pl.addEventListener("click", function(e){ if (e.target === pl) alarmClosePresets(); });
 })();
 /* 鳴動オーバーレイの入口（ネイティブから呼ばれる）。オーバーレイは
    ステージ直下にあり、ホーム・音楽・ラジオ・目覚ましのどの画面の
@@ -3569,10 +3735,19 @@ document.getElementById("alarmring-stop").addEventListener("click", function(){
 /* 初期化（局リストはラジオ画面を初めて開くときに作る: ensureStations。
    ラジオ設定のURL入力欄も第9弾5で遅延化し、設定タブの初回選択か
    保存時に ensureSetTab 経由で作るので、ここでは作らない） */
-applyImages();
+/* 初回設定中は壁紙（#dash-bg）のデコードをパネルが開くまで
+   遅らせる（カバーで隠れて見えず、デコードが設定パートの読み
+   込み・パネル構築と CPU を取り合うため）。__firstRunPanelOpened
+   が開いた瞬間に呼ぶ。 */
+if (bootSetupPending) bootImagesDeferred = true;
+else applyImages();
 /* ラジオの音量初期適用は第11弾11で radioEnsureInit へ移した */
 eqSync(); /* 起動直後は無音: イコライザーは止めた状態から始める（第8弾20） */
-renderPersistedStations(); /* 第12弾2: 保存済みの局カードを先に描く */
+/* 第12弾2: 保存済みの局カードを先に描く。ただし初回設定中は、
+   見えない音楽画面のグリッド組み立てもパネルが開くまで遅らせる
+   （__firstRunPanelOpened が呼ぶ）。 */
+if (bootSetupPending) bootStationsDeferred = true;
+else renderPersistedStations();
 var hashMode = (location.hash || "").replace("#", "");
 /* ネイティブ側から指定された画面があれば、保存済みの前回画面より
    優先して、最初の show() からその画面を出す。MuseBridge は起動
@@ -3583,13 +3758,15 @@ show(MODES.indexOf(hashMode) >= 0 ? hashMode :
   (MODES.indexOf(navMode) >= 0 ? navMode :
   (store.mode && MODES.indexOf(store.mode) >= 0 ? store.mode : "dash")));
 if (hashMode === "radar") openRadar();
-/* 第12弾1: ウィザードは設定パート側。ただしネイティブの初回フローが
+/* 第12弾1: ウィザードはパート側。ただしネイティブの初回フローが
    動いている端末（bootSetupPending）では、そちらが設定パネルを開く
    のでウィザードは作らない。設定パートの読み込みだけ先に済ませて、
-   パネルが開くまでの待ちを短くする。 */
+   パネルが開くまでの待ちを短くする。ウィザード本体はさらに専用
+   パート（part-wizard）に分けてあるので、設定パートの解析にも
+   ウィザードの分は乗らない。 */
 if (!store.setupDone) {
   if (bootSetupPending) loadPart("settings");
-  else loadPart("settings", function(){ openWizard(); });
+  else loadParts(["settings", "wizard"], function(){ openWizard(); });
 }
 
 
@@ -3654,11 +3831,15 @@ function saveSettingsFromPanel(){
 
 }
 
-/* ===== 初回設定ウィザード ===== */
-/* 都道府県ピッカー: 古い WebView ではネイティブのセレクトのドロップダウンが
+/* ===== 都道府県ピッカー（値の保持だけ設定パート側） =====
+   都道府県ピッカー: 古い WebView ではネイティブのセレクトのドロップダウンが
    使えないため、ページ内リストで選ぶ。選択中の都道府県はボタン
-   (class=prefpick) の data-pref-idx に保持する。 */
-var prefPickTarget = null;
+   (class=prefpick) の data-pref-idx に保持する。値の読み書き
+   （prefPickSet / prefPickIndex）は設定パネルと保存処理が使うので
+   ここに置き、リストを開く UI とウィザード本体はウィザードパート
+   （part-wizard）に分けてある（ネイティブの初回フローはパネルしか
+   開かないため、その解析はパネルが開くまでの経路に乗らない）。
+   パネル側の入口はパートを読み込んでから本物へ渡す。 */
 function prefPickSet(btn, idx){
   if (!btn) return;
   btn.setAttribute("data-pref-idx", String(idx));
@@ -3669,6 +3850,41 @@ function prefPickIndex(btn){
   var i = parseInt(btn.getAttribute("data-pref-idx") || "", 10);
   return (isNaN(i) || i < 0 || i >= PREFS.length) ? 12 : i;
 }
+document.getElementById("in-pref").addEventListener("click", function(){
+  var btn = this;
+  loadPart("wizard", function(){ prefPickOpen(btn); });
+});
+document.getElementById("btn-wizard").addEventListener("click", function(){
+  panel.classList.remove("on");
+  loadPart("wizard", function(){ openWizard(); });
+});
+
+/* ===== 初回設定（ダッシュボードのみ） =====
+   ネイティブの初回フローから呼ばれる入口。設定パネルを開き、
+   開けたら "done" を返す（コア側のスタブが設定パートを読み込む
+   までは "loading" を返し、ネイティブは "done" が返るまで呼び
+   直す）。パネルを閉じると btn-close のハンドラが
+   MuseBridge.onDashboardConfigured を呼び、ネイティブ側で
+   初回フローが完了する。 */
+window.__openDashboardFirstRun = function(){
+  if (window.__dashboardFirstRunDone) return "done";
+  try { closeWizard(); } catch (e) {}
+  document.getElementById("gear").click();
+  window.__dashboardFirstRunDone = true;
+  if (window.__setupCoverGone) window.__setupCoverGone();
+  return "done";
+};
+
+/*__ENDPART__*/
+/*__PART__:wizard__*/
+/* ===== 初回設定ウィザード＋都道府県ピッカーの UI =====
+   設定パートから分けた専用パート。開くのは、ページ側の初回フロー
+   （ネイティブの初回フローが無い環境）でウィザードを出すとき、
+   「初期設定を開く」ボタン、都道府県ピッカーを開くときだけ。
+   ネイティブの初回フロー（設定パネルを開く）では読み込まれない
+   ので、その解析はパネルが開くまでの経路に乗らない。
+   値の読み書き（prefPickSet / prefPickIndex）は設定パート側。 */
+var prefPickTarget = null;
 function prefPickOpen(btn){
   prefPickTarget = btn;
   var cur = prefPickIndex(btn);
@@ -3691,7 +3907,6 @@ function prefPickClose(){
   document.getElementById("prefpop").style.display = "none";
   prefPickTarget = null;
 }
-document.getElementById("in-pref").addEventListener("click", function(){ prefPickOpen(this); });
 document.getElementById("wz-pref").addEventListener("click", function(){ prefPickOpen(this); });
 document.getElementById("prefpop-close").addEventListener("click", prefPickClose);
 function openWizard(){
@@ -3746,26 +3961,6 @@ document.getElementById("wz-skip").addEventListener("click", function(){
   if (window.MuseBridge) MuseBridge.onDashboardConfigured();
   toast("あとで⚙設定から変えられます");
 });
-document.getElementById("btn-wizard").addEventListener("click", function(){
-  panel.classList.remove("on"); openWizard();
-});
-
-/* ===== 初回設定（ダッシュボードのみ） =====
-   ネイティブの初回フローから呼ばれる入口。設定パネルを開き、
-   開けたら "done" を返す（コア側のスタブが設定パートを読み込む
-   までは "loading" を返し、ネイティブは "done" が返るまで呼び
-   直す）。パネルを閉じると btn-close のハンドラが
-   MuseBridge.onDashboardConfigured を呼び、ネイティブ側で
-   初回フローが完了する。 */
-window.__openDashboardFirstRun = function(){
-  if (window.__dashboardFirstRunDone) return "done";
-  try { closeWizard(); } catch (e) {}
-  document.getElementById("gear").click();
-  window.__dashboardFirstRunDone = true;
-  if (window.__setupCoverGone) window.__setupCoverGone();
-  return "done";
-};
-
 /*__ENDPART__*/
 </script>
 </body>

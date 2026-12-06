@@ -49,7 +49,6 @@ radio.push({label:(p[0]||"ラジオ").trim(),url:(p[1]||"").trim()});
 if(radio.length)store.radio=radio;
 save();buildRadioInputs();setTabBuilt.radio=true;buildStations();applyImages();tick();loadWeather();fetchToday();fetchCalendar();panel.classList.remove("on");toast("保存しました");
 }
-var prefPickTarget=null;
 function prefPickSet(btn,idx){
 if(!btn)return;
 btn.setAttribute("data-pref-idx",String(idx));
@@ -60,85 +59,13 @@ if(!btn)return 12;
 var i=parseInt(btn.getAttribute("data-pref-idx")||"",10);
 return(isNaN(i)||i<0||i>=PREFS.length)?12:i;
 }
-function prefPickOpen(btn){
-prefPickTarget=btn;
-var cur=prefPickIndex(btn);
-var list=document.getElementById("prefpop-list");
-list.innerHTML="";
-PREFS.forEach(function(p,i){
-var b=document.createElement("button");
-b.type="button";
-b.className="pf-row"+(i===cur?" sel":"");
-b.textContent=p[0];
-b.addEventListener("click",function(){
-if(prefPickTarget)prefPickSet(prefPickTarget,i);
-prefPickClose();
-});
-list.appendChild(b);
-});
-document.getElementById("prefpop").style.display="flex";
-}
-function prefPickClose(){
-document.getElementById("prefpop").style.display="none";
-prefPickTarget=null;
-}
-document.getElementById("in-pref").addEventListener("click",function(){prefPickOpen(this);});
-document.getElementById("wz-pref").addEventListener("click",function(){prefPickOpen(this);});
-document.getElementById("prefpop-close").addEventListener("click",prefPickClose);
-function openWizard(){
-var sel=document.getElementById("wz-pref");
-if(!sel.getAttribute("data-pref-init")){
-sel.setAttribute("data-pref-init","1");
-var clat=parseFloat(cfg("lat"))||35.68,clon=parseFloat(cfg("lon"))||139.69,best=12,bd=1e18;
-PREFS.forEach(function(p,i){
-var d=(p[1]-clat)*(p[1]-clat)+(p[2]-clon)*(p[2]-clon);
-if(d<bd){bd=d;best=i;}
-});
-prefPickSet(sel,best);
-}
-buildGarbageRows("wz-garbage-rows",store.garbage||GARBAGE_DEFAULT);
-var box=document.getElementById("wz-news");
-box.innerHTML="";
-var have=newsCats().map(function(c){return c.url;});
-NEWS_PRESETS.forEach(function(p){
-var lab=document.createElement("label");
-var cb=document.createElement("input");
-cb.type="checkbox";cb.value=p.url;
-cb.checked=have.indexOf(p.url)>=0;
-lab.appendChild(cb);
-lab.appendChild(document.createTextNode(p.label));
-box.appendChild(lab);
-});
-document.getElementById("wizard").classList.add("on");
-}
-function closeWizard(){document.getElementById("wizard").classList.remove("on");}
-document.getElementById("wz-save").addEventListener("click",function(){
-var p=PREFS[prefPickIndex(document.getElementById("wz-pref"))]||PREFS[12];
-store.lat=String(p[1]);store.lon=String(p[2]);
-store.pref=p[0];
-store.garbage=readGarbageRows("wz-garbage-rows");
-var picked=[];
-document.querySelectorAll("#wz-news input").forEach(function(cb){
-if(!cb.checked)return;
-var pr=NEWS_PRESETS.find(function(x){return x.url===cb.value;});
-if(pr)picked.push({label:pr.label,src:pr.src,url:pr.url});
-});
-var kept=newsCats().filter(function(c){return!NEWS_PRESETS.some(function(pr){return pr.url===c.url;});});
-store.newsCats=kept.concat(picked);
-newsCat=picked.length?picked[0].url:(kept.length?kept[0].url:"");
-store.setupDone="1";
-save();closeWizard();
-if(window.MuseBridge)MuseBridge.onDashboardConfigured();
-tick();loadWeather();buildNewsTabs();loadNews();
-toast("設定を保存しました");
-});
-document.getElementById("wz-skip").addEventListener("click",function(){
-store.setupDone="1";save();closeWizard();
-if(window.MuseBridge)MuseBridge.onDashboardConfigured();
-toast("あとで⚙設定から変えられます");
+document.getElementById("in-pref").addEventListener("click",function(){
+var btn=this;
+loadPart("wizard",function(){prefPickOpen(btn);});
 });
 document.getElementById("btn-wizard").addEventListener("click",function(){
-panel.classList.remove("on");openWizard();
+panel.classList.remove("on");
+loadPart("wizard",function(){openWizard();});
 });
 window.__openDashboardFirstRun=function(){
 if(window.__dashboardFirstRunDone)return "done";
