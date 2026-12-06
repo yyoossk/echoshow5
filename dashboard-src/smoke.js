@@ -24,8 +24,9 @@
  *     (the wizard is its own part and is never loaded on that path)
  *     and defers its first weather/news/today/calendar loads until
  *     the panel opens (__firstRunPanelOpened), together with the
- *     wallpaper decodes, the persisted station grid and the
- *     preconnect hints — first-run speed.
+ *     wallpaper decodes, the persisted station grid, the
+ *     preconnect hints, the news tab build and the first clock
+ *     render — first-run speed.
  *   - the pager has exactly 4 entries (dash/music/radio/alarm), the
  *     alarm screen builds its 7 weekday rows from the AlarmBridge
  *     state and writes edits back through it, tapping a row opens
@@ -50,6 +51,10 @@
  *   - the weather hi/lo row's children cannot shrink (flex:none)
  *     and keep a wide gap, so the two temperatures can no longer be
  *     squeezed into each other — weather arrow overlap fix 2.
+ *   - the memo line (.gomi) is confined to a wrapping box that can
+ *     never reach the weather card's left edge, so its tomorrow
+ *     half can no longer print over the hi/lo row when nothing is
+ *     playing — weather arrow overlap fix 3.
  *   - the radio station grid is built lazily: empty at page load,
  *     populated the first time show('radio') runs — round 6;
  *   - fetchToday is conditional: it stores the response ETag,
@@ -1062,6 +1067,17 @@ async function until(fn, timeoutMs) {
       "the persisted station grid is not built before the panel opens (first-run speed 2)");
     assert(w.document.head.querySelectorAll('link[rel="preconnect"]').length === 0,
       "no preconnect hints are added before the panel opens (first-run speed 2)");
+    // The news tab build and the first clock render are deferred
+    // too: the static markup (the .nlab label, the --:-- clock)
+    // must still be untouched. (Guard: near a minute boundary the
+    // clock job itself may legitimately fire first.)
+    assert(w.document.querySelector("#ntabs .nlab") !== null,
+      "the news tabs are not built before the panel opens (first-run speed 3)");
+    if (new Date().getSeconds() < 55) {
+      assert(w.document.getElementById("dash-clock").textContent === "--:--",
+        "the first clock render has not run before the panel opens (got '" +
+          w.document.getElementById("dash-clock").textContent + "')");
+    }
     const fetched = [];
     w.fetch = (url) => { fetched.push(String(url)); return Promise.reject(new Error("offline in smoke test")); };
     let ret = "";
@@ -1081,6 +1097,11 @@ async function until(fn, timeoutMs) {
       "the persisted station grid is built once the panel is open (first-run speed 2)");
     assert(w.document.head.querySelectorAll('link[rel="preconnect"]').length > 0,
       "the preconnect hints are added once the panel is open (first-run speed 2)");
+    assert(w.document.querySelector("#ntabs .nlab") === null,
+      "the news tabs are built once the panel is open (first-run speed 3)");
+    assert(/^\d{1,2}:\d{2}$/.test(w.document.getElementById("dash-clock").textContent),
+      "the first clock render runs once the panel is open (got '" +
+        w.document.getElementById("dash-clock").textContent + "')");
     dom.window.close();
   }
 
@@ -1344,6 +1365,25 @@ async function until(fn, timeoutMs) {
     const radarStyle = w.getComputedStyle(w.document.getElementById("btn-radar"));
     assert(radarStyle.position === "absolute",
       "the radar button sits outside the hi/lo line, anchored to the card (weather arrow overlap fix)");
+    /* バグ修正3: 重なりの相手は .hilo の中ではなく、左カラムを
+       流れるメモ行 (.gomi) の「明日」側だった。.gomi の箱は
+       天気カード (.wxnow、左端307px) に届かない幅に制限され、
+       入り切らない分は箱の中で折り返す。左カラムの左端 (30px)
+       + .gomi の最大幅が .wxnow の左端未満であることを、計算済み
+       スタイルの数値で固定する。 */
+    const gomi = w.document.querySelector("#scr-dash .gomi");
+    const gomiStyle = w.getComputedStyle(gomi);
+    assert(gomiStyle.flexWrap === "wrap",
+      "the memo line wraps inside its own box (weather arrow overlap fix 3, got flexWrap='" + gomiStyle.flexWrap + "')");
+    const colLeft = parseFloat(w.getComputedStyle(w.document.getElementById("dash-col")).left);
+    const wxLeft = parseFloat(w.getComputedStyle(w.document.querySelector("#scr-dash .wxnow")).left);
+    const gomiMax = parseFloat(gomiStyle.maxWidth);
+    assert(!isNaN(gomiMax) && colLeft + gomiMax < wxLeft,
+      "the memo line's box can never reach the weather card (" + colLeft + " + " + gomiMax +
+        " < " + wxLeft + ") (weather arrow overlap fix 3)");
+    const tomStyle = w.getComputedStyle(w.document.querySelector("#scr-dash .gomi .tom"));
+    assert(tomStyle.marginLeft === "18px",
+      "the tomorrow half no longer pushes 140px toward the weather card (got '" + tomStyle.marginLeft + "')");
     dom.window.close();
   }
 

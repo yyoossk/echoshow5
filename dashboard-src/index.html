@@ -33,7 +33,7 @@ button{font-family:inherit;cursor:pointer}
 #scr-dash .gomi .lab{opacity:.75;margin-right:8px}
 #scr-dash .gomi .val{color:#ffb45e;font-weight:700}
 #scr-dash .gomi .val.none{color:#dfe8fa;font-weight:400;opacity:.85}
-#scr-dash .gomi .tom{margin-left:140px}
+#scr-dash .gomi .tom{margin-left:18px}
 #scr-dash .wxnow{position:absolute;left:307px;top:60px;width:246px;border-left:1px solid rgba(255,255,255,.22);padding:2px 0 0 14px;text-shadow:0 1px 6px rgba(0,0,0,.85)}
 #scr-dash .wxnow .whead{font-size:15px;margin-bottom:2px}
 #scr-dash .wxnow .wrow{display:flex;align-items:center;gap:6px}
@@ -200,7 +200,19 @@ button{font-family:inherit;cursor:pointer}
 #cal-grid .cday.today i{background:#23180a}
 #scr-dash .clock{position:static;margin-top:6px;font-size:92px;transform:scaleX(.84)}
 #scr-dash .date{position:static;margin-top:6px;font-size:17px}
-#scr-dash .gomi{position:static;margin-top:6px}
+/* バグ修正3（天気の ↑↓ が「被る」の実体）: 重なっていたのは
+   .hilo の中ではなく、左カラム（#dash-col、幅440pxで x=30..470）の
+   中を流れる .gomi の「明日」側（.tom）が、右カラム .wxnow
+   （x=307..）の .hilo と同じ高さに来たときに上に被さる組み合わせ。
+   再生中は #nowplaying がカラム先頭に高さを持つため .gomi が
+   .hilo の帯より下へ下がり、再生していないときだけ .gomi が
+   上がって .hilo の帯（wxnow の top:60 + 見出し + 気温行 + 余白）
+   と一致した。対策は .hilo 側ではなく .gomi 側: .gomi の箱を
+   .wxnow の左端（307px）に届かない幅（左端30px + 最大262px =
+   右端292px）に制限し、入り切らない分は箱の中で折り返す。
+   フォント実寸がどう変わっても「明日」側が .wxnow の領域へ
+   入ることは構造的に無い。 */
+#scr-dash .gomi{position:static;margin-top:6px;flex-wrap:wrap;max-width:262px}
 #scr-dash .hourlylabel{position:static;margin-top:10px}
 #scr-dash .hourly{position:static;margin-top:6px}
 #scr-dash .news{position:static;margin-top:10px;width:402px}
@@ -733,6 +745,8 @@ var bootLoadsStarted = !bootSetupPending;
    （閉じたときの表示は従来と変わらない）。 */
 var bootImagesDeferred = false;
 var bootStationsDeferred = false;
+var bootNewsDeferred = false;
+var bootTickDeferred = false;
 window.__firstRunPanelOpened = function(){
   if (bootLoadsStarted) return;
   bootLoadsStarted = true;
@@ -742,6 +756,8 @@ window.__firstRunPanelOpened = function(){
   try { fetchCalendar(); } catch (e) {}
   if (bootImagesDeferred) { bootImagesDeferred = false; try { applyImages(); } catch (e) {} }
   if (bootStationsDeferred) { bootStationsDeferred = false; try { renderPersistedStations(); } catch (e) {} }
+  if (bootNewsDeferred) { bootNewsDeferred = false; try { buildNewsTabs(); } catch (e) {} try { renderPersistedNews(); } catch (e) {} }
+  if (bootTickDeferred) { bootTickDeferred = false; try { tick(); } catch (e) {} }
   try { paintScreenBg(store.mode); } catch (e) {}
   try { addPreconnects(); } catch (e) {}
 };
@@ -1126,7 +1142,11 @@ function garbageMap(){
 }
 /* 第11弾13: 時計は分の境界に位相を合わせて登録する（従来は初回だけ
    境界合わせで、以降は実行時刻+60秒の自由走行だった） */
-schedEvery("clock", 60*1000, tick, null, null, true); tick();
+schedEvery("clock", 60*1000, tick, null, null, true);
+/* 初回設定中は、起動直後の時計・日付・メモの初回描画もカバーの
+   裏で見えないため、パネルが開くまで遅らせる（周期実行の登録は
+   従来どおり即時。__firstRunPanelOpened が初回描画を呼ぶ）。 */
+if (bootSetupPending) bootTickDeferred = true; else tick();
 
 /* ===== 取得先への preconnect（軽量化第10弾11） =====
    ページは端末内の単一ファイルなので、事前の接続は HTML に書けない。
@@ -1741,8 +1761,12 @@ function loadNews(){
 }
 /* 第9弾23: 読み込み直後の取得はやめた。タブだけ先に作り、取得は
    ホーム画面が初めて表示されるときに show() が行う（起動時の画面が
-   ホームなら従来どおりすぐ取得される）。 */
-afterFirstPaint(function(){ buildNewsTabs(); renderPersistedNews(); });
+   ホームなら従来どおりすぐ取得される）。
+   初回設定中は、タブと保存済みニュースの描画もカバーの裏で
+   設定パートの読み込み・パネル構築と CPU を取り合うため、
+   パネルが開くまで遅らせる（__firstRunPanelOpened が呼ぶ）。 */
+if (bootSetupPending) bootNewsDeferred = true;
+else afterFirstPaint(function(){ buildNewsTabs(); renderPersistedNews(); });
 schedEvery("news", 30*60*1000, function(){ newsCache = {}; loadNews(); }, function(){ return dashActive; });
 
 /* ===== 今日の予定・タスク（Muse が作る today.json）＋リマインダー ===== */
