@@ -59,4 +59,37 @@ object AlarmStore {
             .putString(PRESET_KEY, AlarmPresets.encode(times))
             .apply()
     }
+
+    // ---- Round 76: alarm sound choice + snooze interval ----
+
+    private const val SOUND_FILE_KEY = "sound_file"
+    private const val SNOOZE_KEY = "snooze_min"
+
+    /**
+     * The chosen music file's id (its file name in the phone-tracks
+     * folder), or null for the default ringtone behaviour. The file
+     * itself is re-checked at fire time; a vanished file falls back
+     * to the ringtone (see AlarmSound).
+     */
+    fun loadSoundFileId(context: Context): String? =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getString(SOUND_FILE_KEY, null)?.takeIf { it.isNotEmpty() }
+
+    fun saveSoundFileId(context: Context, id: String?) {
+        val e = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+        if (id.isNullOrEmpty()) e.remove(SOUND_FILE_KEY) else e.putString(SOUND_FILE_KEY, id)
+        e.apply()
+    }
+
+    /** The global snooze interval in minutes (5-minute steps). */
+    fun loadSnoozeMinutes(context: Context): Int = AlarmSnooze.snap(
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getInt(SNOOZE_KEY, AlarmSnooze.DEFAULT_MINUTES)
+    )
+
+    fun saveSnoozeMinutes(context: Context, minutes: Int) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putInt(SNOOZE_KEY, AlarmSnooze.snap(minutes))
+            .apply()
+    }
 }

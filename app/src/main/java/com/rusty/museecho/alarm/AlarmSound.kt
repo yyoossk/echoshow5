@@ -27,26 +27,44 @@ object AlarmSound {
     @Synchronized
     fun start(context: Context) {
         stopLocked()
+        // Round 76: a chosen music file plays instead of the tone
+        // when it is still there; a missing or unplayable file
+        // falls through to the ringtone chain below, automatically.
+        val fileId = AlarmStore.loadSoundFileId(context)
+        if (fileId != null) {
+            val file = AlarmSoundFiles.playable(context, fileId)
+            if (file != null && tryPlay { mp -> mp.setDataSource(file.absolutePath) }) return
+        }
         val uri = alarmUri()
         if (uri != null) {
-            val started = runCatching {
-                val mp = MediaPlayer()
-                mp.setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build(),
-                )
-                mp.setDataSource(context.applicationContext, uri)
-                mp.isLooping = true
-                mp.prepare()
-                mp.start()
-                player = mp
-                true
-            }.getOrDefault(false)
-            if (started) return
+            val app = context.applicationContext
+            if (tryPlay { mp -> mp.setDataSource(app, uri) }) return
         }
         beep = BeepLoop().also { it.start() }
+    }
+
+    /** One looping MediaPlayer attempt; false when anything fails. */
+    private fun tryPlay(setSource: (MediaPlayer) -> Unit): Boolean {
+        val mp = MediaPlayer()
+        val started = runCatching {
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+            setSource(mp)
+            mp.isLooping = true
+            mp.prepare()
+            mp.start()
+            true
+        }.getOrDefault(false)
+        if (started) {
+            player = mp
+        } else {
+            runCatching { mp.release() }
+        }
+        return started
     }
 
     @Synchronized

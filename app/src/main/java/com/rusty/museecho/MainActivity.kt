@@ -52,6 +52,15 @@ class MainActivity : ComponentActivity() {
         // change, a force-stop, an update that slipped past the
         // boot receiver).
         AlarmScheduler.reschedule(this)
+        // Round 76: the CalDAV calendar link is removed (Yahoo!
+        // JAPAN ended CalDAV sync in 2021). Erase the stored
+        // credentials once, so an entered ID/password does not
+        // linger in an app that no longer uses them.
+        val integrated = getSharedPreferences("integrated", android.content.Context.MODE_PRIVATE)
+        if (!integrated.getBoolean("caldav_wiped_76", false)) {
+            runCatching { deleteSharedPreferences("caldav") }
+            integrated.edit().putBoolean("caldav_wiped_76", true).apply()
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)

@@ -194,6 +194,54 @@ button{font-family:inherit;cursor:pointer}
 #daypop .dp-card, #fplistpop .dp-card, #prefpop .dp-card, #alarmpop .dp-card, #alarmplist .dp-card{width:520px;max-height:400px;overflow:auto;background:rgba(14,18,36,.94);border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:16px 20px;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,.5)}
 #daypop .dp-head, #fplistpop .dp-head, #prefpop .dp-head, #alarmpop .dp-head, #alarmplist .dp-head{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:800;margin-bottom:10px}
 #daypop .dp-head button, #fplistpop .dp-head button, #prefpop .dp-head button, #alarmpop .dp-head button, #alarmplist .dp-head button{background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:8px 18px;font-size:13.5px;cursor:pointer}
+/* 端末内カレンダーの編集画面（ラウンド76 項目E）。ホームの
+   カレンダーと同じ見た目（7列グリッド・予定ありの点）で、全面の
+   ページとして設定パネルの上に出る。 */
+#caledit{position:absolute;inset:0;z-index:50;background:#060a16;color:#e8eefc;display:none;flex-direction:column;padding:20px 30px 26px;overflow-y:auto;font-size:15px}
+#caledit button{font-family:inherit;cursor:pointer}
+#caledit .ce-head{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+#caledit .ce-head .ce-title{font-size:22px;font-weight:800}
+#caledit .ce-nav{display:flex;align-items:center;gap:12px;margin:6px 0 10px}
+#caledit .ce-nav span{font-size:19px;font-weight:700}
+#caledit .ce-nav button, #caledit .ce-head button{background:#22336b;border:1px solid #4662a8;color:#fff;border-radius:10px;padding:8px 16px;font-size:15px}
+#caledit .ce-head button{margin-left:auto}
+#ce-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;max-width:720px}
+#ce-grid .cwd{font-size:12px;opacity:.75;padding:2px 0}
+#ce-grid .cday{position:relative;font-size:17px;padding:10px 0 13px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:#e8eefc;cursor:pointer}
+#ce-grid .cday.emp{background:transparent;border-color:transparent;cursor:default}
+#ce-grid .cday.today{border-color:#57e6a3;color:#57e6a3;font-weight:800}
+#ce-grid .cday i{position:absolute;left:50%;bottom:4px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#ffd88a}
+#caledit .ce-note{font-size:13px;color:#9fb0d8;margin-top:12px}
+#caledit .ce-none{font-size:15px;color:#9fb0d8;padding:8px 0}
+#caledit .ce-ev{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:12px 14px;margin:0 0 8px;color:#e8eefc;font-size:16px}
+#caledit .ce-ev .ce-time{font-variant-numeric:tabular-nums;color:#c6d2ee;white-space:nowrap}
+#caledit .ce-ev .ce-rep2{margin-left:auto;font-size:12px;color:#ffd88a;white-space:nowrap}
+#caledit .ce-ev.feed{opacity:.75;cursor:default}
+#caledit .ce-sub{font-size:16px;font-weight:700;margin:18px 0 8px;color:#ffd88a}
+#caledit .ce-tpl{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+#caledit .ce-tpl .ce-ev{margin:0;flex:1}
+#caledit .ce-tpl-del{background:#3a1626;border:1px solid #a84662;color:#fff;border-radius:10px;padding:10px 14px;font-size:14px}
+#caledit label{display:block;margin:10px 0 4px;font-size:14px;color:#c6d2ee}
+#caledit input{width:100%;max-width:560px;background:transparent;border:1px solid rgba(255,255,255,.28);border-radius:10px;color:#fff;font-size:17px;padding:10px 12px;font-family:inherit;text-shadow:0 1px 5px rgba(0,0,0,.9);box-sizing:border-box}
+#caledit .ce-tlabel{font-size:14px;color:#c6d2ee;margin:10px 0 4px}
+#caledit .ce-wheels-all{display:flex;gap:44px;flex-wrap:wrap}
+#caledit .ce-wheels{display:flex;align-items:center;gap:10px}
+#caledit .tsep{font-size:42px;font-weight:800;color:#9fb0d8}
+#caledit .awheel{position:relative;width:104px;height:168px;overflow:hidden;flex:none;touch-action:none;cursor:grab;border-radius:14px;background:rgba(8,12,26,.5)}
+#caledit .awheel:active{cursor:grabbing}
+#caledit .awheel-list{position:absolute;inset:0}
+#caledit .awheel-item{position:absolute;left:0;right:0;top:0;height:56px;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700;color:#7e93bd;font-variant-numeric:tabular-nums;will-change:transform}
+#caledit .awheel-item.sel{font-size:50px;color:#fff}
+#caledit .awheel-band{position:absolute;left:5px;right:5px;top:56px;height:56px;border:1px solid rgba(87,230,163,.55);border-radius:12px;background:rgba(38,110,92,.16);pointer-events:none}
+#caledit .awheel-fade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,rgba(6,10,22,.88),rgba(6,10,22,0) 34%,rgba(6,10,22,0) 66%,rgba(6,10,22,.88))}
+#caledit .ce-rep{display:flex;gap:8px;flex-wrap:wrap}
+#caledit .ce-rep button{background:#22336b;border:1px solid #4662a8;color:#c6d2ee;border-radius:999px;padding:9px 18px;font-size:15px}
+#caledit .ce-rep button.sel{background:#2e7d68;border-color:#57e6a3;color:#fff;font-weight:700}
+#caledit .ce-form-btns{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+#caledit .ce-form-btns button{background:#22336b;border:1px solid #4662a8;color:#fff;border-radius:10px;padding:12px 20px;font-size:16px}
+#caledit #ce-save{background:#2e7d68}
+#caledit #ce-del{background:#3a1626;border-color:#a84662}
+#caledit .ce-bigbtn{background:#22336b;border:1px solid #4662a8;color:#fff;border-radius:10px;padding:12px 20px;font-size:16px}
 #prefpop{position:absolute;inset:0;z-index:70;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
 #prefpop .pf-row{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.1);color:#fff;font-size:15.5px;padding:10px 2px;cursor:pointer}
 #prefpop .pf-row.sel{background:#2e7d68;border-radius:8px;font-weight:700}
@@ -343,8 +391,23 @@ button{font-family:inherit;cursor:pointer}
 #alarmring{position:absolute;inset:0;background:#0b1530;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px}
 #alarmring .ar-time{font-size:92px;font-weight:800;color:#fff;line-height:1;font-variant-numeric:tabular-nums}
 #alarmring .ar-label{font-size:22px;color:#9fb0d8}
-#alarmring-stop{margin-top:16px;font-size:30px;font-weight:800;padding:18px 64px;border-radius:999px;border:2px solid #4662a8;background:#2e7d68;color:#fff;cursor:pointer;font-family:inherit}
+#alarmring .ar-btns{display:flex;gap:16px;margin-top:16px}
+#alarmring-stop{font-size:30px;font-weight:800;padding:18px 64px;border-radius:999px;border:2px solid #4662a8;background:#2e7d68;color:#fff;cursor:pointer;font-family:inherit}
 #alarmring-stop:active{transform:scale(.96)}
+#alarmring-snooze{font-size:30px;font-weight:800;padding:18px 48px;border-radius:999px;border:2px solid #4662a8;background:#22336b;color:#fff;cursor:pointer;font-family:inherit}
+#alarmring-snooze:active{transform:scale(.96)}
+/* アラームの音・スヌーズ間隔の設定欄（ラウンド76）。曜日の行と
+   同じ見た目（透明な地＋細い枠）にそろえる。 */
+#scr-alarm .aset{margin-top:20px}
+#scr-alarm .aset-title{font-size:17px;font-weight:700;margin:12px 0 8px}
+#scr-alarm .sndrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:11px 14px;margin:0 0 8px;color:#e8ecf7;font-size:16px;font-family:inherit;cursor:pointer}
+#scr-alarm .sndrow .smark{width:20px;text-align:center;color:#57e6a3;font-weight:800;visibility:hidden}
+#scr-alarm .sndrow.sel{border-color:#57e6a3}
+#scr-alarm .sndrow.sel .smark{visibility:visible}
+#scr-alarm .aset .note{font-size:13px;color:#c6d2ee;margin:2px 0 6px}
+#scr-alarm .snz-row{display:flex;align-items:center;gap:12px;margin:2px 0 6px}
+#scr-alarm .snz-row button{width:42px;height:42px;border-radius:50%;background:#22336b;border:1px solid #4662a8;color:#fff;font-size:20px;font-family:inherit;cursor:pointer;padding:0;line-height:1}
+#snz-val{font-size:20px;font-weight:700;min-width:56px;text-align:center;font-variant-numeric:tabular-nums}
 /* ---------- 共通 ---------- */
 #toast{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);z-index:30;background:rgba(10,16,30,.92);color:#fff;font-size:14px;padding:9px 18px;border-radius:999px;display:none;max-width:860px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 初回設定の間だけホームを隠すカバー（設定パネルが開くまでの
@@ -419,11 +482,24 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
 #panel h2{font-size:22px;margin-bottom:14px}
 #panel h3.psec{font-size:16px;color:#ffd88a;margin:28px 0 4px;padding-top:18px;border-top:1px solid #2c3d6e;letter-spacing:.05em}
 #panel label{display:block;font-size:14.5px;opacity:1;color:#dbe4ff;margin-top:16px;line-height:1.55}
-#panel input,#panel textarea{width:100%;margin-top:6px;background:#1a2a55;border:1px solid #4662a8;color:#fff;border-radius:10px;padding:11px 12px;font-size:15.5px;line-height:1.5}
+/* 入力欄の地色はアラームの曜日行と同じ透明（ラウンド76・ユーザー
+   指示）: 塗りつぶしをやめ、壁紙がそのまま透ける。文字と入力値は
+   text-shadow で読みやすさを保つ（アラーム行と同じ手法）。枠線は
+   行と同じ rgba(255,255,255,.14) を基本に、入力欄と分かるよう
+   少しだけ強める。 */
+#panel input,#panel textarea{width:100%;margin-top:6px;background:transparent;border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:10px;padding:11px 12px;font-size:15.5px;line-height:1.5;text-shadow:0 1px 5px rgba(0,0,0,.9)}
+#panel input::placeholder,#panel textarea::placeholder{color:rgba(219,228,255,.72);text-shadow:0 1px 5px rgba(0,0,0,.9)}
 #panel .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 #panel .row button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:11px 18px;font-size:14.5px}
 #panel .row button.sel{background:#2e7d68}
 #panel .note{font-size:12.5px;opacity:.75;margin-top:16px;line-height:1.7}
+/* 表示日数のステッパー（ラウンド76・ユーザー指示）: 日数の文字が
+   両脇のボタンより小さく見えたため、ニュース画面の同部品と同じ
+   丸ボタンに揃え、日数の文字をボタンの記号と同等の大きさにして
+   縦位置も中央で合わせる。 */
+#panel .row.ndays-row{align-items:center;gap:12px}
+#panel .row.ndays-row button{width:42px;height:42px;border-radius:50%;padding:0;font-size:20px;line-height:1;flex:none}
+#in-newsdays-val{font-size:20px;font-weight:700;min-width:56px;text-align:center;line-height:1;font-variant-numeric:tabular-nums}
 .grows .grow{display:flex;align-items:center;gap:10px;margin-top:8px}
 .grows .grow span{width:2.2em;text-align:center;font-weight:700;font-size:15.5px;flex:none}
 #panel .grow input,#wizard .grow input{flex:1;margin-top:0;width:auto}
@@ -513,6 +589,14 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
       <div class="asub">曜日ごとに、鳴らすかどうかと時刻を設定できます。行をタップすると時刻を変えられます。設定はすぐに本体へ保存されます。</div>
       <div id="alarm-rows"></div>
       <div class="anext" id="alarm-next"></div>
+      <div class="aset">
+        <div class="aset-title">アラームの音</div>
+        <div id="alarm-sound-list"></div>
+        <div class="note" id="alarm-sound-note"></div>
+        <div class="aset-title">スヌーズの間隔</div>
+        <div class="snz-row"><button id="snz-minus" type="button">−</button><span id="snz-val">10分</span><button id="snz-plus" type="button">＋</button></div>
+        <div class="note">鳴っているときに「スヌーズ」を押すと、この間隔でもう一度鳴ります。</div>
+      </div>
     </div>
   </section>
 
@@ -646,6 +730,41 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
       <div id="dp-list"></div>
     </div>
   </div>
+  <div id="caledit" style="display:none">
+    <div class="ce-head"><span class="ce-title">カレンダー</span><button id="ce-close" type="button">とじる</button></div>
+    <div id="ce-month-view">
+      <div class="ce-nav"><button id="ce-prev" type="button">◀ 前の月</button><span id="ce-month-title"></span><button id="ce-next" type="button">次の月 ▶</button></div>
+      <div id="ce-grid"></div>
+      <p class="ce-note">日をタップすると、その日の予定を見たり追加したりできます。予定はこの端末の中だけに保存されます。</p>
+    </div>
+    <div id="ce-day-view" style="display:none">
+      <div class="ce-nav"><button id="ce-back" type="button">もどる</button><span id="ce-day-title"></span></div>
+      <div id="ce-day-list"></div>
+      <div class="row"><button id="ce-add" type="button" class="ce-bigbtn">予定を追加</button></div>
+      <div class="ce-sub">保存した予定</div>
+      <div id="ce-tpl-list"></div>
+      <p class="ce-note">保存した予定をタップすると、その日の予定として追加されます（時刻と繰り返しもそのまま入ります）。</p>
+    </div>
+    <div id="ce-form" style="display:none">
+      <div class="ce-nav"><button id="ce-form-back" type="button">もどる</button><span id="ce-form-title"></span></div>
+      <label>タイトル<input id="ce-title-in" placeholder="予定の名前"></label>
+      <div class="ce-wheels-all">
+        <div class="ce-wgroup"><div class="ce-tlabel">開始</div>
+          <div class="ce-wheels"><div class="awheel" id="cewheel-sh"><div class="awheel-list"></div><div class="awheel-band"></div><div class="awheel-fade"></div></div><span class="tsep">:</span><div class="awheel" id="cewheel-sm"><div class="awheel-list"></div><div class="awheel-band"></div><div class="awheel-fade"></div></div></div>
+        </div>
+        <div class="ce-wgroup"><div class="ce-tlabel">終了</div>
+          <div class="ce-wheels"><div class="awheel" id="cewheel-eh"><div class="awheel-list"></div><div class="awheel-band"></div><div class="awheel-fade"></div></div><span class="tsep">:</span><div class="awheel" id="cewheel-em"><div class="awheel-list"></div><div class="awheel-band"></div><div class="awheel-fade"></div></div></div>
+        </div>
+      </div>
+      <div class="ce-tlabel">繰り返し</div>
+      <div class="ce-rep" id="ce-rep"></div>
+      <div class="ce-form-btns">
+        <button id="ce-save" type="button">保存</button>
+        <button id="ce-save-tpl" type="button">保存した予定に追加</button>
+        <button id="ce-del" type="button" style="display:none">削除</button>
+      </div>
+    </div>
+  </div>
   <div id="prefpop" style="display:none">
     <div class="dp-card">
       <div class="dp-head"><span>都道府県を選ぶ</span><button id="prefpop-close" type="button">とじる</button></div>
@@ -674,7 +793,7 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
     </div>
   </div>
   <!-- 目覚ましの鳴動オーバーレイ（ステージ全体） -->
-  <div id="alarmring"><div class="ar-time" id="alarmring-time">--:--</div><div class="ar-label">目覚まし</div><button id="alarmring-stop" type="button">とめる</button></div>
+  <div id="alarmring"><div class="ar-time" id="alarmring-time">--:--</div><div class="ar-label">目覚まし</div><div class="ar-btns"><button id="alarmring-snooze" type="button">スヌーズ</button><button id="alarmring-stop" type="button">とめる</button></div></div>
   <div id="toast"></div>
   <audio id="player"></audio>
 
@@ -687,16 +806,16 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
       <button data-tab="radio">ラジオ</button>
     </div>
     <div class="tabpage" id="tab-home">
+    <h3 class="psec">カレンダー</h3>
+    <label>この端末に予定を入れる（Googleカレンダーを使わない人向け。予定はこの端末の中だけに保存されます）</label>
+    <div class="row"><button id="btn-caledit" type="button">カレンダーを開く</button></div>
     <h3 class="psec">曜日メモ</h3>
     <label>曜日ごとのメモ（今日と明日の分がホームに出ます。ごみ出しでも予定でも何でも書けます）</label>
     <div class="grows" id="in-garbage-rows"></div>
     <h3 class="psec">予定・タスク</h3>
     <label>予定・タスクのデータURL（today.json。空欄なら標準の場所から取得）<input id="in-todayurl" placeholder="https://raw.githubusercontent.com/yyoossk/echoshow5/main/data/today.json"></label>
-    <label>予定は CalDAV で連携します（Yahoo!カレンダーはこちら。iCal の URL 共有は終了したため、カレンダーの連携は CalDAV だけになりました）</label>
-    <label>サーバー<input id="in-caldav-server" placeholder="https://caldav.calendar.yahoo.co.jp"></label>
-    <label>ユーザー名（Yahoo! JAPAN ID）<input id="in-caldav-user" placeholder="Yahoo! JAPAN ID"></label>
-    <label>パスワード<input id="in-caldav-pass" type="password" placeholder="パスワード"></label>
-    <p class="note">パスワードはこの端末の中だけに保存され、上のサーバー以外へは送られません。パスワード欄を空欄のまま保存すると、保存済みのパスワードがそのまま使われます。連携をやめるときは、ユーザー名を空欄にして保存してください。</p>
+    <label>Googleカレンダーの iCal URL<input id="in-calgoogle" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"></label>
+    <p class="note">Googleカレンダーの設定 → カレンダーの統合 → 「iCal 形式の非公開 URL」をコピーして貼り付けてください。1つの URL で1つのカレンダーが連携されます。Yahoo!カレンダーは URL 共有・CalDAV ともに終了したため連携できません。</p>
     <label>リマインダー（当日と前日にホームへ表示されます）</label>
     <div class="row"><button id="btn-reminders" type="button">リマインダーを編集</button></div>
     <h3 class="psec">ニュース</h3>
@@ -707,7 +826,7 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
     <label>自分のタグの RSS URL<input id="in-newsurl" placeholder="https://…xml"></label>
     <div class="row"><button id="btn-newsadd" type="button">タグを追加</button></div>
     <label>ニュース画面の表示日数（何日分の見出しまで出すか。ニュース画面でも同じ設定を変えられます）</label>
-    <div class="row"><button id="in-newsdays-minus" type="button">−</button><span id="in-newsdays-val" style="font-weight:700;min-width:44px;text-align:center">3日</span><button id="in-newsdays-plus" type="button">＋</button></div>
+    <div class="row ndays-row"><button id="in-newsdays-minus" type="button">−</button><span id="in-newsdays-val">3日</span><button id="in-newsdays-plus" type="button">＋</button></div>
     <h3 class="psec">天気の地域</h3>
     <label>都道府県（天気の場所は、選んだ都道府県の県庁所在地になります）<button id="in-pref" type="button" class="prefpick" data-pref-idx="12">東京都</button></label>
     </div>
@@ -2282,176 +2401,83 @@ schedEvery("todayblock", 60*1000, renderTodayBlock, function(){ return dashActiv
 /* ===== カレンダー直接読み（Google / Yahoo! の iCal） ===== */
 var calEvents = null;
 function dkeyOf(d){ return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
+/* ===== 端末内カレンダー（ラウンド76 項目E） =====
+   Googleカレンダーを使わない人向けに、予定を端末の中だけに
+   保存する。保存先はページ自身の store（calLocal = 予定の配列、
+   calTemplates = 「保存した予定」の配列）で、サーバーもアカウント
+   も使わない。予定は {id, title, date（開始日 YYYY-MM-DD）, sh,
+   sm, eh, em, repeat} で、repeat は none/daily/weekly/monthly/
+   yearly。繰り返しは開始日から展開し、その日が無い月（31日、
+   2月29日）はその月の最終日に出す。ホームの表示（点・今日の
+   予定行）では連携フィードの予定と一緒に出る。 */
+function calLocalEvents(){ return (typeof store !== "undefined" && store && store.calLocal) || []; }
+function calLocalSaveAll(list){ store.calLocal = list; save(); }
+function calTemplates(){ return (typeof store !== "undefined" && store && store.calTemplates) || []; }
+function calTemplatesSaveAll(list){ store.calTemplates = list; save(); }
+function calParseDkey(key){
+  var m = String(key || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+}
+function calDaysInMonth(y, m){ return new Date(y, m + 1, 0).getDate(); }
+function calLocalOccursOn(ev, day){
+  var start = calParseDkey(ev.date);
+  if (!start) return false;
+  var t = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+  if (t < start) return false;
+  var rep = ev.repeat || "none";
+  if (rep === "none") return t.getTime() === start.getTime();
+  if (rep === "daily") return true;
+  if (rep === "weekly") return t.getDay() === start.getDay();
+  if (rep === "monthly") return t.getDate() === Math.min(start.getDate(), calDaysInMonth(t.getFullYear(), t.getMonth()));
+  if (rep === "yearly") {
+    if (t.getMonth() !== start.getMonth()) return false;
+    return t.getDate() === Math.min(start.getDate(), calDaysInMonth(t.getFullYear(), t.getMonth()));
+  }
+  return false;
+}
+function localEventsOn(day){
+  var out = [];
+  calLocalEvents().forEach(function(ev){
+    if (!calLocalOccursOn(ev, day)) return;
+    out.push({
+      time: pad(ev.sh) + ":" + pad(ev.sm), title: ev.title || "", src: "この端末",
+      id: ev.id, sh: ev.sh, sm: ev.sm, eh: ev.eh, em: ev.em, repeat: ev.repeat || "none",
+    });
+  });
+  out.sort(function(a, b){ return (a.time || "00:00") < (b.time || "00:00") ? -1 : 1; });
+  return out;
+}
 function activeEvents(){
-  if (calEvents && calEvents.date === dkeyOf(new Date())) return calEvents.list;
-  return (todayData && todayData.events) || [];
+  var base;
+  if (calEvents && calEvents.date === dkeyOf(new Date())) base = calEvents.list;
+  else base = (todayData && todayData.events) || [];
+  var loc = localEventsOn(new Date());
+  if (!loc.length) return base;
+  var merged = base.slice();
+  loc.forEach(function(e){ merged.push({ time: e.time, title: e.title }); });
+  merged.sort(function(a, b){ return (a.time || "00:00") < (b.time || "00:00") ? -1 : 1; });
+  return merged;
 }
-/* ===== カレンダー連携（CalDAV） =====
-   ラウンド75: カレンダーの取得元は CalDAV だけになった（iCal の
-   URL 設定と URL 取得は削除。Yahoo! の URL 共有が終了したため）。
-   ページは file:// から動くため CalDAV サーバーへ直接 fetch
-   できない（CORS）ので、HTTP はネイティブの CalDavBridge に
-   頼み、ページ側は DAV の会話（発見→REPORT→予備路）と ICS の
-   解釈（parseIcsRaw 以下、従来と同じ経路）を担当する。
-   失敗しても何も固まらない: 空文字が戻り、呼び出し側は保存済み
-   コピーを出し、次の周期でまた取りに行く（ラウンド74の教訓）。 */
-var caldavSeq = 0;
-var caldavPending = {};
-window.__caldavDone = function(id, status, text){
-  var done = caldavPending[id];
-  if (!done) return;
-  delete caldavPending[id];
-  done({ status: status, text: text || "" });
-};
-function caldavRequest(method, url, body, depth){
-  return new Promise(function(resolve){
-    if (!window.CalDavBridge || !CalDavBridge.request) { resolve({ status: 0, text: "" }); return; }
-    var id = ++caldavSeq;
-    caldavPending[id] = resolve;
-    try { CalDavBridge.request(id, method, url, body || "", depth == null ? -1 : depth); }
-    catch(e){ delete caldavPending[id]; resolve({ status: 0, text: "" }); return; }
-    setTimeout(function(){
-      if (caldavPending[id]) { delete caldavPending[id]; resolve({ status: 0, text: "" }); }
-    }, 30000);
+/* ===== カレンダー連携（Googleカレンダーの iCal URL） =====
+   ラウンド76: Googleカレンダーの「iCal 形式の非公開 URL」を直接
+   読む連携を復活させた（§74まであった取得路）。Yahoo! の iCal と
+   CalDAV は戻さない（Yahoo! は URL 共有も CalDAV も終了した）。
+   ICS の解釈は parseIcsRaw 以下（STATUS:CANCELLED の除外は§72）。
+   検証子（ETag）の扱いは§74の原則どおり: 304 は「そのフィードの
+   予定を実際に持っている」ときだけ未変更として扱い、持っていない
+   ときは検証子を捨てて無条件に取り直す（永久ラッチにしない）。
+   取得に失敗したときは保存済みのコピーを出し、次の周期で再試行
+   する。1つの URL = 1つのカレンダー（Google の非公開 URL は
+   カレンダーごとに発行される）。 */
+var calFetchGen = 0;
+function calendarEtagKey(url){ return LS + "-cal-etag-" + url; }
+function fetchTextWithFallback(url){
+  function asText(r){ if (!r.ok) throw new Error("http"); return r.text(); }
+  return fetchWithTimeout(url, 9000).then(asText).catch(function(){
+    return fetchWithTimeout("https://api.allorigins.win/raw?url=" + encodeURIComponent(url), 9000).then(asText);
+  }).catch(function(){
+    return fetchWithTimeout("https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(url), 9000).then(asText);
   });
-}
-/* 連携が設定済みなら {server, user, hasPass} を、無ければ null を返す。 */
-function caldavConfig(){
-  try {
-    if (window.CalDavBridge && CalDavBridge.getConfig) {
-      var c = JSON.parse(CalDavBridge.getConfig());
-      if (c && c.user && c.hasPass) return c;
-    }
-  } catch(e){}
-  return null;
-}
-function davParseXml(text){
-  try { return new DOMParser().parseFromString(text, "text/xml"); } catch(e){ return null; }
-}
-function davHrefOfProp(xmlText, propName){
-  var doc = davParseXml(xmlText);
-  if (!doc) return "";
-  var els = doc.getElementsByTagNameNS("*", propName);
-  for (var i = 0; i < els.length; i++) {
-    var hrefs = els[i].getElementsByTagNameNS("*", "href");
-    if (hrefs.length && hrefs[0].textContent) return hrefs[0].textContent.trim();
-  }
-  return "";
-}
-function davAbs(base, href){
-  try { return new URL(href, base).toString(); } catch(e){ return href; }
-}
-/* calendar-home の Depth:1 一覧から、カレンダーコレクションの
-   URL を全部拾う（複数あれば全部を対象にする）。 */
-function davCollections(xmlText, homeUrl){
-  var doc = davParseXml(xmlText), out = [], seen = {};
-  if (!doc) return out;
-  var resps = doc.getElementsByTagNameNS("*", "response");
-  for (var i = 0; i < resps.length; i++) {
-    var rts = resps[i].getElementsByTagNameNS("*", "resourcetype");
-    var isCal = false;
-    for (var j = 0; j < rts.length; j++) {
-      if (rts[j].getElementsByTagNameNS("*", "calendar").length) { isCal = true; break; }
-    }
-    if (!isCal) continue;
-    var hrefs = resps[i].getElementsByTagNameNS("*", "href");
-    if (!hrefs.length || !hrefs[0].textContent) continue;
-    var abs = davAbs(homeUrl, hrefs[0].textContent.trim());
-    if (!seen[abs]) { seen[abs] = 1; out.push(abs); }
-  }
-  return out;
-}
-function davCalendarData(xmlText){
-  var doc = davParseXml(xmlText), out = [];
-  if (!doc) return out;
-  var els = doc.getElementsByTagNameNS("*", "calendar-data");
-  for (var i = 0; i < els.length; i++) {
-    var t = els[i].textContent;
-    if (t && t.indexOf("VEVENT") >= 0) out.push(t);
-  }
-  return out;
-}
-function davEventHrefs(xmlText, colUrl){
-  var doc = davParseXml(xmlText), out = [], seen = {};
-  if (!doc) return out;
-  var resps = doc.getElementsByTagNameNS("*", "response");
-  for (var i = 0; i < resps.length; i++) {
-    var hrefs = resps[i].getElementsByTagNameNS("*", "href");
-    if (!hrefs.length || !hrefs[0].textContent) continue;
-    var h = hrefs[0].textContent.trim();
-    if (!/\.ics($|\?)/i.test(h)) continue;
-    var abs = davAbs(colUrl, h);
-    if (abs !== colUrl && !seen[abs]) { seen[abs] = 1; out.push(abs); }
-  }
-  return out;
-}
-var DAV_PROPFIND_PRINCIPAL = '<?xml version="1.0" encoding="utf-8"?><propfind xmlns="DAV:"><prop><current-user-principal/></prop></propfind>';
-var DAV_PROPFIND_HOMESET = '<?xml version="1.0" encoding="utf-8"?><propfind xmlns="DAV:"><prop><calendar-home-set xmlns="urn:ietf:params:xml:ns:caldav"/></prop></propfind>';
-var DAV_PROPFIND_LIST = '<?xml version="1.0" encoding="utf-8"?><propfind xmlns="DAV:"><prop><resourcetype/></prop></propfind>';
-/* 表示範囲（今月を中心に前後）: 今日の前62日〜後93日を UTC で。 */
-function caldavRange(){
-  function f(d){
-    function p(n){ return (n < 10 ? "0" : "") + n; }
-    return d.getUTCFullYear() + p(d.getUTCMonth() + 1) + p(d.getUTCDate()) + "T" +
-      p(d.getUTCHours()) + p(d.getUTCMinutes()) + p(d.getUTCSeconds()) + "Z";
-  }
-  var now = Date.now();
-  return { start: f(new Date(now - 62 * 86400000)), end: f(new Date(now + 93 * 86400000)) };
-}
-/* 1コレクション分の ICS を取る: 本路は REPORT（期間指定）。
-   REPORT がエラーや空なら予備路（一覧→個別 GET）に切り替える。 */
-function caldavCollectionIcs(colUrl, range){
-  var body = '<?xml version="1.0" encoding="utf-8"?>' +
-    '<C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">' +
-    '<D:prop><C:calendar-data/></D:prop>' +
-    '<C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VEVENT">' +
-    '<C:time-range start="' + range.start + '" end="' + range.end + '"/>' +
-    '</C:comp-filter></C:comp-filter></C:filter></C:calendar-query>';
-  return caldavRequest("REPORT", colUrl, body, 1).then(function(r){
-    if (r.status >= 200 && r.status < 300) {
-      var parts = davCalendarData(r.text);
-      if (parts.length) return parts.join("\n");
-    }
-    return caldavRequest("PROPFIND", colUrl, DAV_PROPFIND_LIST, 1).then(function(r2){
-      if (!(r2.status >= 200 && r2.status < 300)) return "";
-      var hrefs = davEventHrefs(r2.text, colUrl).slice(0, 100);
-      return Promise.all(hrefs.map(function(h){
-        return caldavRequest("GET", h, "", -1).then(function(g){
-          return (g.status >= 200 && g.status < 300 && g.text.indexOf("VEVENT") >= 0) ? g.text : "";
-        });
-      })).then(function(texts){ return texts.filter(Boolean).join("\n"); });
-    });
-  });
-}
-/* 発見（principal → calendar-home → コレクション一覧）から
-   全コレクションの ICS を集めて返す。失敗は空文字。 */
-function caldavFetchIcs(){
-  var cfg = caldavConfig();
-  if (!cfg) return Promise.resolve("");
-  var base = (cfg.server || "https://caldav.calendar.yahoo.co.jp").replace(/\/+$/, "");
-  var principal = base, home = null;
-  return caldavRequest("PROPFIND", base, DAV_PROPFIND_PRINCIPAL, 0).then(function(r){
-    if (r.status === 401 || r.status === 403) throw new Error("caldav auth");
-    if (r.status >= 200 && r.status < 300) {
-      var h = davHrefOfProp(r.text, "current-user-principal");
-      if (h) principal = davAbs(base, h);
-    }
-    return caldavRequest("PROPFIND", principal, DAV_PROPFIND_HOMESET, 0);
-  }).then(function(r){
-    if (r.status >= 200 && r.status < 300) {
-      var h = davHrefOfProp(r.text, "calendar-home-set");
-      if (h) home = davAbs(base, h);
-    }
-    if (!home) home = principal;
-    return caldavRequest("PROPFIND", home, DAV_PROPFIND_LIST, 1).then(function(r2){
-      var cols = (r2.status >= 200 && r2.status < 300) ? davCollections(r2.text, home) : [];
-      if (!cols.length) cols = [home];
-      var range = caldavRange();
-      return Promise.all(cols.map(function(c){ return caldavCollectionIcs(c, range); })).then(function(texts){
-        return texts.filter(Boolean).join("\n");
-      });
-    });
-  }).catch(function(){ return ""; });
 }
 function calRestoreCache(){
   if (calEvents) return;
@@ -2464,27 +2490,68 @@ function calRestoreCache(){
     }
   } catch(e){ calEvents = null; }
 }
+function calApplyIcs(text){
+  var list = parseIcsEvents(text, new Date());
+  list.sort(function(a, b){ return (a.time || "00:00") < (b.time || "00:00") ? -1 : 1; });
+  calEvents = { date: dkeyOf(new Date()), list: list };
+  var monthEv = monthEventsFor(text, "Google");
+  calMonthEvents = monthEv;
+  calMonthDays = {};
+  Object.keys(monthEv).forEach(function(k){ calMonthDays[k] = 1; });
+  try { localStorage.setItem(LS + "-cal", JSON.stringify({ date: calEvents.date, list: list, monthEvents: monthEv })); } catch(e){}
+}
 function fetchCalendar(){
-  if (!caldavConfig()) { calEvents = null; renderTodayBlock(); return; }
-  caldavFetchIcs().then(function(text){
-    if (!text) { calRestoreCache(); renderTodayBlock(); return; }
-    var list = [], seen = {};
-    parseIcsEvents(text, new Date()).forEach(function(e){
-      var k = (e.time || "") + "|" + e.title;
-      if (seen[k]) return;
-      seen[k] = 1; list.push(e);
-    });
-    var monthEv = monthEventsFor(text, "CalDAV");
-    list.sort(function(a, b){ return (a.time || "00:00") < (b.time || "00:00") ? -1 : 1; });
-    calEvents = { date: dkeyOf(new Date()), list: list };
-    calMonthEvents = monthEv;
-    calMonthDays = {};
-    Object.keys(monthEv).forEach(function(k){ calMonthDays[k] = 1; });
-    try { localStorage.setItem(LS + "-cal", JSON.stringify({ date: calEvents.date, list: list, monthEvents: monthEv })); } catch(e){}
+  var url = ((typeof store !== "undefined" && store && store.calGoogleUrl) || "").trim();
+  if (!url) { calEvents = null; renderTodayBlock(); renderCal(); return; }
+  var gen = ++calFetchGen;
+  var etag = "";
+  try { etag = localStorage.getItem(calendarEtagKey(url)) || ""; } catch(e){}
+  var headers = {};
+  if (etag) headers["If-None-Match"] = etag;
+  fetchWithTimeout(url, 9000, headers).then(function(r){
+    if (gen !== calFetchGen) return null;
+    if (r.status === 304) {
+      if (calEvents) { renderTodayBlock(); renderCal(); return null; }
+      /* 予定を持っていないのに 304 = 検証子だけが残った状態
+         （§74の永久ラッチ）。検証子を捨てて取り直す。 */
+      try { localStorage.removeItem(calendarEtagKey(url)); } catch(e){}
+      return fetchWithTimeout(url, 9000).then(function(r2){
+        if (!r2.ok) throw new Error("http " + r2.status);
+        var e2 = (r2.headers && r2.headers.get) ? r2.headers.get("ETag") : null;
+        if (e2) { try { localStorage.setItem(calendarEtagKey(url), e2); } catch(e){} }
+        return r2.text();
+      }).catch(function(){ return fetchTextWithFallback(url); }).then(function(text){
+        if (gen === calFetchGen && text) calApplyIcs(text);
+        renderTodayBlock();
+        renderCal();
+        return null;
+      });
+    }
+    if (!r.ok) throw new Error("http " + r.status);
+    var newEtag = (r.headers && r.headers.get) ? r.headers.get("ETag") : null;
+    if (newEtag) { try { localStorage.setItem(calendarEtagKey(url), newEtag); } catch(e){} }
+    return r.text();
+  }).then(function(text){
+    if (gen !== calFetchGen) return;
+    if (text) calApplyIcs(text);
     renderTodayBlock();
+    renderCal();
   }).catch(function(){
-    calRestoreCache();
-    renderTodayBlock();
+    if (gen !== calFetchGen) return;
+    /* 直接読めない（CORS 等）ときはプロキシ経由の予備路、それも
+       駄目なら保存済みのコピーを出す。検証子は成功したときだけ
+       更新されるので、失敗が固定化することはない。 */
+    fetchTextWithFallback(url).then(function(text){
+      if (gen !== calFetchGen) return;
+      if (text) calApplyIcs(text);
+      renderTodayBlock();
+      renderCal();
+    }).catch(function(){
+      if (gen !== calFetchGen) return;
+      calRestoreCache();
+      renderTodayBlock();
+      renderCal();
+    });
   });
 }
 function parseIcsDateTime(val){
@@ -2646,6 +2713,9 @@ function showDayPop(key){
   if (key === dkeyOf(new Date()) && typeof todayData !== "undefined" && todayData && todayData.events) {
     todayData.events.forEach(function(e){ list.push({ time: e.time || "", title: e.title || "", src: "" }); });
   }
+  localEventsOn(new Date(key + "T00:00:00")).forEach(function(e){
+    list.push({ time: e.time, title: e.title, src: e.src });
+  });
   list.sort(function(a, b){ return (a.time || "00:00") < (b.time || "00:00") ? -1 : 1; });
   var day = new Date(key + "T00:00:00");
   document.getElementById("dp-title").textContent = (day.getMonth() + 1) + "月" + day.getDate() + "日（" + "日月火水木金土"[day.getDay()] + "）の予定";
@@ -2671,16 +2741,392 @@ function renderCal(){
   document.getElementById("cal-title").textContent = y + "年" + (m + 1) + "月";
   var first = new Date(y, m, 1).getDay();
   var dim = new Date(y, m + 1, 0).getDate();
+  /* 端末内の予定がある日（繰り返しの展開込み）。 */
+  var locSet = {};
+  calLocalEvents().forEach(function(ev){
+    for (var dd = 1; dd <= dim; dd++) {
+      if (calLocalOccursOn(ev, new Date(y, m, dd))) locSet[y + "-" + pad(m + 1) + "-" + pad(dd)] = 1;
+    }
+  });
   var html = WD.map(function(w, i){ return '<span class="cwd w' + i + '">' + w + '</span>'; }).join("");
   for (var i = 0; i < first; i++) html += '<span class="cday emp"></span>';
   for (var d = 1; d <= dim; d++) {
     var key = y + "-" + pad(m + 1) + "-" + pad(d);
     var md = (typeof calMonthDays !== "undefined" && calMonthDays) || {};
-    var has = !!md[key] || (d === now.getDate() && typeof todayData !== "undefined" && todayData && todayData.events && todayData.events.length > 0);
+    var has = !!md[key] || !!locSet[key] || (d === now.getDate() && typeof todayData !== "undefined" && todayData && todayData.events && todayData.events.length > 0);
     html += '<span class="cday' + (d === now.getDate() ? " today" : "") + (has ? " has" : "") + '" data-k="' + key + '">' + d + (has ? "<i></i>" : "") + '</span>';
   }
   grid.innerHTML = html;
 }
+/* ===== 端末内カレンダーの編集画面（ラウンド76 項目E） =====
+   設定パネルの「カレンダー」から開く。月表示→日表示→予定の
+   追加・編集の3画面で、時刻はアラームの時刻エディタと同じ
+   縦スライド式ホイール（7個の項目プール＋transform のみの更新
+   ＋惰性グライドと吸着、という同じ部品の作り）で選ぶ。
+   終了が開始以前の予定は保存しない（その旨をトーストで出す）。 */
+var CE_REPEATS = [["none", "なし"], ["daily", "毎日"], ["weekly", "毎週"], ["monthly", "毎月"], ["yearly", "毎年"]];
+function ceRepLabel(r){
+  for (var i = 0; i < CE_REPEATS.length; i++) if (CE_REPEATS[i][0] === r) return CE_REPEATS[i][1];
+  return "なし";
+}
+function ceNewId(){ return "l" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); }
+var ceView = { y: 0, m: 0, dayKey: "", editId: null };
+var ceDraft = null;
+var ceWheels = null;
+function calEditOpen(){
+  var now = new Date();
+  ceView.y = now.getFullYear(); ceView.m = now.getMonth();
+  document.getElementById("caledit").style.display = "flex";
+  ceShowMonth();
+}
+function calEditClose(){
+  document.getElementById("caledit").style.display = "none";
+}
+function ceShowMonth(){
+  document.getElementById("ce-month-view").style.display = "";
+  document.getElementById("ce-day-view").style.display = "none";
+  document.getElementById("ce-form").style.display = "none";
+  cePaintMonth();
+}
+function cePaintMonth(){
+  var y = ceView.y, m = ceView.m;
+  document.getElementById("ce-month-title").textContent = y + "年" + (m + 1) + "月";
+  var first = new Date(y, m, 1).getDay();
+  var dim = new Date(y, m + 1, 0).getDate();
+  var todayKey = dkeyOf(new Date());
+  var html = WD.map(function(w, i){ return '<span class="cwd w' + i + '">' + w + '</span>'; }).join("");
+  for (var i = 0; i < first; i++) html += '<span class="cday emp"></span>';
+  for (var d = 1; d <= dim; d++) {
+    var date = new Date(y, m, d);
+    var key = dkeyOf(date);
+    var has = localEventsOn(date).length > 0;
+    html += '<span class="cday' + (key === todayKey ? " today" : "") + '" data-k="' + key + '">' + d + (has ? "<i></i>" : "") + "</span>";
+  }
+  document.getElementById("ce-grid").innerHTML = html;
+}
+function ceShowDay(key){
+  ceView.dayKey = key;
+  document.getElementById("ce-month-view").style.display = "none";
+  document.getElementById("ce-form").style.display = "none";
+  document.getElementById("ce-day-view").style.display = "";
+  cePaintDay();
+}
+function ceEventRow(ev, feed){
+  var b = document.createElement(feed ? "div" : "button");
+  if (!feed) b.type = "button";
+  b.className = "ce-ev" + (feed ? " feed" : "");
+  var time = document.createElement("span");
+  time.className = "ce-time";
+  time.textContent = ev.time ? (ev.time + "–" + (ev.eh != null ? pad(ev.eh) + ":" + pad(ev.em) : "")) : "終日";
+  if (feed) time.textContent = ev.time || "終日";
+  var name = document.createElement("span");
+  name.textContent = ev.title || "";
+  b.appendChild(time);
+  b.appendChild(name);
+  if (!feed && ev.repeat && ev.repeat !== "none") {
+    var r = document.createElement("span");
+    r.className = "ce-rep2";
+    r.textContent = ceRepLabel(ev.repeat);
+    b.appendChild(r);
+  }
+  if (feed && ev.src) {
+    var s = document.createElement("span");
+    s.className = "ce-rep2";
+    s.textContent = ev.src;
+    b.appendChild(s);
+  }
+  return b;
+}
+function cePaintDay(){
+  var key = ceView.dayKey;
+  var day = new Date(key + "T00:00:00");
+  document.getElementById("ce-day-title").textContent =
+    (day.getMonth() + 1) + "月" + day.getDate() + "日（" + "日月火水木金土"[day.getDay()] + "）";
+  var box = document.getElementById("ce-day-list");
+  box.innerHTML = "";
+  var loc = localEventsOn(day);
+  if (!loc.length) {
+    var none = document.createElement("div");
+    none.className = "ce-none";
+    none.textContent = "この日の予定はまだありません";
+    box.appendChild(none);
+  }
+  loc.forEach(function(e){
+    var row = ceEventRow(e, false);
+    row.addEventListener("click", function(){ ceOpenForm(e); });
+    box.appendChild(row);
+  });
+  /* 連携フィードの予定も（読み取り専用で）一緒に出す。 */
+  var feed = (typeof calMonthEvents !== "undefined" && calMonthEvents && calMonthEvents[key] || []).slice();
+  if (key === dkeyOf(new Date()) && typeof todayData !== "undefined" && todayData && todayData.events) {
+    todayData.events.forEach(function(e){ feed.push({ time: e.time || "", title: e.title || "", src: "" }); });
+  }
+  if (feed.length) {
+    var sub = document.createElement("div");
+    sub.className = "ce-sub";
+    sub.textContent = "連携中のカレンダーの予定";
+    box.appendChild(sub);
+    feed.forEach(function(e){ box.appendChild(ceEventRow(e, true)); });
+  }
+  cePaintTemplates();
+}
+function cePaintTemplates(){
+  var box = document.getElementById("ce-tpl-list");
+  if (!box) return;
+  box.innerHTML = "";
+  var tpls = calTemplates();
+  if (!tpls.length) {
+    var none = document.createElement("div");
+    none.className = "ce-none";
+    none.textContent = "保存した予定はまだありません";
+    box.appendChild(none);
+    return;
+  }
+  tpls.forEach(function(t){
+    var row = document.createElement("div");
+    row.className = "ce-tpl";
+    var b = ceEventRow({ time: pad(t.sh) + ":" + pad(t.sm), title: t.title, eh: t.eh, em: t.em, repeat: t.repeat }, false);
+    b.addEventListener("click", function(){
+      var list = calLocalEvents().slice();
+      list.push({ id: ceNewId(), title: t.title, date: ceView.dayKey, sh: t.sh, sm: t.sm, eh: t.eh, em: t.em, repeat: t.repeat || "none" });
+      calLocalSaveAll(list);
+      renderCal();
+      renderTodayBlock();
+      cePaintDay();
+      toast("追加しました");
+    });
+    var del = document.createElement("button");
+    del.type = "button";
+    del.className = "ce-tpl-del";
+    del.textContent = "削除";
+    del.addEventListener("click", function(){
+      /* テンプレートを消しても、置き済みの予定は消えない。 */
+      calTemplatesSaveAll(calTemplates().filter(function(x){ return x.id !== t.id; }));
+      cePaintTemplates();
+    });
+    row.appendChild(b);
+    row.appendChild(del);
+    box.appendChild(row);
+  });
+}
+/* 時刻ホイール: アラームの時刻エディタと同じ部品の作り（7個の
+   項目プール、更新は transform だけ、惰性グライド→吸着）。 */
+function ceWheel(id, count, isMinute, onChange){
+  var box = document.getElementById(id);
+  var st = { pos: 0, vel: 0, anim: 0, last: null, nodes: null };
+  function value(){ return ((Math.round(st.pos) % count) + count) % count; }
+  function render(){
+    if (!box) return;
+    var list = box.querySelector(".awheel-list");
+    if (!list) return;
+    if (!st.nodes) {
+      st.nodes = [];
+      for (var s = 0; s < 7; s++) {
+        var d = document.createElement("div");
+        d.className = "awheel-item";
+        d.setAttribute("data-wv", "-1");
+        list.appendChild(d);
+        st.nodes.push(d);
+      }
+    }
+    var base = Math.round(st.pos);
+    for (var k = 0; k < 7; k++) {
+      var idx = base + (k - 3);
+      var v = ((idx % count) + count) % count;
+      var el = st.nodes[k];
+      el.style.transform = "translateY(" + ((idx - st.pos) * 56 + 56).toFixed(1) + "px)";
+      if (el.getAttribute("data-wv") !== String(v)) {
+        el.setAttribute("data-wv", String(v));
+        el.textContent = isMinute ? ((v < 10 ? "0" : "") + v) : String(v);
+      }
+      var sel = idx === base;
+      if (sel !== el.classList.contains("sel")) el.classList.toggle("sel", sel);
+    }
+  }
+  function stop(){
+    if (st.anim) {
+      if (window.cancelAnimationFrame) cancelAnimationFrame(st.anim); else clearTimeout(st.anim);
+      st.anim = 0;
+    }
+    st.vel = 0; st.last = null;
+  }
+  function settle(){ stop(); st.pos = Math.round(st.pos); render(); onChange(value()); }
+  function raf(cb){ return window.requestAnimationFrame ? requestAnimationFrame(cb) : setTimeout(function(){ cb(Date.now()); }, 16); }
+  function startAnim(v0){
+    var mode = Math.abs(v0) >= 0.6 ? "glide" : "snap";
+    var v = v0, last = Date.now(), glideMs = 0, snapFrom = 0, snapTo = 0, snapStart = 0, snapDur = 0;
+    function beginSnap(now){
+      mode = "snap"; snapFrom = st.pos; snapTo = Math.round(snapFrom);
+      var dist = Math.abs(snapTo - snapFrom);
+      snapDur = Math.max(90, Math.min(240, 90 + dist * 220)); snapStart = now;
+      if (dist < 0.001) { settle(); return false; }
+      return true;
+    }
+    function frame(now){
+      st.anim = 0;
+      var dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
+      if (mode === "glide") {
+        glideMs += dt * 1000; st.pos += v * dt; v *= Math.exp(-3.4 * dt);
+        if (Math.abs(v) < 0.6 || glideMs > 900) { if (!beginSnap(now)) return; }
+      } else {
+        var t = Math.min(1, (now - snapStart) / snapDur);
+        var e = 1 - Math.pow(1 - t, 3);
+        st.pos = snapFrom + (snapTo - snapFrom) * e;
+        if (t >= 1) { settle(); return; }
+      }
+      render(); onChange(value());
+      st.anim = raf(frame);
+    }
+    if (mode === "snap" && !beginSnap(last)) return;
+    st.anim = raf(frame);
+  }
+  function dragBy(dy){
+    if (st.anim) { if (window.cancelAnimationFrame) cancelAnimationFrame(st.anim); else clearTimeout(st.anim); st.anim = 0; }
+    var prev = st.pos;
+    st.pos -= dy / 56;
+    var now = Date.now();
+    if (st.last && now > st.last.t && now - st.last.t < 150) {
+      var inst = (st.pos - st.last.pos) / ((now - st.last.t) / 1000);
+      st.vel = Math.max(-25, Math.min(25, st.vel * 0.65 + inst * 0.35));
+    }
+    st.last = { pos: st.pos, t: now };
+    if (st.pos !== prev) render();
+  }
+  function release(){
+    var v = st.vel; st.vel = 0; st.last = null;
+    var dist = Math.abs(Math.round(st.pos) - st.pos);
+    if (Math.abs(v) < 0.6 && dist < 0.001) { settle(); return; }
+    startAnim(v);
+  }
+  if (box) {
+    var dragging = false, lastY = 0;
+    function down(y){ if (dragging) return; dragging = true; lastY = y; stop(); }
+    function move(y){ if (!dragging) return; var dy = y - lastY; lastY = y; dragBy(dy); }
+    function up(){ if (!dragging) return; dragging = false; release(); }
+    box.addEventListener("pointerdown", function(e){ down(e.clientY); try { box.setPointerCapture(e.pointerId); } catch(err){} if (e.preventDefault) e.preventDefault(); });
+    box.addEventListener("pointermove", function(e){ move(e.clientY); });
+    box.addEventListener("pointerup", function(){ up(); });
+    box.addEventListener("pointercancel", function(){ up(); });
+    box.addEventListener("mousedown", function(e){ down(e.clientY); });
+    box.addEventListener("mousemove", function(e){ move(e.clientY); });
+    box.addEventListener("mouseup", function(){ up(); });
+    box.addEventListener("mouseleave", function(){ up(); });
+    box.addEventListener("touchstart", function(e){ if (e.touches && e.touches[0]) down(e.touches[0].clientY); }, { passive: true });
+    box.addEventListener("touchmove", function(e){ if (e.touches && e.touches[0]) { move(e.touches[0].clientY); if (e.preventDefault) e.preventDefault(); } }, { passive: false });
+    box.addEventListener("touchend", function(){ up(); });
+  }
+  return {
+    sync: function(v){ stop(); st.pos = v; render(); },
+    value: value,
+    settle: settle,
+    step: function(d){ stop(); st.pos += d; settle(); },
+  };
+}
+function ceEnsureWheels(){
+  if (ceWheels) return;
+  ceWheels = {
+    sh: ceWheel("cewheel-sh", 24, false, function(v){ if (ceDraft) ceDraft.sh = v; }),
+    sm: ceWheel("cewheel-sm", 60, true, function(v){ if (ceDraft) ceDraft.sm = v; }),
+    eh: ceWheel("cewheel-eh", 24, false, function(v){ if (ceDraft) ceDraft.eh = v; }),
+    em: ceWheel("cewheel-em", 60, true, function(v){ if (ceDraft) ceDraft.em = v; }),
+  };
+}
+function cePaintRepeat(){
+  var box = document.getElementById("ce-rep");
+  box.innerHTML = "";
+  CE_REPEATS.forEach(function(r){
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = r[1];
+    b.setAttribute("data-rep", r[0]);
+    if (ceDraft && ceDraft.repeat === r[0]) b.className = "sel";
+    b.addEventListener("click", function(){
+      if (!ceDraft) return;
+      ceDraft.repeat = r[0];
+      cePaintRepeat();
+    });
+    box.appendChild(b);
+  });
+}
+function ceOpenForm(editEv){
+  ceView.editId = editEv ? editEv.id : null;
+  ceDraft = editEv
+    ? { title: editEv.title || "", sh: editEv.sh, sm: editEv.sm, eh: editEv.eh, em: editEv.em, repeat: editEv.repeat || "none" }
+    : { title: "", sh: 9, sm: 0, eh: 10, em: 0, repeat: "none" };
+  document.getElementById("ce-month-view").style.display = "none";
+  document.getElementById("ce-day-view").style.display = "none";
+  document.getElementById("ce-form").style.display = "";
+  document.getElementById("ce-form-title").textContent = editEv ? "予定を変える" : "予定を追加";
+  document.getElementById("ce-title-in").value = ceDraft.title;
+  document.getElementById("ce-del").style.display = editEv ? "" : "none";
+  ceEnsureWheels();
+  ceWheels.sh.sync(ceDraft.sh);
+  ceWheels.sm.sync(ceDraft.sm);
+  ceWheels.eh.sync(ceDraft.eh);
+  ceWheels.em.sync(ceDraft.em);
+  cePaintRepeat();
+}
+function ceSaveForm(toTemplate){
+  if (!ceDraft) return;
+  var title = document.getElementById("ce-title-in").value.trim();
+  if (!title) { toast("タイトルを入れてください"); return; }
+  var s = ceDraft.sh * 60 + ceDraft.sm, e = ceDraft.eh * 60 + ceDraft.em;
+  if (e <= s) { toast("終了は開始より後にしてください"); return; }
+  var rec = { title: title, sh: ceDraft.sh, sm: ceDraft.sm, eh: ceDraft.eh, em: ceDraft.em, repeat: ceDraft.repeat };
+  var list = calLocalEvents().slice();
+  if (ceView.editId) {
+    /* 繰り返しの予定は1件の記録そのものを直す（開始日は元のまま）。 */
+    list = list.map(function(ev){
+      return ev.id === ceView.editId
+        ? { id: ev.id, title: rec.title, date: ev.date, sh: rec.sh, sm: rec.sm, eh: rec.eh, em: rec.em, repeat: rec.repeat }
+        : ev;
+    });
+  } else {
+    list.push({ id: ceNewId(), title: rec.title, date: ceView.dayKey, sh: rec.sh, sm: rec.sm, eh: rec.eh, em: rec.em, repeat: rec.repeat });
+  }
+  calLocalSaveAll(list);
+  if (toTemplate) {
+    var tpls = calTemplates().slice();
+    tpls.push({ id: ceNewId(), title: rec.title, sh: rec.sh, sm: rec.sm, eh: rec.eh, em: rec.em, repeat: rec.repeat });
+    calTemplatesSaveAll(tpls);
+  }
+  renderCal();
+  renderTodayBlock();
+  ceShowDay(ceView.dayKey);
+  toast("保存しました");
+}
+(function(){
+  var entry = document.getElementById("btn-caledit");
+  if (entry) entry.addEventListener("click", calEditOpen);
+  document.getElementById("ce-close").addEventListener("click", calEditClose);
+  document.getElementById("ce-prev").addEventListener("click", function(){
+    ceView.m--; if (ceView.m < 0) { ceView.m = 11; ceView.y--; } cePaintMonth();
+  });
+  document.getElementById("ce-next").addEventListener("click", function(){
+    ceView.m++; if (ceView.m > 11) { ceView.m = 0; ceView.y++; } cePaintMonth();
+  });
+  document.getElementById("ce-grid").addEventListener("click", function(e){
+    var t = e.target;
+    while (t && !(t.classList && t.classList.contains("cday"))) t = t.parentElement;
+    if (!t || t.classList.contains("emp")) return;
+    var k = t.getAttribute("data-k");
+    if (k) ceShowDay(k);
+  });
+  document.getElementById("ce-back").addEventListener("click", ceShowMonth);
+  document.getElementById("ce-form-back").addEventListener("click", function(){ ceShowDay(ceView.dayKey); });
+  document.getElementById("ce-add").addEventListener("click", function(){ ceOpenForm(null); });
+  document.getElementById("ce-save").addEventListener("click", function(){ ceSaveForm(false); });
+  document.getElementById("ce-save-tpl").addEventListener("click", function(){ ceSaveForm(true); });
+  document.getElementById("ce-del").addEventListener("click", function(){
+    if (!ceView.editId) return;
+    calLocalSaveAll(calLocalEvents().filter(function(ev){ return ev.id !== ceView.editId; }));
+    renderCal();
+    renderTodayBlock();
+    ceShowDay(ceView.dayKey);
+    toast("削除しました");
+  });
+})();
+
 /* ===== 再生まわりの共有部品（第12弾1でコアへ移動） =====
    COVERS と initials はラジオ/音楽の両パートが使う。プレイヤー要素
    そのものもコアで掴む（パート側の var 宣言は同じ要素の再代入で無害）。 */
@@ -4050,7 +4496,56 @@ function alarmRender(){
   }
   alarmPaintNext();
   alarmPaintToday();
+  alarmPaintExtras();
 }
+/* アラームの音の選択とスヌーズ間隔（ラウンド76）。どちらも本体側
+   （AlarmBridge）が持ち、画面を開くたびに読み直して出す。音の
+   候補は音楽画面が読み込んでいるファイルそのもの（同じ一覧）。 */
+function alarmPaintExtras(){
+  var listEl = document.getElementById("alarm-sound-list");
+  if (listEl) {
+    var sounds = [], sel = { kind: "ring", id: "", name: "", exists: false };
+    try { if (window.AlarmBridge && AlarmBridge.getAlarmSounds) sounds = JSON.parse(AlarmBridge.getAlarmSounds()).sounds || []; } catch(e){}
+    try { if (window.AlarmBridge && AlarmBridge.getAlarmSoundSel) sel = JSON.parse(AlarmBridge.getAlarmSoundSel()) || sel; } catch(e){}
+    listEl.innerHTML = "";
+    var mkRow = function(kind, id, name, selected){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "sndrow" + (selected ? " sel" : "");
+      b.innerHTML = "<span class=\"smark\">✓</span><span></span>";
+      b.querySelector("span:last-child").textContent = name;
+      b.addEventListener("click", function(){
+        try { if (window.AlarmBridge && AlarmBridge.setAlarmSound) AlarmBridge.setAlarmSound(kind, id); } catch(e){}
+        alarmPaintExtras();
+      });
+      listEl.appendChild(b);
+    };
+    mkRow("ring", "", "いつものアラーム音", sel.kind !== "file");
+    sounds.forEach(function(s){ mkRow("file", s.id, s.name, sel.kind === "file" && sel.id === s.id); });
+    var note = document.getElementById("alarm-sound-note");
+    if (note) note.textContent = (sel.kind === "file" && !sel.exists)
+      ? "選んだファイルが見つからないため、いつものアラーム音が鳴ります" : "";
+  }
+  var sv = document.getElementById("snz-val");
+  if (sv) {
+    var v = 10;
+    try { if (window.AlarmBridge && AlarmBridge.getSnoozeMinutes) v = AlarmBridge.getSnoozeMinutes(); } catch(e){}
+    sv.textContent = v + "分";
+  }
+}
+(function(){
+  var minus = document.getElementById("snz-minus"), plus = document.getElementById("snz-plus");
+  var step = function(d){
+    var v = 10;
+    try { if (window.AlarmBridge && AlarmBridge.getSnoozeMinutes) v = AlarmBridge.getSnoozeMinutes(); } catch(e){}
+    v = Math.max(5, Math.min(60, v + d));
+    try { if (window.AlarmBridge && AlarmBridge.setSnoozeMinutes) AlarmBridge.setSnoozeMinutes(v); } catch(e){}
+    var sv = document.getElementById("snz-val");
+    if (sv) sv.textContent = v + "分";
+  };
+  if (minus) minus.addEventListener("click", function(){ step(-5); });
+  if (plus) plus.addEventListener("click", function(){ step(5); });
+})();
 /* 今日の曜日は文字の色を変える（ページ共通のアクセント色 #57e6a3）。
    画面が表示されるたび（alarmRender）と分の切り替わり（tick）で
    付け直すので、開いたまま日付が変わっても追従する。 */
@@ -4437,6 +4932,10 @@ document.getElementById("alarmring-stop").addEventListener("click", function(){
   try { if (window.AlarmBridge && AlarmBridge.stopRinging) AlarmBridge.stopRinging(); } catch(e){}
   window.__alarmRing(false);
 });
+document.getElementById("alarmring-snooze").addEventListener("click", function(){
+  try { if (window.AlarmBridge && AlarmBridge.snooze) AlarmBridge.snooze(); } catch(e){}
+  window.__alarmRing(false);
+});
 /* ===== 起動処理 ===== */
 /* 初期化（局リストはラジオ画面を初めて開くときに作る: ensureStations。
    ラジオ設定のURL入力欄も第9弾5で遅延化し、設定タブの初回選択か
@@ -4492,7 +4991,7 @@ var panel = document.getElementById("panel");
 function openSettingsPanel(){
   prefPickSet(document.getElementById("in-pref"), prefIndexOf(store));
   document.getElementById("in-todayurl").value = store.todayUrl || "";
-  caldavFillFields();
+  document.getElementById("in-calgoogle").value = store.calGoogleUrl || "";
   document.getElementById("in-fpvol").value = store.fpVol || "80";
   document.getElementById("in-radiovol").value = store.musicVol || "80";
   /* 遅延構築（第9弾5）: 作り直し判定をリセットし、表示中のタブだけ
@@ -4505,35 +5004,6 @@ function openSettingsPanel(){
   /* 設定画面の壁紙を用意する（ブートストラップでは空スタブ）。 */
   try { panelBgEnsure(); } catch(e){}
   panel.classList.add("on"); panel.scrollTop = 0;
-}
-/* ===== カレンダー連携（CalDAV）の欄 =====
-   接続情報（サーバー・ユーザー名・パスワード）はページの保存
-   ではなくネイティブ側（CalDavBridge）が端末内に持ち、パスワード
-   はページへ戻らない。欄の読み書きはこの2関数に集約する。
-   ブリッジが無い環境では欄は既定表示のまま、保存も何もしない。 */
-var CALDAV_DEFAULT_SERVER = "https://caldav.calendar.yahoo.co.jp";
-function caldavFillFields(){
-  var server = document.getElementById("in-caldav-server");
-  var user = document.getElementById("in-caldav-user");
-  var pass = document.getElementById("in-caldav-pass");
-  if (!server || !user || !pass) return;
-  var cfg = null;
-  try { if (window.CalDavBridge && CalDavBridge.getConfig) cfg = JSON.parse(CalDavBridge.getConfig()); } catch(e){}
-  server.value = (cfg && cfg.server) || CALDAV_DEFAULT_SERVER;
-  user.value = (cfg && cfg.user) || "";
-  pass.value = "";
-  pass.placeholder = (cfg && cfg.hasPass) ? "保存済み（変えるときだけ入力）" : "パスワード";
-}
-function caldavSaveFields(){
-  var server = document.getElementById("in-caldav-server");
-  var user = document.getElementById("in-caldav-user");
-  var pass = document.getElementById("in-caldav-pass");
-  if (!server || !user || !pass) return;
-  try {
-    if (window.CalDavBridge && CalDavBridge.setConfig) {
-      CalDavBridge.setConfig(server.value.trim() || CALDAV_DEFAULT_SERVER, user.value.trim(), pass.value);
-    }
-  } catch(e){}
 }
 var pagerSettingsBtn2 = document.getElementById("pager-settings");
 if (pagerSettingsBtn2) pagerSettingsBtn2.addEventListener("click", openSettingsPanel);
@@ -4575,11 +5045,15 @@ function saveSettingsFromPanel(){
   var _pp = PREFS[prefPickIndex(document.getElementById("in-pref"))] || PREFS[12];
   store.lat = String(_pp[1]); store.lon = String(_pp[2]); store.pref = _pp[0];
   store.todayUrl = document.getElementById("in-todayurl").value.trim();
-  caldavSaveFields();
-  /* ラウンド75: iCal URL の設定は削除した（連携は CalDAV のみ）。
-     旧い保存に残っているキーはここで落とし、以後は読みもしない。 */
-  delete store.calGoogleUrl;
+  /* Googleカレンダーの iCal URL（ラウンド76で復活）。Yahoo! の
+     iCal キーは戻さない（URL 共有は終了）: 旧い保存に残っていれ
+     ばここで落とす。同じく旧 CalDAV の状態記録キーも落とす。 */
+  store.calGoogleUrl = document.getElementById("in-calgoogle").value.trim();
   delete store.calYahooUrl;
+  try {
+    localStorage.removeItem(LS + "-caldav-status");
+    localStorage.removeItem(LS + "-caldav-entry");
+  } catch(e){}
   store.fpVol = document.getElementById("in-fpvol").value;
   fplayer.volume = Number(store.fpVol) / 100; fpVol.value = store.fpVol;
   store.musicVol = document.getElementById("in-radiovol").value;

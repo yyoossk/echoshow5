@@ -2,6 +2,7 @@ package com.rusty.museecho.alarm
 
 import android.content.Context
 import android.webkit.JavascriptInterface
+import com.rusty.museecho.dashboard.UploadServer
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -70,5 +71,75 @@ class AlarmBridge(context: Context) {
     fun stopRinging() {
         AlarmSound.stop()
         AlarmRingState.stop()
+        // とめる is the end of this firing: a snooze still pending
+        // from an earlier press is dropped too (round 76).
+        AlarmScheduler.cancelSnooze(appContext)
+    }
+
+    // ---- Round 76: alarm sound choice ----
+
+    /**
+     * The picker list: the music files the app has loaded, as
+     * {"sounds":[{"id":file name,"name":display name}]} — the same
+     * files and names the music screen shows.
+     */
+    @JavascriptInterface
+    fun getAlarmSounds(): String {
+        val sounds = JSONArray()
+        AlarmSoundFiles.list(appContext).forEach { e ->
+            sounds.put(JSONObject().put("id", e.id).put("name", e.name))
+        }
+        return JSONObject().put("sounds", sounds).toString()
+    }
+
+    /**
+     * The current selection: {"kind":"ring"} for the default
+     * ringtone behaviour, or {"kind":"file","id","name","exists"}
+     * for a chosen music file (exists=false when the file has
+     * since vanished — the fire-time fallback covers it).
+     */
+    @JavascriptInterface
+    fun getAlarmSoundSel(): String {
+        val id = AlarmStore.loadSoundFileId(appContext)
+            ?: return JSONObject().put("kind", "ring").put("id", "")
+                .put("name", "").put("exists", false).toString()
+        val file = AlarmSoundFiles.playable(appContext, id)
+        return JSONObject().put("kind", "file").put("id", id)
+            .put("name", UploadServer.displayName(id))
+            .put("exists", file != null).toString()
+    }
+
+    /** kind "file" + a listed id selects that file; anything else selects the ringtone. */
+    @JavascriptInterface
+    fun setAlarmSound(kind: String, id: String) {
+        if (kind == "file" && AlarmSoundFiles.playable(appContext, id) != null) {
+            AlarmStore.saveSoundFileId(appContext, id)
+        } else {
+            AlarmStore.saveSoundFileId(appContext, null)
+        }
+    }
+
+    // ---- Round 76: snooze ----
+
+    /** The global snooze interval in minutes (5-minute steps, default 10). */
+    @JavascriptInterface
+    fun getSnoozeMinutes(): Int = AlarmStore.loadSnoozeMinutes(appContext)
+
+    @JavascriptInterface
+    fun setSnoozeMinutes(minutes: Int) {
+        AlarmStore.saveSnoozeMinutes(appContext, minutes)
+    }
+
+    /**
+     * The ringing overlay's スヌーズ button: silence this firing
+     * and book the one snooze firing, the stored interval from
+     * now. The weekly booking is untouched. Pressing it again on
+     * the snoozed firing simply re-books from that moment.
+     */
+    @JavascriptInterface
+    fun snooze() {
+        AlarmSound.stop()
+        AlarmRingState.stop()
+        AlarmScheduler.scheduleSnooze(appContext)
     }
 }

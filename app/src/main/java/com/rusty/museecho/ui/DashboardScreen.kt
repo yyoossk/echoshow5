@@ -324,13 +324,6 @@ object DashboardWebViewHolder {
                 com.rusty.museecho.dashboard.EchoBridge(context),
                 "EchoBridge",
             )
-            // CalDAV calendar link (window.CalDavBridge): the native
-            // side owns the credentials and performs the WebDAV
-            // requests the file:// page cannot make itself (no CORS).
-            wv.addJavascriptInterface(
-                com.rusty.museecho.dashboard.CalDavBridge(context),
-                "CalDavBridge",
-            )
             // First run (setup phase not DONE): load the lightweight
             // bootstrap page — settings panel only — instead of the
             // full dashboard, so the panel opens without parsing

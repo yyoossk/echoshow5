@@ -15,7 +15,14 @@ import java.time.format.DateTimeFormatter
  */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        AlarmScheduler.reschedule(context)
+        // A snooze firing (round 76) rings exactly like a weekly
+        // one but must NOT reschedule: the weekly booking is a
+        // separate slot and stays exactly as it was. Weekly (and
+        // legacy no-action) firings rebook the next occurrence
+        // first, as before.
+        if (intent.action != AlarmScheduler.ACTION_SNOOZE) {
+            AlarmScheduler.reschedule(context)
+        }
         val label = LocalDateTime.now().format(DateTimeFormatter.ofPattern("H:mm"))
         AlarmRingState.start(label)
         AlarmSound.start(context)
