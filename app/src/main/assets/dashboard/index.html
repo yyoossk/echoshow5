@@ -241,9 +241,11 @@
     <div class="grows" id="in-garbage-rows"></div>
     <h3 class="psec">予定・タスク</h3>
     <label>予定・タスクのデータURL（today.json。空欄なら標準の場所から取得）<input id="in-todayurl" placeholder="https://raw.githubusercontent.com/yyoossk/echoshow5/main/data/today.json"></label>
-    <label>予定は Google と Yahoo! の両方を読みます（URL を入れた方だけが対象です。両方入れれば両方同期します。iCal の URL は鍵なので、他人には見せないでください）</label>
-    <label>Google カレンダーの iCal URL（Google カレンダーの設定→対象カレンダー→「iCal 形式の秘密のアドレス」）<input id="in-calgoogle" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"></label>
-    <label>Yahoo!カレンダーの iCal URL（Yahoo!カレンダーの設定で共有・同期用の URL を発行）<input id="in-calyahoo" placeholder="https://…ics"></label>
+    <label>予定は CalDAV で連携します（Yahoo!カレンダーはこちら。iCal の URL 共有は終了したため、カレンダーの連携は CalDAV だけになりました）</label>
+    <label>サーバー<input id="in-caldav-server" placeholder="https://caldav.calendar.yahoo.co.jp"></label>
+    <label>ユーザー名（Yahoo! JAPAN ID）<input id="in-caldav-user" placeholder="Yahoo! JAPAN ID"></label>
+    <label>パスワード<input id="in-caldav-pass" type="password" placeholder="パスワード"></label>
+    <p class="note">パスワードはこの端末の中だけに保存され、上のサーバー以外へは送られません。パスワード欄を空欄のまま保存すると、保存済みのパスワードがそのまま使われます。連携をやめるときは、ユーザー名を空欄にして保存してください。</p>
     <label>リマインダー（当日と前日にホームへ表示されます）</label>
     <div class="row"><button id="btn-reminders" type="button">リマインダーを編集</button></div>
     <h3 class="psec">ニュース</h3>
@@ -1478,42 +1480,158 @@ function activeEvents(){
 if(calEvents&&calEvents.date===dkeyOf(new Date()))return calEvents.list;
 return(todayData&&todayData.events)||[];
 }
-function fetchTextWithFallback(url){
-function asText(r){if(!r.ok)throw new Error("http");return r.text();}
-return fetchWithTimeout(url,9000).then(asText).catch(function(){
-return fetchWithTimeout("https://api.allorigins.win/raw?url="+encodeURIComponent(url),9000).then(asText);
-}).catch(function(){
-return fetchWithTimeout("https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(url),9000).then(asText);
+var caldavSeq=0;
+var caldavPending={};
+window.__caldavDone=function(id,status,text){
+var done=caldavPending[id];
+if(!done)return;
+delete caldavPending[id];
+done({status:status,text:text||""});
+};
+function caldavRequest(method,url,body,depth){
+return new Promise(function(resolve){
+if(!window.CalDavBridge||!CalDavBridge.request){resolve({status:0,text:""});return;}
+var id=++caldavSeq;
+caldavPending[id]=resolve;
+try{CalDavBridge.request(id,method,url,body||"",depth==null?-1:depth);}
+catch(e){delete caldavPending[id];resolve({status:0,text:""});return;}
+setTimeout(function(){
+if(caldavPending[id]){delete caldavPending[id];resolve({status:0,text:""});}
+},30000);
 });
 }
-function fetchCalendar(){
-var srcs=[];
-if(store.calGoogleUrl)srcs.push({u:store.calGoogleUrl,src:"Google"});
-if(store.calYahooUrl)srcs.push({u:store.calYahooUrl,src:"Yahoo!"});
-if(!srcs.length){calEvents=null;renderTodayBlock();return;}
-Promise.all(srcs.map(function(s){
-return fetchTextWithFallback(s.u).then(function(text){return{text:text,src:s.src};}).catch(function(){return{text:"",src:s.src};});
-})).then(function(parts){
-var list=[],monthEv={},seen={};
-parts.forEach(function(p){
-if(!p.text)return;
-parseIcsEvents(p.text,new Date()).forEach(function(e){
-var k=(e.time||"")+"|"+e.title;
-if(seen[k])return;
-seen[k]=1;list.push(e);
+function caldavConfig(){
+try{
+if(window.CalDavBridge&&CalDavBridge.getConfig){
+var c=JSON.parse(CalDavBridge.getConfig());
+if(c&&c.user&&c.hasPass)return c;
+}
+}catch(e){}
+return null;
+}
+function davParseXml(text){
+try{return new DOMParser().parseFromString(text,"text/xml");}catch(e){return null;}
+}
+function davHrefOfProp(xmlText,propName){
+var doc=davParseXml(xmlText);
+if(!doc)return "";
+var els=doc.getElementsByTagNameNS("*",propName);
+for(var i=0;i<els.length;i++){
+var hrefs=els[i].getElementsByTagNameNS("*","href");
+if(hrefs.length&&hrefs[0].textContent)return hrefs[0].textContent.trim();
+}
+return "";
+}
+function davAbs(base,href){
+try{return new URL(href,base).toString();}catch(e){return href;}
+}
+function davCollections(xmlText,homeUrl){
+var doc=davParseXml(xmlText),out=[],seen={};
+if(!doc)return out;
+var resps=doc.getElementsByTagNameNS("*","response");
+for(var i=0;i<resps.length;i++){
+var rts=resps[i].getElementsByTagNameNS("*","resourcetype");
+var isCal=false;
+for(var j=0;j<rts.length;j++){
+if(rts[j].getElementsByTagNameNS("*","calendar").length){isCal=true;break;}
+}
+if(!isCal)continue;
+var hrefs=resps[i].getElementsByTagNameNS("*","href");
+if(!hrefs.length||!hrefs[0].textContent)continue;
+var abs=davAbs(homeUrl,hrefs[0].textContent.trim());
+if(!seen[abs]){seen[abs]=1;out.push(abs);}
+}
+return out;
+}
+function davCalendarData(xmlText){
+var doc=davParseXml(xmlText),out=[];
+if(!doc)return out;
+var els=doc.getElementsByTagNameNS("*","calendar-data");
+for(var i=0;i<els.length;i++){
+var t=els[i].textContent;
+if(t&&t.indexOf("VEVENT")>=0)out.push(t);
+}
+return out;
+}
+function davEventHrefs(xmlText,colUrl){
+var doc=davParseXml(xmlText),out=[],seen={};
+if(!doc)return out;
+var resps=doc.getElementsByTagNameNS("*","response");
+for(var i=0;i<resps.length;i++){
+var hrefs=resps[i].getElementsByTagNameNS("*","href");
+if(!hrefs.length||!hrefs[0].textContent)continue;
+var h=hrefs[0].textContent.trim();
+if(!/\.ics($|\?)/i.test(h))continue;
+var abs=davAbs(colUrl,h);
+if(abs!==colUrl&&!seen[abs]){seen[abs]=1;out.push(abs);}
+}
+return out;
+}
+var DAV_PROPFIND_PRINCIPAL='<?xml version="1.0" encoding="utf-8"?><propfind xmlns="DAV:"><prop><current-user-principal/></prop></propfind>';
+var DAV_PROPFIND_HOMESET='<?xml version="1.0" encoding="utf-8"?><propfind xmlns="DAV:"><prop><calendar-home-set xmlns="urn:ietf:params:xml:ns:caldav"/></prop></propfind>';
+var DAV_PROPFIND_LIST='<?xml version="1.0" encoding="utf-8"?><propfind xmlns="DAV:"><prop><resourcetype/></prop></propfind>';
+function caldavRange(){
+function f(d){
+function p(n){return(n<10?"0":"")+n;}
+return d.getUTCFullYear()+p(d.getUTCMonth()+1)+p(d.getUTCDate())+"T"+
+p(d.getUTCHours())+p(d.getUTCMinutes())+p(d.getUTCSeconds())+"Z";
+}
+var now=Date.now();
+return{start:f(new Date(now-62*86400000)),end:f(new Date(now+93*86400000))};
+}
+function caldavCollectionIcs(colUrl,range){
+var body='<?xml version="1.0" encoding="utf-8"?>'+
+'<C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">'+
+'<D:prop><C:calendar-data/></D:prop>'+
+'<C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VEVENT">'+
+'<C:time-range start="'+range.start+'" end="'+range.end+'"/>'+
+'</C:comp-filter></C:comp-filter></C:filter></C:calendar-query>';
+return caldavRequest("REPORT",colUrl,body,1).then(function(r){
+if(r.status>=200&&r.status<300){
+var parts=davCalendarData(r.text);
+if(parts.length)return parts.join("\n");
+}
+return caldavRequest("PROPFIND",colUrl,DAV_PROPFIND_LIST,1).then(function(r2){
+if(!(r2.status>=200&&r2.status<300))return "";
+var hrefs=davEventHrefs(r2.text,colUrl).slice(0,100);
+return Promise.all(hrefs.map(function(h){
+return caldavRequest("GET",h,"",-1).then(function(g){
+return(g.status>=200&&g.status<300&&g.text.indexOf("VEVENT")>=0)?g.text:"";
 });
-var mm=monthEventsFor(p.text,p.src);
-Object.keys(mm).forEach(function(k){monthEv[k]=(monthEv[k]||[]).concat(mm[k]);});
+})).then(function(texts){return texts.filter(Boolean).join("\n");});
 });
-list.sort(function(a,b){return(a.time||"00:00")<(b.time||"00:00")?-1:1;});
-calEvents={date:dkeyOf(new Date()),list:list};
-calMonthEvents=monthEv;
-calMonthDays={};
-Object.keys(monthEv).forEach(function(k){calMonthDays[k]=1;});
-try{localStorage.setItem(LS+"-cal",JSON.stringify({date:calEvents.date,list:list,monthEvents:monthEv}));}catch(e){}
-renderTodayBlock();
-}).catch(function(){
-if(!calEvents){
+});
+}
+function caldavFetchIcs(){
+var cfg=caldavConfig();
+if(!cfg)return Promise.resolve("");
+var base=(cfg.server||"https://caldav.calendar.yahoo.co.jp").replace(/\/+$/,"");
+var principal=base,home=null;
+return caldavRequest("PROPFIND",base,DAV_PROPFIND_PRINCIPAL,0).then(function(r){
+if(r.status===401||r.status===403)throw new Error("caldav auth");
+if(r.status>=200&&r.status<300){
+var h=davHrefOfProp(r.text,"current-user-principal");
+if(h)principal=davAbs(base,h);
+}
+return caldavRequest("PROPFIND",principal,DAV_PROPFIND_HOMESET,0);
+}).then(function(r){
+if(r.status>=200&&r.status<300){
+var h=davHrefOfProp(r.text,"calendar-home-set");
+if(h)home=davAbs(base,h);
+}
+if(!home)home=principal;
+return caldavRequest("PROPFIND",home,DAV_PROPFIND_LIST,1).then(function(r2){
+var cols=(r2.status>=200&&r2.status<300)?davCollections(r2.text,home):[];
+if(!cols.length)cols=[home];
+var range=caldavRange();
+return Promise.all(cols.map(function(c){return caldavCollectionIcs(c,range);})).then(function(texts){
+return texts.filter(Boolean).join("\n");
+});
+});
+}).catch(function(){return "";});
+}
+function calRestoreCache(){
+if(calEvents)return;
 try{
 var c=JSON.parse(localStorage.getItem(LS+"-cal")||"null");
 if(c){
@@ -1523,6 +1641,26 @@ else if(c.month)calMonthDays=c.month;
 }
 }catch(e){calEvents=null;}
 }
+function fetchCalendar(){
+if(!caldavConfig()){calEvents=null;renderTodayBlock();return;}
+caldavFetchIcs().then(function(text){
+if(!text){calRestoreCache();renderTodayBlock();return;}
+var list=[],seen={};
+parseIcsEvents(text,new Date()).forEach(function(e){
+var k=(e.time||"")+"|"+e.title;
+if(seen[k])return;
+seen[k]=1;list.push(e);
+});
+var monthEv=monthEventsFor(text,"CalDAV");
+list.sort(function(a,b){return(a.time||"00:00")<(b.time||"00:00")?-1:1;});
+calEvents={date:dkeyOf(new Date()),list:list};
+calMonthEvents=monthEv;
+calMonthDays={};
+Object.keys(monthEv).forEach(function(k){calMonthDays[k]=1;});
+try{localStorage.setItem(LS+"-cal",JSON.stringify({date:calEvents.date,list:list,monthEvents:monthEv}));}catch(e){}
+renderTodayBlock();
+}).catch(function(){
+calRestoreCache();
 renderTodayBlock();
 });
 }
@@ -1769,10 +1907,12 @@ function panelBgEnsure(){
 var p=document.getElementById("panel");
 if(!p||p.getAttribute("data-wpbg"))return;
 p.setAttribute("data-wpbg","1");
-p.style.backgroundImage="linear-gradient(to right, rgba(7,13,30,.90), rgba(7,13,30,.82) 55%, rgba(7,13,30,.76)), url(\"wp-settings.webp\")";
+p.style.backgroundImage="linear-gradient(to right, rgba(7,13,30,.55), rgba(7,13,30,.30) 60%, rgba(7,13,30,.18)), url(\"wp-settings.webp\")";
 p.style.backgroundSize="auto, cover";
 p.style.backgroundPosition="0 0, center";
 p.style.backgroundRepeat="repeat, no-repeat";
+p.style.backgroundColor="transparent";
+p.style.textShadow="0 1px 5px rgba(0,0,0,.9)";
 }
 function applyImages(){
 delete store.charaImg;delete store.charaImgs;
@@ -1933,6 +2073,8 @@ alarmPaintEditor();
 document.getElementById("alarmpop").style.display="flex";
 }
 function alarmCloseEditor(){
+alarmWheelStop("hour");
+alarmWheelStop("minute");
 document.getElementById("alarmpop").style.display="none";
 alarmEditDay=-1;
 alarmDraft=null;
@@ -1943,8 +2085,25 @@ document.getElementById("alarmpop-title").textContent=ALARM_DAY_NAMES[alarmEditD
 alarmWheelSync();
 }
 var AWHEEL_ITEM_H=56;
+var AWHEEL_SLOTS=7;
 var alarmWheelPos={hour:0,minute:0};
 var alarmWheelCount={hour:24,minute:60};
+var alarmWheelVel={hour:0,minute:0};
+var alarmWheelAnim={hour:0,minute:0};
+var alarmWheelNodes={hour:null,minute:null};
+var alarmWheelLastDrag={hour:null,minute:null};
+function alarmWheelNow(){
+return(window.performance&&performance.now)?performance.now():Date.now();
+}
+function alarmWheelRaf(cb){
+if(window.requestAnimationFrame)return window.requestAnimationFrame(cb);
+return setTimeout(function(){cb(alarmWheelNow());},16);
+}
+function alarmWheelCancelRaf(id){
+if(!id)return;
+if(window.cancelAnimationFrame)window.cancelAnimationFrame(id);
+else clearTimeout(id);
+}
 function alarmWheelFmt(field,v){
 return field==="minute"?((v<10?"0":"")+v):String(v);
 }
@@ -1957,19 +2116,50 @@ var box=document.getElementById("awheel-"+field);
 if(!box)return;
 var list=box.querySelector(".awheel-list");
 if(!list)return;
-var n=alarmWheelCount[field],pos=alarmWheelPos[field],base=Math.round(pos);
-var html="";
-for(var k=-2;k<=2;k++){
-var idx=base+k;
-var v=((idx%n)+n)%n;
-var y=(idx-pos)*AWHEEL_ITEM_H+AWHEEL_ITEM_H;
-html+='<div class="awheel-item'+(idx===base?" sel":"")+
-'" style="transform:translateY('+y.toFixed(1)+'px)">'+alarmWheelFmt(field,v)+"</div>";
+var nodes=alarmWheelNodes[field];
+if(!nodes){
+nodes=[];
+for(var s=0;s<AWHEEL_SLOTS;s++){
+var d=document.createElement("div");
+d.className="awheel-item";
+d.setAttribute("data-wv","-1");
+list.appendChild(d);
+nodes.push(d);
 }
-list.innerHTML=html;
+alarmWheelNodes[field]=nodes;
+}
+var n=alarmWheelCount[field],pos=alarmWheelPos[field],base=Math.round(pos);
+for(var k=0;k<AWHEEL_SLOTS;k++){
+var idx=base+(k-3);
+var v=((idx%n)+n)%n;
+var el=nodes[k];
+el.style.transform="translateY("+((idx-pos)*AWHEEL_ITEM_H+AWHEEL_ITEM_H).toFixed(1)+"px)";
+if(el.getAttribute("data-wv")!==String(v)){
+el.setAttribute("data-wv",String(v));
+el.textContent=alarmWheelFmt(field,v);
+}
+var sel=idx===base;
+if(sel!==el.classList.contains("sel"))el.classList.toggle("sel",sel);
+}
+}
+function alarmWheelStop(field){
+if(alarmWheelAnim[field]){
+alarmWheelCancelRaf(alarmWheelAnim[field]);
+alarmWheelAnim[field]=0;
+}
+alarmWheelVel[field]=0;
+alarmWheelLastDrag[field]=null;
+}
+function alarmWheelSettle(field){
+alarmWheelStop(field);
+alarmWheelPos[field]=Math.round(alarmWheelPos[field]);
+if(alarmDraft)alarmDraft[field]=alarmWheelValue(field);
+alarmWheelRender(field);
 }
 function alarmWheelSync(){
 if(!alarmDraft)return;
+alarmWheelStop("hour");
+alarmWheelStop("minute");
 alarmWheelPos.hour=alarmDraft.hour;
 alarmWheelPos.minute=alarmDraft.minute;
 alarmWheelRender("hour");
@@ -1977,24 +2167,78 @@ alarmWheelRender("minute");
 }
 function alarmWheelDragBy(field,dyPx){
 if(alarmEditDay<0||!alarmDraft)return;
+if(alarmWheelAnim[field]){
+alarmWheelCancelRaf(alarmWheelAnim[field]);
+alarmWheelAnim[field]=0;
+}
+var prev=alarmWheelPos[field];
 alarmWheelPos[field]-=dyPx/AWHEEL_ITEM_H;
+var now=alarmWheelNow(),last=alarmWheelLastDrag[field];
+if(last&&now>last.t&&now-last.t<150){
+var inst=(alarmWheelPos[field]-last.pos)/((now-last.t)/1000);
+var v=alarmWheelVel[field]*0.65+inst*0.35;
+alarmWheelVel[field]=Math.max(-25,Math.min(25,v));
+}
+alarmWheelLastDrag[field]={pos:alarmWheelPos[field],t:now};
+if(alarmWheelPos[field]!==prev)alarmWheelRender(field);
+}
+function alarmWheelStartAnim(field,v0){
+var mode=Math.abs(v0)>=0.6?"glide":"snap";
+var v=v0,last=alarmWheelNow(),glideMs=0;
+var snapFrom=0,snapTo=0,snapStart=0,snapDur=0;
+function beginSnap(now){
+mode="snap";
+snapFrom=alarmWheelPos[field];
+snapTo=Math.round(snapFrom);
+var dist=Math.abs(snapTo-snapFrom);
+snapDur=Math.max(90,Math.min(240,90+dist*220));
+snapStart=now;
+if(dist<0.001){alarmWheelSettle(field);return false;}
+return true;
+}
+function frame(now){
+alarmWheelAnim[field]=0;
+if(alarmEditDay<0||!alarmDraft)return;
+var dt=Math.min(0.05,Math.max(0.001,(now-last)/1000));
+last=now;
+if(mode==="glide"){
+glideMs+=dt*1000;
+alarmWheelPos[field]+=v*dt;
+v*=Math.exp(-3.4*dt);
+if(Math.abs(v)<0.6||glideMs>900){if(!beginSnap(now))return;}
+}else{
+var t=Math.min(1,(now-snapStart)/snapDur);
+var e=1-Math.pow(1-t,3);
+alarmWheelPos[field]=snapFrom+(snapTo-snapFrom)*e;
+if(t>=1){alarmWheelSettle(field);return;}
+}
 alarmWheelRender(field);
+var centred=alarmWheelValue(field);
+if(alarmDraft[field]!==centred)alarmDraft[field]=centred;
+alarmWheelAnim[field]=alarmWheelRaf(frame);
+}
+if(mode==="snap"&&!beginSnap(last))return;
+alarmWheelAnim[field]=alarmWheelRaf(frame);
 }
 function alarmWheelRelease(field){
 if(alarmEditDay<0||!alarmDraft)return;
-alarmWheelPos[field]=Math.round(alarmWheelPos[field]);
-alarmDraft[field]=alarmWheelValue(field);
-alarmWheelRender(field);
+var v=alarmWheelVel[field];
+alarmWheelVel[field]=0;
+alarmWheelLastDrag[field]=null;
+var dist=Math.abs(Math.round(alarmWheelPos[field])-alarmWheelPos[field]);
+if(Math.abs(v)<0.6&&dist<0.001){alarmWheelSettle(field);return;}
+alarmWheelStartAnim(field,v);
 }
 function alarmWheelStep(field,delta){
+alarmWheelStop(field);
 alarmWheelPos[field]+=delta;
-alarmWheelRelease(field);
+alarmWheelSettle(field);
 }
 function alarmWheelAttach(field){
 var el=document.getElementById("awheel-"+field);
 if(!el)return;
 var dragging=false,lastY=0;
-function down(y){if(dragging)return;dragging=true;lastY=y;}
+function down(y){if(dragging)return;dragging=true;lastY=y;alarmWheelStop(field);}
 function move(y){if(!dragging)return;var dy=y-lastY;lastY=y;alarmWheelDragBy(field,dy);}
 function up(){if(!dragging)return;dragging=false;alarmWheelRelease(field);}
 el.addEventListener("pointerdown",function(e){

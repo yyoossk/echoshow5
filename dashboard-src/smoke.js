@@ -263,6 +263,79 @@ function makeDom(storeJson, withBridge, extraStore, bridgeExtra) {
             window.__smokeAlarmPresets = window.__smokeAlarmPresets.filter((x) => x !== t);
           },
         };
+        /* CalDAV fixture (round 75): a scripted fake CalDAV server
+           behind the bridge stub. Discovery: PROPFIND / -> principal,
+           PROPFIND principal -> calendar-home, PROPFIND home (Depth 1)
+           -> two calendar collections (cal1, cal2). REPORT returns
+           __smokeCalDav.icsByCol[col] as calendar-data. Modes:
+           "ok" (default), "report-refused" (REPORT -> 403, the page
+           must fall back to PROPFIND + GET of e1.ics/e2.ics),
+           "auth-fail" (everything -> 401). Calls are recorded in
+           __smokeCalDav.calls as [method, url]. The config stub
+           mirrors the native store's semantics (blank user clears,
+           blank password keeps). */
+        window.__smokeCalDavConfig = {
+          server: "https://caldav.calendar.yahoo.co.jp", user: "user1", pass: "secret",
+        };
+        window.__smokeCalDav = { mode: "ok", icsByCol: { cal1: "", cal2: "" }, calls: [] };
+        window.CalDavBridge = {
+          getConfig: () => JSON.stringify({
+            server: window.__smokeCalDavConfig.server,
+            user: window.__smokeCalDavConfig.user,
+            hasPass: !!window.__smokeCalDavConfig.pass,
+          }),
+          setConfig: (server, user, pass) => {
+            window.__smokeCalDavConfigOps = window.__smokeCalDavConfigOps || [];
+            window.__smokeCalDavConfigOps.push([server, user, pass]);
+            if (!user) { window.__smokeCalDavConfig = { server: "", user: "", pass: "" }; return; }
+            window.__smokeCalDavConfig.server = server;
+            window.__smokeCalDavConfig.user = user;
+            if (pass) window.__smokeCalDavConfig.pass = pass;
+          },
+          request: (id, method, url, body, depth) => {
+            const S = window.__smokeCalDav;
+            S.calls.push([method, url]);
+            const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            const BASE = "https://caldav.calendar.yahoo.co.jp";
+            const multi = (inner) => "<multistatus xmlns=\"DAV:\" xmlns:C=\"urn:ietf:params:xml:ns:caldav\">" + inner + "</multistatus>";
+            const resp = (href, prop) =>
+              "<response><href>" + href + "</href><propstat><status>HTTP/1.1 200 OK</status><prop>" + prop + "</prop></propstat></response>";
+            let status = 404, text = "";
+            if (S.mode === "auth-fail") { status = 401; text = "Unauthorized"; }
+            else if (method === "PROPFIND" && url === BASE && String(body).includes("current-user-principal")) {
+              status = 207;
+              text = multi(resp(BASE + "/", "<current-user-principal><href>" + BASE + "/principal/user1/</href></current-user-principal>"));
+            } else if (method === "PROPFIND" && url === BASE + "/principal/user1/") {
+              status = 207;
+              text = multi(resp(BASE + "/principal/user1/", "<calendar-home-set><href>" + BASE + "/caldav/user1/</href></calendar-home-set>"));
+            } else if (method === "PROPFIND" && url === BASE + "/caldav/user1/" && depth === 1) {
+              status = 207;
+              text = multi(
+                resp(BASE + "/caldav/user1/", "<resourcetype><collection/></resourcetype>") +
+                resp(BASE + "/caldav/user1/cal1/", "<resourcetype><collection/><C:calendar/></resourcetype>") +
+                resp(BASE + "/caldav/user1/cal2/", "<resourcetype><collection/><C:calendar/></resourcetype>"));
+            } else if (method === "REPORT" && /\/caldav\/user1\/(cal1|cal2)\/$/.test(url)) {
+              if (S.mode === "report-refused") { status = 403; text = "Forbidden"; }
+              else {
+                const col = url.includes("cal2") ? "cal2" : "cal1";
+                status = 207;
+                text = multi(resp(url + "e1.ics", "<C:calendar-data>" + esc(S.icsByCol[col]) + "</C:calendar-data>"));
+              }
+            } else if (method === "PROPFIND" && /\/caldav\/user1\/(cal1|cal2)\/$/.test(url) && depth === 1) {
+              const col = url.includes("cal2") ? "cal2" : "cal1";
+              status = 207;
+              text = multi(
+                resp(url, "<resourcetype><collection/><C:calendar/></resourcetype>") +
+                resp(url + "e1.ics", "<resourcetype/>") +
+                (S.icsByCol[col + "b"] ? resp(url + "e2.ics", "<resourcetype/>") : ""));
+            } else if (method === "GET" && /\/caldav\/user1\/(cal1|cal2)\/e[12]\.ics$/.test(url)) {
+              const col = url.includes("cal2") ? "cal2" : "cal1";
+              const which = url.endsWith("e2.ics") ? col + "b" : col;
+              status = 200; text = S.icsByCol[which] || "";
+            }
+            setTimeout(() => { if (window.__caldavDone) window.__caldavDone(id, status, text); }, 1);
+          },
+        };
       }
       window.fetch = (url) => {
         const u = String(url);
@@ -1615,6 +1688,19 @@ async function until(fn, timeoutMs) {
     assert(panelReady, "opening the settings panel applies its wallpaper (round 73 settings wallpaper)");
     assert(w.document.getElementById("panel").style.backgroundImage.includes("wp-settings.webp"),
       "the settings panel background is wp-settings.webp under the shade (round 73 settings wallpaper)");
+    /* ラウンド75: 設定パネルの影はニュース画面と同一値 (.55/.30/.18)
+       で、壁紙の見え方を揃える。地色は透明、文字には影が付く。 */
+    const pbg = w.document.getElementById("panel").style.backgroundImage;
+    assert(pbg.includes("rgba(7, 13, 30, 0.55)") && pbg.includes("rgba(7, 13, 30, 0.3)") && pbg.includes("rgba(7, 13, 30, 0.18)"),
+      "the settings panel shade matches the news screen (.55/.30/.18) (round 75 settings transparency, got '" + pbg + "')");
+    assert(!pbg.includes("0.9") && !pbg.includes("0.82") && !pbg.includes("0.76"),
+      "the old heavy settings shade (.90/.82/.76) is gone (round 75 settings transparency)");
+    assert(w.document.getElementById("panel").style.backgroundColor === "transparent",
+      "the settings panel base colour is cleared so the wallpaper shows through (round 75 settings transparency)");
+    assert(w.document.getElementById("panel").style.textShadow.includes("1px 5px") &&
+      w.document.getElementById("panel").style.textShadow.includes("rgba(0, 0, 0, 0.9)"),
+      "the settings panel text carries the news-style shadow for readability (round 75 settings transparency, got '" +
+        w.document.getElementById("panel").style.textShadow + "')");
     dom.window.close();
   }
 
@@ -1940,20 +2026,13 @@ async function until(fn, timeoutMs) {
       "BEGIN:VEVENT", "UID:e@x", "DTSTART:" + D(12, "T120000"), "DTEND:" + D(12, "T130000"), "SUMMARY:", "END:VEVENT",
       "BEGIN:VEVENT", "UID:c@x", "DTSTART:" + D(18, "T120000"), "DTEND:" + D(18, "T130000"), "SUMMARY:中止になった予定", "STATUS:CANCELLED", "END:VEVENT",
       "END:VCALENDAR"].join("\r\n");
-    const { dom } = makeDom(JSON.stringify({
-      setupDone: "1", calGoogleUrl: "https://example.com/cal.ics",
-    }), true);
+    const { dom } = makeDom(JSON.stringify({ setupDone: "1" }), true);
     const w = dom.window;
     await sleep(300);
-    w.fetch = (url) => {
-      if (String(url).includes("cal.ics")) {
-        return Promise.resolve({ ok: true, status: 200,
-          headers: { get: () => null },
-          text: () => Promise.resolve(ICS),
-          json: () => Promise.reject(new Error("no json")) });
-      }
-      return Promise.reject(new Error("offline in smoke test"));
-    };
+    /* ラウンド75: カレンダーの取得元は CalDAV だけになった。
+       同じ ICS をフェイク CalDAV サーバーの calendar-data として
+       流し、点の付け方は従来どおりかを見る。 */
+    w.__smokeCalDav.icsByCol.cal1 = ICS;
     w.fetchCalendar();
     const dim = new Date(Y, M, 0).getDate();
     const expected = new Set([10, 15, 20]);
@@ -2133,6 +2212,192 @@ async function until(fn, timeoutMs) {
     const alarmRowBg = w.getComputedStyle(w.document.querySelector("#scr-alarm .arow")).backgroundColor;
     assert(newsItemBg === "rgba(0, 0, 0, 0)" && alarmRowBg === newsItemBg,
       "the alarm rows carry no background, like the news list items (round 74 item D, got '" + alarmRowBg + "')");
+    dom.window.close();
+  }
+
+  /* ===== round 75: 時刻ホイールは transform で連続に動き、惰性と吸着で止まる ===== */
+  {
+    const { dom } = makeDom(JSON.stringify({ setupDone: "1" }), true);
+    const w = dom.window;
+    await sleep(300);
+    w.show("alarm");
+    const rowsReady = await until(() => w.document.querySelector("#alarm-rows .arow .atime") !== null);
+    assert(rowsReady, "the alarm rows render for the wheel smoothness check (round 75)");
+    w.document.querySelector("#alarm-rows .arow .atime").click();
+    const pop = w.document.getElementById("alarmpop");
+    assert(pop.style.display === "flex", "the editor opens for the wheel smoothness check (round 75)");
+    const list = pop.querySelector("#awheel-minute .awheel-list");
+    const nodesBefore = [...list.children];
+    assert(nodesBefore.length === 7,
+      "the minute wheel renders a fixed pool of 7 item nodes (round 75, got " + nodesBefore.length + ")");
+    /* 半項目のドラッグ: 位置が項目単位に段々にならず中間にあり、
+       項目ノードは作り直されず同じものが transform で動く。 */
+    w.alarmWheelDragBy("minute", -28);
+    const midPos = w.alarmWheelPos.minute;
+    assert(Math.abs(midPos - 0.5) < 0.001,
+      "a half-item drag leaves the wheel at a continuous half position (round 75, got " + midPos + ")");
+    const nodesMid = [...list.children];
+    assert(nodesMid.length === nodesBefore.length && nodesMid.every((n, i) => n === nodesBefore[i]),
+      "dragging reuses the same item nodes — no DOM rebuild per move (round 75)");
+    const ys = nodesMid.map((n) => parseFloat((n.style.transform.match(/translateY\((-?[\d.]+)px\)/) || [])[1]));
+    assert(ys.every((y) => isFinite(y)) && ys.some((y) => Math.abs(y % 56) > 0.01),
+      "mid-drag item positions are fractional pixels, not whole-item steps (round 75, got " + ys.join(",") + ")");
+    /* 項目の途中でのリリース: 即座には確定せず、アニメーションで
+       吸着してから中央の値が下書きに入る。 */
+    w.alarmWheelRelease("minute");
+    assert(w.alarmWheelPos.minute !== Math.round(w.alarmWheelPos.minute),
+      "release starts an animated snap instead of jumping instantly (round 75)");
+    const settled = await until(() =>
+      w.alarmWheelAnim.minute === 0 && w.alarmWheelPos.minute === Math.round(w.alarmWheelPos.minute), 3000);
+    assert(settled && w.alarmDraft.minute === 1,
+      "the wheel snaps smoothly and settles centred on the nearest value in the draft (round 75, got pos=" +
+        w.alarmWheelPos.minute + " draft=" + w.alarmDraft.minute + ")");
+    /* 速いフリック: 離した位置を惰性で越えてから減速して止まる。 */
+    w.alarmWheelDragBy("minute", -20);
+    await sleep(30);
+    w.alarmWheelDragBy("minute", -20);
+    await sleep(30);
+    w.alarmWheelDragBy("minute", -20);
+    const flickPos = w.alarmWheelPos.minute;
+    w.alarmWheelRelease("minute");
+    const flickSettled = await until(() =>
+      w.alarmWheelAnim.minute === 0 && w.alarmWheelPos.minute === Math.round(w.alarmWheelPos.minute), 4000);
+    assert(flickSettled && w.alarmWheelPos.minute > flickPos + 0.5,
+      "a flick glides past the release point on momentum before settling (round 75, from " +
+        flickPos.toFixed(2) + " to " + w.alarmWheelPos.minute + ")");
+    assert(w.alarmDraft.minute === w.alarmWheelValue("minute"),
+      "after the glide the draft matches the centred value (round 75)");
+    w.document.getElementById("alarmpop-close").click();
+    assert(w.alarmWheelAnim.minute === 0 && w.alarmWheelAnim.hour === 0,
+      "closing the editor stops the wheel animations (round 75)");
+    dom.window.close();
+  }
+
+  /* ===== round 75: カレンダーは CalDAV で連携する（発見→REPORT→予定と点） ===== */
+  {
+    const now = new Date();
+    const Y = now.getFullYear(), M = now.getMonth() + 1, TD = now.getDate();
+    const P2 = (n) => String(n).padStart(2, "0");
+    const D = (d, t) => "" + Y + P2(M) + P2(d) + (t || "");
+    const icsFor = (uid, day, title) => ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//smoke//EN",
+      "BEGIN:VEVENT", "UID:" + uid, "DTSTART:" + D(day, "T100000"), "DTEND:" + D(day, "T110000"),
+      "SUMMARY:" + title, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    const { dom } = makeDom(JSON.stringify({ setupDone: "1" }), true);
+    const w = dom.window;
+    await sleep(300);
+    w.__smokeCalDav.icsByCol.cal1 = icsFor("a@x", TD, "今日の予定CalDAV");
+    w.__smokeCalDav.icsByCol.cal2 = icsFor("b@x", 20, "第二カレンダーの予定");
+    w.__smokeCalDav.calls.length = 0;
+    w.fetchCalendar();
+    const got = await until(() =>
+      w.calEvents && w.calEvents.list.some((e) => e.title === "今日の予定CalDAV"));
+    assert(got, "CalDAV discovery + REPORT feeds today's list through the ICS pipeline (round 75 caldav)");
+    const methods = w.__smokeCalDav.calls.map((c) => c[0] + " " + c[1]);
+    assert(methods.some((m) => m.startsWith("PROPFIND https://caldav.calendar.yahoo.co.jp") && !m.includes("principal")),
+      "the conversation starts with a principal PROPFIND on the server (round 75 caldav)");
+    assert(methods.some((m) => m.includes("/principal/user1/")),
+      "discovery follows the principal to the calendar-home (round 75 caldav)");
+    assert(methods.some((m) => m.startsWith("REPORT") && m.includes("/cal1/")) &&
+      methods.some((m) => m.startsWith("REPORT") && m.includes("/cal2/")),
+      "REPORT is sent to every discovered calendar collection (round 75 caldav)");
+    assert(w.calMonthDays[Y + "-" + P2(M) + "-" + P2(20)] === 1,
+      "the second collection's events reach the month dots (round 75 caldav)");
+    const dotted20 = [...w.document.querySelectorAll("#cal-grid .cday")]
+      .some((c) => c.getAttribute("data-k") === Y + "-" + P2(M) + "-" + P2(20) && c.querySelector("i"));
+    assert(dotted20, "day 20 (second collection) is dotted on the calendar (round 75 caldav)");
+    dom.window.close();
+  }
+
+  /* ===== round 75: REPORT が使えないサーバーでは一覧→GET の予備路に落ちる ===== */
+  {
+    const now = new Date();
+    const Y = now.getFullYear(), M = now.getMonth() + 1, TD = now.getDate();
+    const P2 = (n) => String(n).padStart(2, "0");
+    const D = (d, t) => "" + Y + P2(M) + P2(d) + (t || "");
+    const ICS = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//smoke//EN",
+      "BEGIN:VEVENT", "UID:f@x", "DTSTART:" + D(TD, "T090000"), "DTEND:" + D(TD, "T093000"),
+      "SUMMARY:予備路の予定", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    const { dom } = makeDom(JSON.stringify({ setupDone: "1" }), true);
+    const w = dom.window;
+    await sleep(300);
+    w.__smokeCalDav.mode = "report-refused";
+    w.__smokeCalDav.icsByCol.cal1 = ICS;
+    w.__smokeCalDav.calls.length = 0;
+    w.fetchCalendar();
+    const got = await until(() =>
+      w.calEvents && w.calEvents.list.some((e) => e.title === "予備路の予定"));
+    assert(got, "when REPORT is refused the page falls back to PROPFIND + GET and still gets the events (round 75 caldav fallback)");
+    assert(w.__smokeCalDav.calls.some((c) => c[0] === "GET" && c[1].endsWith("e1.ics")),
+      "the fallback GETs the listed .ics resources (round 75 caldav fallback)");
+    dom.window.close();
+  }
+
+  /* ===== round 75: 認証失敗でも固まらない（次の取得でまた試す） ===== */
+  {
+    const now = new Date();
+    const Y = now.getFullYear(), M = now.getMonth() + 1, TD = now.getDate();
+    const P2 = (n) => String(n).padStart(2, "0");
+    const D = (d, t) => "" + Y + P2(M) + P2(d) + (t || "");
+    const ICS = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//smoke//EN",
+      "BEGIN:VEVENT", "UID:g@x", "DTSTART:" + D(TD, "T080000"), "DTEND:" + D(TD, "T083000"),
+      "SUMMARY:復旧後の予定", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    const { dom } = makeDom(JSON.stringify({ setupDone: "1" }), true);
+    const w = dom.window;
+    await sleep(300);
+    w.__smokeCalDav.mode = "auth-fail";
+    w.__smokeCalDav.icsByCol.cal1 = ICS;
+    w.fetchCalendar();
+    await sleep(600);
+    assert(!w.calEvents || !w.calEvents.list.some((e) => e.title === "復旧後の予定"),
+      "an auth failure yields no events and no crash (round 75 caldav no-latch)");
+    const callsAfterFail = w.__smokeCalDav.calls.length;
+    assert(callsAfterFail > 0, "the auth-failure attempt did reach the server (round 75 caldav no-latch)");
+    w.__smokeCalDav.mode = "ok";
+    w.fetchCalendar();
+    const got = await until(() =>
+      w.calEvents && w.calEvents.list.some((e) => e.title === "復旧後の予定"));
+    assert(got && w.__smokeCalDav.calls.length > callsAfterFail,
+      "the next fetch retries after an auth failure and succeeds — nothing latched (round 75 caldav no-latch)");
+    dom.window.close();
+  }
+
+  /* ===== round 75: 設定パネルは CalDAV 欄だけになり、接続情報はネイティブへ保存される ===== */
+  {
+    const { dom } = makeDom(JSON.stringify({
+      setupDone: "1", calGoogleUrl: "https://example.com/old.ics", calYahooUrl: "https://example.com/old2.ics",
+    }), true);
+    const w = dom.window;
+    await sleep(300);
+    w.document.getElementById("pager-settings").click();
+    const opened = await until(() =>
+      w.document.getElementById("panel").classList.contains("on"));
+    assert(opened, "the settings panel opens for the CalDAV fields check (round 75 settings)");
+    assert(w.document.getElementById("in-calgoogle") === null && w.document.getElementById("in-calyahoo") === null,
+      "the iCal URL fields are gone from the settings panel (round 75 settings removal)");
+    const serverEl = w.document.getElementById("in-caldav-server");
+    const userEl = w.document.getElementById("in-caldav-user");
+    const passEl = w.document.getElementById("in-caldav-pass");
+    assert(serverEl !== null && userEl !== null && passEl !== null && passEl.type === "password",
+      "the CalDAV fields (server / user / password) exist in the panel (round 75 caldav settings)");
+    assert(serverEl.value === "https://caldav.calendar.yahoo.co.jp" && userEl.value === "user1",
+      "the CalDAV fields are filled from the native config (round 75 caldav settings, got server='" +
+        serverEl.value + "' user='" + userEl.value + "')");
+    assert(passEl.value === "" && passEl.placeholder.includes("保存済み"),
+      "the password field stays empty and only notes that one is stored (round 75 caldav settings)");
+    userEl.value = "user2";
+    passEl.value = "newpass";
+    /* 保存ボタンの実経路と同じく、先に radio/music パートを読む
+       （saveSettingsFromPanel は fpVol などパート側の要素を使う）。 */
+    await new Promise((res) => w.loadParts(["radio", "music"], res));
+    w.saveSettingsFromPanel();
+    const ops = w.__smokeCalDavConfigOps || [];
+    assert(ops.length === 1 && ops[0][0] === "https://caldav.calendar.yahoo.co.jp" &&
+      ops[0][1] === "user2" && ops[0][2] === "newpass",
+      "saving the panel writes the CalDAV config to the native side (round 75 caldav settings, got " +
+        JSON.stringify(ops) + ")");
+    const stored = JSON.parse(w.localStorage.getItem("echoshow5-fe-v1") || "{}");
+    assert(!("calGoogleUrl" in stored) && !("calYahooUrl" in stored),
+      "saving drops the removed iCal URL keys from the stored config (round 75 settings removal)");
     dom.window.close();
   }
 

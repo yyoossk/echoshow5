@@ -4,8 +4,7 @@ var panel=document.getElementById("panel");
 function openSettingsPanel(){
 prefPickSet(document.getElementById("in-pref"),prefIndexOf(store));
 document.getElementById("in-todayurl").value=store.todayUrl||"";
-document.getElementById("in-calgoogle").value=store.calGoogleUrl||"";
-document.getElementById("in-calyahoo").value=store.calYahooUrl||"";
+caldavFillFields();
 document.getElementById("in-fpvol").value=store.fpVol||"80";
 document.getElementById("in-radiovol").value=store.musicVol||"80";
 setTabBuilt={};
@@ -13,6 +12,30 @@ ensureSetTab(setTabCurrent);
 try{paintNewsDays();}catch(e){}
 try{panelBgEnsure();}catch(e){}
 panel.classList.add("on");panel.scrollTop=0;
+}
+var CALDAV_DEFAULT_SERVER="https://caldav.calendar.yahoo.co.jp";
+function caldavFillFields(){
+var server=document.getElementById("in-caldav-server");
+var user=document.getElementById("in-caldav-user");
+var pass=document.getElementById("in-caldav-pass");
+if(!server||!user||!pass)return;
+var cfg=null;
+try{if(window.CalDavBridge&&CalDavBridge.getConfig)cfg=JSON.parse(CalDavBridge.getConfig());}catch(e){}
+server.value=(cfg&&cfg.server)||CALDAV_DEFAULT_SERVER;
+user.value=(cfg&&cfg.user)||"";
+pass.value="";
+pass.placeholder=(cfg&&cfg.hasPass)?"保存済み（変えるときだけ入力）":"パスワード";
+}
+function caldavSaveFields(){
+var server=document.getElementById("in-caldav-server");
+var user=document.getElementById("in-caldav-user");
+var pass=document.getElementById("in-caldav-pass");
+if(!server||!user||!pass)return;
+try{
+if(window.CalDavBridge&&CalDavBridge.setConfig){
+CalDavBridge.setConfig(server.value.trim()||CALDAV_DEFAULT_SERVER,user.value.trim(),pass.value);
+}
+}catch(e){}
 }
 var pagerSettingsBtn2=document.getElementById("pager-settings");
 if(pagerSettingsBtn2)pagerSettingsBtn2.addEventListener("click",openSettingsPanel);
@@ -44,8 +67,9 @@ store.garbage=readGarbageRows("in-garbage-rows");
 var _pp=PREFS[prefPickIndex(document.getElementById("in-pref"))]||PREFS[12];
 store.lat=String(_pp[1]);store.lon=String(_pp[2]);store.pref=_pp[0];
 store.todayUrl=document.getElementById("in-todayurl").value.trim();
-store.calGoogleUrl=document.getElementById("in-calgoogle").value.trim();
-store.calYahooUrl=document.getElementById("in-calyahoo").value.trim();
+caldavSaveFields();
+delete store.calGoogleUrl;
+delete store.calYahooUrl;
 store.fpVol=document.getElementById("in-fpvol").value;
 fplayer.volume=Number(store.fpVol)/100;fpVol.value=store.fpVol;
 store.musicVol=document.getElementById("in-radiovol").value;

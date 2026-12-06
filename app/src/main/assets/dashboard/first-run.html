@@ -33,9 +33,11 @@
     <div class="grows" id="in-garbage-rows"></div>
     <h3 class="psec">予定・タスク</h3>
     <label>予定・タスクのデータURL（today.json。空欄なら標準の場所から取得）<input id="in-todayurl" placeholder="https://raw.githubusercontent.com/yyoossk/echoshow5/main/data/today.json"></label>
-    <label>予定は Google と Yahoo! の両方を読みます（URL を入れた方だけが対象です。両方入れれば両方同期します。iCal の URL は鍵なので、他人には見せないでください）</label>
-    <label>Google カレンダーの iCal URL（Google カレンダーの設定→対象カレンダー→「iCal 形式の秘密のアドレス」）<input id="in-calgoogle" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"></label>
-    <label>Yahoo!カレンダーの iCal URL（Yahoo!カレンダーの設定で共有・同期用の URL を発行）<input id="in-calyahoo" placeholder="https://…ics"></label>
+    <label>予定は CalDAV で連携します（Yahoo!カレンダーはこちら。iCal の URL 共有は終了したため、カレンダーの連携は CalDAV だけになりました）</label>
+    <label>サーバー<input id="in-caldav-server" placeholder="https://caldav.calendar.yahoo.co.jp"></label>
+    <label>ユーザー名（Yahoo! JAPAN ID）<input id="in-caldav-user" placeholder="Yahoo! JAPAN ID"></label>
+    <label>パスワード<input id="in-caldav-pass" type="password" placeholder="パスワード"></label>
+    <p class="note">パスワードはこの端末の中だけに保存され、上のサーバー以外へは送られません。パスワード欄を空欄のまま保存すると、保存済みのパスワードがそのまま使われます。連携をやめるときは、ユーザー名を空欄にして保存してください。</p>
     <label>リマインダー（当日と前日にホームへ表示されます）</label>
     <div class="row"><button id="btn-reminders" type="button">リマインダーを編集</button></div>
     <h3 class="psec">ニュース</h3>
