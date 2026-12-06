@@ -63,7 +63,10 @@ button{font-family:inherit;cursor:pointer}
 #scr-dash .hourly .hcard .hi{font-size:17px;margin:2px 0}
 #scr-dash .hourly .hcard .ht{font-size:19px;font-weight:800;color:#ffc06e}
 #scr-dash .hourly .hcard .hp{font-size:10px;opacity:.75;margin-top:2px}
-#scr-dash .news{position:absolute;left:30px;top:348px;width:402px}
+/* ラウンド74（ユーザー指示）: 見出し欄を右へ広げる。右隣の
+   カレンダーパネル（左端 540px）まで 12px を残した 528px が
+   右端になる幅（30 + 498）。文字が他の要素に被らない上限。 */
+#scr-dash .news{position:absolute;left:30px;top:348px;width:498px}
 .nset-row{display:flex;gap:6px;align-items:center;margin:4px 0;font-size:13.5px}
 .nset-row button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:6px 14px;font-size:12.5px;flex:none}
 .nset-row button:disabled{opacity:.45}
@@ -71,11 +74,15 @@ button{font-family:inherit;cursor:pointer}
 /* バグ修正（ホームのニュース）: タグ名（.cat）も配信元ピル
    （.src）もホームに出さない（タグで読むのはニュース画面の
    役割）。見出しは1行で切らず、折り返して全文を読めるように
-   する。残すのは見出しと読み上げボタンだけ。 */
+   する。
+   ラウンド74（ユーザー指示）: 読み上げアイコンは見出しの右側
+   には置かず、左側に小さく置く。大きさは、1804 で見出し横に
+   出ていた配信元ピルの小さい文字（11px）の縦幅と同じ 13px
+   （実ブラウザでピル文字の Range 高さを実測した値）。 */
 #scr-dash .news .nitem .ttl{flex:1;min-width:0;white-space:normal;overflow:visible;line-height:1.45;text-shadow:0 1px 5px rgba(0,0,0,.9)}
 #scr-dash .news .nitem{cursor:pointer}
 #scr-dash .news .nitem a.ttl{color:inherit;text-decoration:none}
-#scr-dash .news .nitem .spk{flex:none;font-size:12px;opacity:.8}
+#scr-dash .news .nitem .spk{flex:none;font-size:13px;line-height:1;opacity:.85;margin-top:4px;cursor:pointer}
 /* 今日の予定・タスク・リマインダー */
 #today{display:none;margin-top:8px;width:430px}
 #today .trow{display:flex;gap:7px;align-items:center;font-size:13px;line-height:1.25;margin-top:3px;text-shadow:0 1px 5px rgba(0,0,0,.9);white-space:nowrap;overflow:hidden}
@@ -217,7 +224,12 @@ button{font-family:inherit;cursor:pointer}
 #scr-dash .gomi{position:static;margin-top:6px;flex-wrap:wrap;max-width:262px}
 #scr-dash .hourlylabel{position:static;margin-top:10px}
 #scr-dash .hourly{position:static;margin-top:6px}
-#scr-dash .news{position:static;margin-top:10px;width:402px}
+/* ラウンド74: こちらの静的レイアウト側が実際に効く定義。
+   幅は上の絶対配置側と揃えて 498px（右端 528px、カレンダー
+   パネルの左端 540px の 12px 手前まで）。カラム（440px）より
+   広いが、カラムは透明で切り取らないため見出しだけが右へ
+   伸びる。 */
+#scr-dash .news{position:static;margin-top:10px;width:498px}
 /* ---------- ニュース画面（ページャーの5枚目） ----------
    タグのチップはホームのニュースタブと同じ見た目（地色・枠・
    選択中の緑）にそろえる。一覧は音楽画面のリストと同じく
@@ -280,11 +292,18 @@ button{font-family:inherit;cursor:pointer}
 /* ---------- 目覚まし ---------- */
 #scr-alarm{background:#0b0e1c;color:#e8ecf7;overflow:hidden}
 #scr-alarm .bgimg{position:absolute;inset:0;width:960px;height:480px;object-fit:cover}
-#scr-alarm .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,10,24,.80) 0%,rgba(8,10,24,.55) 55%,rgba(8,10,24,.35) 100%)}
-#scr-alarm .ascroll{position:absolute;inset:0;overflow-y:auto;padding:16px 24px 76px;z-index:2}
+/* ラウンド74（ユーザー指示）: 目覚まし画面の透過をニュース画面
+   と同じにする。ニュース画面の実測値: シェードは
+   rgba(7,13,30,.55)→.30(60%)→.18、一覧の行に背景色は無い
+   （alpha 0）。目覚まし側はシェード .80→.55→.35＋行背景
+   rgba(14,18,36,.55) だったため壁紙がほぼ見えなかった。
+   シェードを行背景ともニュース画面の値へ合わせ、文字には
+   ニュース見出しと同じ影を付けて読みやすさを保つ。 */
+#scr-alarm .shade{position:absolute;inset:0;background:linear-gradient(to right,rgba(7,13,30,.55),rgba(7,13,30,.30) 60%,rgba(7,13,30,.18))}
+#scr-alarm .ascroll{position:absolute;inset:0;overflow-y:auto;padding:16px 24px 76px;z-index:2;text-shadow:0 1px 5px rgba(0,0,0,.85)}
 #scr-alarm .atitle{font-size:24px;font-weight:700}
 #scr-alarm .asub{font-size:13px;color:#c6d2ee;margin:2px 0 10px}
-.arow{display:flex;align-items:center;gap:16px;background:rgba(14,18,36,.55);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:7px 16px;margin-bottom:8px;cursor:pointer}
+.arow{display:flex;align-items:center;gap:16px;background:transparent;border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:7px 16px;margin-bottom:8px;cursor:pointer}
 .arow .aday{font-size:18px;font-weight:700;width:76px;flex:none}
 .arow.off .aday,.arow.off .atime{opacity:.45}
 .arow .aday.today{color:#57e6a3}
@@ -295,11 +314,19 @@ button{font-family:inherit;cursor:pointer}
 #scr-alarm .anext{font-size:15px;color:#c6d2ee;margin-top:4px}
 /* 目覚ましの時刻エディタ（曜日行をタップして開く。既存ポップアップと同系統） */
 #alarmpop{position:absolute;inset:0;z-index:55;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
-#alarmpop .apop-step{display:flex;align-items:center;gap:6px;justify-content:center;margin:4px 0 14px}
-#alarmpop .apop-step .tnum{font-size:30px;font-weight:700;min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
-#alarmpop .apop-step .tsep{font-size:24px;color:#9fb0d8}
-#alarmpop .apop-step button{width:40px;height:40px;border-radius:50%;border:1px solid #4662a8;background:#22336b;color:#fff;font-size:20px;line-height:1;cursor:pointer;flex:none;font-family:inherit}
-#alarmpop .apop-step button:active{transform:scale(.92)}
+/* ラウンド74（ユーザー指示）: 時刻設定は −/＋ のステッパーを
+   やめ、大きく表示して縦にスライドするホイール式にする。
+   中央のバンドに入った数字が選択中の値。 */
+#alarmpop .apop-wheels{display:flex;align-items:center;justify-content:center;gap:12px;margin:6px 0 6px}
+#alarmpop .apop-wheels .tsep{font-size:42px;font-weight:800;color:#9fb0d8}
+#alarmpop .awheel{position:relative;width:120px;height:168px;overflow:hidden;flex:none;touch-action:none;cursor:grab;border-radius:14px;background:rgba(8,12,26,.35)}
+#alarmpop .awheel:active{cursor:grabbing}
+#alarmpop .awheel-list{position:absolute;inset:0}
+#alarmpop .awheel-item{position:absolute;left:0;right:0;top:0;height:56px;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700;color:#7e93bd;font-variant-numeric:tabular-nums;will-change:transform}
+#alarmpop .awheel-item.sel{font-size:50px;color:#fff}
+#alarmpop .awheel-band{position:absolute;left:5px;right:5px;top:56px;height:56px;border:1px solid rgba(87,230,163,.55);border-radius:12px;background:rgba(38,110,92,.16);pointer-events:none}
+#alarmpop .awheel-fade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,rgba(14,18,36,.88),rgba(14,18,36,0) 34%,rgba(14,18,36,0) 66%,rgba(14,18,36,.88))}
+#alarmpop .apop-hint{text-align:center;font-size:12.5px;color:#9fb0d8;margin-bottom:12px}
 #alarmpop .apop-actions{display:flex;gap:10px;justify-content:center}
 #alarmpop .apop-actions button{background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:10px 22px;font-size:15.5px;cursor:pointer;font-family:inherit}
 #alarmpop .apop-actions button:active{transform:scale(.96)}
@@ -628,11 +655,12 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
   <div id="alarmpop" style="display:none">
     <div class="dp-card">
       <div class="dp-head"><span id="alarmpop-title">目覚まし</span><button id="alarmpop-close" type="button">とじる</button></div>
-      <div class="apop-step">
-        <button type="button" class="ahm">−</button><span class="tnum ah">7</span><button type="button" class="ahp">＋</button>
+      <div class="apop-wheels">
+        <div class="awheel" id="awheel-hour"><div class="awheel-list"></div><div class="awheel-band"></div><div class="awheel-fade"></div></div>
         <span class="tsep">:</span>
-        <button type="button" class="amm">−</button><span class="tnum am">00</span><button type="button" class="amp">＋</button>
+        <div class="awheel" id="awheel-minute"><div class="awheel-list"></div><div class="awheel-band"></div><div class="awheel-fade"></div></div>
       </div>
+      <div class="apop-hint">上下にスライドして時刻を選んでください</div>
       <div class="apop-actions">
         <button type="button" id="alarmpop-presets">登録ずみ時刻</button>
         <button type="button" id="alarmpop-save">登録</button>
@@ -1277,6 +1305,17 @@ function condStore(url, r){
   condValidators[url] = { etag: et || null, lm: lm || null };
   try { localStorage.setItem(LS + "-cond", JSON.stringify(condValidators)); } catch(e){}
 }
+/* 検証子を捨てる。手元に対応するデータが無いのに 304 が返る
+   場合、その検証子は実態と合っていない（データ側だけが消えて
+   検証子だけが localStorage に残った）ということなので、
+   そのままでは何度取得しても 304 で永久にデータが来ない。
+   捨てれば次回は無条件の取得になり、本文が届く。 */
+function condForget(url){
+  if (condValidators[url]) {
+    delete condValidators[url];
+    try { localStorage.setItem(LS + "-cond", JSON.stringify(condValidators)); } catch(e){}
+  }
+}
 function condNotModifiedError(){
   var e = new Error("not-modified");
   e.cond304 = true;
@@ -1340,6 +1379,13 @@ function shapeWeather(j, nowMs){
 }
 /* 直近の天気とニュース（再描画と永続化が参照する） */
 var lastWx = null, lastNews = [];
+/* 天気が一度でも表示できたかどうか（304 を「未変更」と扱える
+   のは表示できるデータがある場合だけ）。 */
+var wxHaveData = false;
+/* lastNews がどのタグの見出しか（304 を「未変更」と扱えるのは、
+   そのタグのデータが手元にある場合だけ — fetchNewsList の
+   haveData 判定に使う）。 */
+var lastNewsUrl = "";
 function applyWeather(shaped){
   lastWx = { temp: shaped.temp, cond: shaped.cond, hi: shaped.hi, lo: shaped.lo };
   /* 天気の見出しは、選んだ都道府県の名前（場所の名前欄は廃止） */
@@ -1467,17 +1513,28 @@ function loadWeather(){
     "&hourly=temperature_2m,weather_code,precipitation_probability" +
     "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Asia%2FTokyo&forecast_days=3";
   /* 第10弾10: 条件付き取得。304 のときは JSON の解釈も整形も
-     描き直しもせず、今の表示をそのまま保つ。 */
+     描き直しもせず、今の表示をそのまま保つ。ただし手元に天気
+     データがまだ無いのに 304 が返る場合は、検証子が実態と
+     合っていない（ニュースのラッチと同じ型）ので、検証子を
+     捨てて無条件で取り直す。 */
   var wxHeaders = condHeadersFor(url);
   fetch(url, wxHeaders ? { headers: wxHeaders } : undefined).then(function(r){
-    if (r && r.status === 304) return null;
+    if (r && r.status === 304) {
+      if (wxHaveData) return null; /* 304: 未変更、今の表示を保つ */
+      condForget(url);
+      return fetch(url).then(function(r2){
+        if (r2 && r2.status === 304) return null;
+        condStore(url, r2);
+        return r2.json();
+      });
+    }
     condStore(url, r);
     return r.json();
   }).then(function(j){
     if (!j) return null; /* 304: 未変更 */
     return shapeWeatherAsync(j);
   }).then(function(shaped){
-    if (shaped) applyWeather(shaped);
+    if (shaped) { wxHaveData = true; applyWeather(shaped); }
   }).catch(function(){ document.getElementById("wx-cond").textContent = "取得できませんでした"; });
 }
 if (!bootSetupPending) loadWeather(); /* 初回設定中は __firstRunPanelOpened で開始 */
@@ -1569,6 +1626,7 @@ function newsWorkerMain(){
   self.onmessage = function(ev){
     var xmlText = String((ev.data && ev.data.xml) || "");
     var limit = (ev.data && ev.data.limit) || 3;
+    var id = ev.data && ev.data.id;
     var out = [], pos = 0;
     while (out.length < limit) {
       var start = xmlText.indexOf("<item>", pos); if (start < 0) break;
@@ -1579,7 +1637,7 @@ function newsWorkerMain(){
         ts: parseNewsDateW(xmlFieldOfW(block, "pubDate") || xmlFieldOfW(block, "dc:date")) });
       pos = end + 7;
     }
-    self.postMessage({ items: out });
+    self.postMessage({ items: out, id: id });
   };
 }
 var newsWorker = null, newsWorkerPending = {};
@@ -1590,12 +1648,14 @@ function newsWorkerGet(){
     var src = "(" + newsWorkerMain.toString() + ")();";
     newsWorker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
     newsWorker.onmessage = function(ev){
-      /* 要求は parseNewsAsync 側で直列化しているので、保留中の
-         最も古い1件をこの結果で解決する。 */
-      var keys = Object.keys(newsWorkerPending);
-      if (!keys.length) return;
-      var p = newsWorkerPending[keys[0]];
-      delete newsWorkerPending[keys[0]];
+      /* 結果は要求 ID で照合する。タイムアウト済みの古い要求への
+         遅れた結果は、実行中の別の要求に渡さず捨てる（以前は
+         最も古い保留を無条件に解決していたため、遅れた結果が
+         別のタグ・別の上限の取得に渡ることがあった）。 */
+      var id = ev.data && ev.data.id;
+      if (id == null) return;
+      var p = newsWorkerPending[id];
+      delete newsWorkerPending[id];
       if (p) p((ev.data && ev.data.items) || []);
     };
     newsWorker.onerror = function(){
@@ -1610,31 +1670,34 @@ function newsWorkerGet(){
 /* 要求は1件ずつ送る単純な直列方式にする（ニュース取得は同時に走らない）。
    混んでいる場合は待たずにメイン側の parseNews に落とす。 */
 var newsWorkerBusy = false;
+var newsWorkerSeq = 0;
 function parseNewsAsync(xmlText, limit){
   return new Promise(function(resolve){
     var w = newsWorkerGet();
     if (!w) { resolve(parseNews(xmlText, limit)); return; }
-    var done = false, mine = false;
+    var done = false, mine = false, myId = 0;
     var timer = setTimeout(function(){ finish(null); }, 4000);
     function finish(items){
       if (done) return; done = true;
       clearTimeout(timer);
       /* busy を落とすのは、自分が立てた呼び出しだけ。混んでいて
          予備路に落ちた呼び出しが finish しても、実行中の別の
-         呼び出しの busy は落とさない（落とすと次の呼び出しが
-         保留スロットを上書きし、実行中の結果が別の呼び出しに
-         渡ってしまう）。保留スロットも自分のものだけ消す。 */
+         呼び出しの busy は落とさない。保留スロットも自分の
+         ID のものだけ消す。結果は ID で照合されるので、自分が
+         タイムアウトした後に届いた遅れた結果は、実行中の別の
+         呼び出しに渡らない。 */
       if (mine) {
         mine = false; newsWorkerBusy = false;
-        if (newsWorkerPending["q"] === finish) delete newsWorkerPending["q"];
+        if (newsWorkerPending[myId] === finish) delete newsWorkerPending[myId];
       }
       if (items && items.length) resolve(items);
       else resolve(parseNews(xmlText, limit));
     }
     if (newsWorkerBusy) { finish(null); return; }
     newsWorkerBusy = true; mine = true;
-    newsWorkerPending["q"] = finish;
-    try { w.postMessage({ xml: xmlText, limit: limit || NEWS_LIMIT }); }
+    myId = ++newsWorkerSeq;
+    newsWorkerPending[myId] = finish;
+    try { w.postMessage({ xml: xmlText, limit: limit || NEWS_LIMIT, id: myId }); }
     catch (e) { finish(null); }
   });
 }
@@ -1749,6 +1812,7 @@ function renderNews(list){
   var cat = curCat();
   if (!cat) { document.getElementById("news-list").innerHTML = '<div class="nitem">ニュースのタグがありません。⚙設定から追加してください</div>'; return; }
   lastNews = list.slice();
+  if (list.length && cat) lastNewsUrl = cat.url;
   var el = document.getElementById("news-list");
   if (!list.length) { el.innerHTML = '<div class="nitem">ニュースを取得できませんでした</div>'; return; }
   var limit = document.getElementById("scr-dash").classList.contains("has-today") ? 2 : 3;
@@ -1758,10 +1822,10 @@ function renderNews(list){
       ? '<a class="ttl" href="' + it.link.replace(/"/g, "%22") + '" target="_blank" rel="noopener">' + title + '</a>'
       : '<span class="ttl">' + title + '</span>';
     /* ホームの見出しにタグ名も配信元ピルも出さない（タグで
-       読むのはニュース画面の役割）。出すのは見出しと、ピルの
-       外にある読み上げボタンだけ。 */
-    return '<div class="nitem">' + ttl +
-      '<span class="spk">🔊</span></div>';
+       読むのはニュース画面の役割）。読み上げアイコンは見出し
+       の左側に小さく置く（ラウンド74・ユーザー指示）。右側に
+       アイコン類は置かない。 */
+    return '<div class="nitem"><span class="spk">🔊</span>' + ttl + '</div>';
   }).join("");
   el.querySelectorAll(".nitem").forEach(function(n, i){
     var spk = n.querySelector(".spk");
@@ -1789,42 +1853,60 @@ function condFetch(url, ms){
     return r;
   });
 }
-function fetchNewsList(cat, limit){
+/* opts.haveData: 呼び出し側がこのタグの見出しを手元に持って
+   いるかどうか。304 を「未変更」として扱えるのは、表示を保つ
+   データが手元にある場合だけ。ニュース画面のキャッシュは
+   メモリ上だけにあり、定期リフレッシュ（30分ごと）がラジオ
+   再生中などに消す一方、検証子は localStorage に残るため、
+   手元にデータが無いのに 304 が返り続け、「未変更」扱いで
+   予備路にも行かず、開き直しても永久に見出しが来ない状態に
+   なっていた（ラウンド74で実機報告・根本修正）。手元に無い
+   場合の 304 は、検証子を捨てて無条件でもう一度取りに行く。 */
+function fetchNewsList(cat, limit, opts){
   var lim = limit || NEWS_LIMIT;
-  // 1) rss2json (JSON) — Yahoo/ITmedia both block direct CORS reads.
-  return condFetch("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(cat.url) + "&count=" + lim, 9000)
-    .then(function(r){ return r.json(); })
-    .then(function(j){
-      var list = (j.items || []).map(function(it){ return { title: it.title, link: it.link || "", ts: parseNewsDate(it.pubDate) }; })
-        .filter(function(x){ return x.title; }).slice(0, lim);
+  var haveData = !!(opts && opts.haveData);
+  function route(url, parse){
+    return condFetch(url, 9000).then(parse, function(e){
+      if (!isCond304(e)) throw e;
+      if (haveData) return NEWS_UNCHANGED; /* 未変更: 予備路にも行かない */
+      /* 手元にデータが無いのに 304: 検証子が実態と合って
+         いない。捨てて、同じ経路を無条件でもう一度取る。 */
+      condForget(url);
+      return fetchWithTimeout(url, 9000).then(function(r){
+        if (r && r.status === 304) throw new Error("304-without-validators");
+        condStore(url, r);
+        return r;
+      }).then(parse);
+    });
+  }
+  function jsonItems(j){
+    var list = (j.items || []).map(function(it){ return { title: it.title, link: it.link || "", ts: parseNewsDate(it.pubDate) }; })
+      .filter(function(x){ return x.title; }).slice(0, lim);
+    if (!list.length) throw new Error("empty");
+    return list;
+  }
+  function xmlItems(x){
+    return parseNewsAsync(x, lim).then(function(list){
       if (!list.length) throw new Error("empty");
       return list;
-    })
+    });
+  }
+  function keepUnchanged(v, conv){ return (v && v.unchanged) ? NEWS_UNCHANGED : conv(v); }
+  // 1) rss2json (JSON) — Yahoo/ITmedia both block direct CORS reads.
+  return route("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(cat.url) + "&count=" + lim,
+      function(r){ return r.json(); })
+    .then(function(v){ return keepUnchanged(v, jsonItems); })
     .catch(function(e){
-      if (isCond304(e)) return NEWS_UNCHANGED; /* 未変更: 予備路にも行かない */
       // 2) allorigins raw XML
-      return condFetch("https://api.allorigins.win/raw?url=" + encodeURIComponent(cat.url), 9000)
-        .then(function(r){ return r.text(); })
-        .then(function(x){ return parseNewsAsync(x, lim); })
-        .then(function(list){
-          if (!list.length) throw new Error("empty");
-          return list;
-        });
+      return route("https://api.allorigins.win/raw?url=" + encodeURIComponent(cat.url),
+          function(r){ return r.text(); })
+        .then(function(v){ return keepUnchanged(v, xmlItems); });
     })
     .catch(function(e){
-      if (isCond304(e)) return NEWS_UNCHANGED;
       // 3) codetabs proxy XML
-      return condFetch("https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(cat.url), 9000)
-        .then(function(r){ return r.text(); })
-        .then(function(x){ return parseNewsAsync(x, lim); })
-        .then(function(list){
-          if (!list.length) throw new Error("empty");
-          return list;
-        })
-        .catch(function(e3){
-          if (isCond304(e3)) return NEWS_UNCHANGED;
-          throw e3;
-        });
+      return route("https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(cat.url),
+          function(r){ return r.text(); })
+        .then(function(v){ return keepUnchanged(v, xmlItems); });
     });
 }
 function loadNews(){
@@ -1835,7 +1917,7 @@ function loadNews(){
   /* 第10弾10: 既に表示がある再取得では「読み込み中」で消さない。
      304 が返れば表示はそのまま（下の unchanged 分岐）。 */
   if (!lastNews.length) document.getElementById("news-list").innerHTML = '<div class="nitem">読み込み中…</div>';
-  fetchNewsList(cat).then(function(list){
+  fetchNewsList(cat, NEWS_LIMIT, { haveData: lastNews.length > 0 && lastNewsUrl === cat.url }).then(function(list){
     if (list && list.unchanged) {
       /* 未変更: 解釈も描き直しもしない。定期実行で消された
          キャッシュだけ、前回の表示分で戻しておく。 */
@@ -1907,7 +1989,7 @@ function loadNewsPage(){
   cs.forEach(function(c){
     if (newsPageCache[c.url]) return;
     run.left++;
-    fetchNewsList(c, NEWSPAGE_LIMIT).then(function(list){
+    fetchNewsList(c, NEWSPAGE_LIMIT, { haveData: !!newsPageCache[c.url] }).then(function(list){
       if (list && !list.unchanged) newsPageCache[c.url] = list;
     }).catch(function(){}).then(function(){
       run.left--;
@@ -2004,7 +2086,17 @@ function fetchToday(){
       return r.json().then(function(j){ return { j: j, etag: et }; });
     })
     .then(function(res){
-      if (!res) return;
+      if (!res) {
+        /* 304: 未変更、今のデータを保つ。ただし手元にデータが
+           無い（再起動直後など）場合は、保存済みのコピーを
+           戻す。検証子だけが残っていると、304 のたびに何も
+           描かれず予定が永久に出ない（ニュースのラッチと同型）。 */
+        if (!todayData) {
+          try { todayData = JSON.parse(localStorage.getItem(LS + "-today") || "null"); } catch(e){ todayData = null; }
+          if (todayData) renderTodayBlock();
+        }
+        return;
+      }
       todayData = res.j;
       if (res.etag) {
         todayEtag = res.etag;
@@ -3809,10 +3901,11 @@ function alarmPaintToday(){
     if (lab) lab.classList.toggle("today", i === today);
   }
 }
-/* 時刻エディタ: 曜日行をタップして開く。時・分ともステッパーで
-   調整でき、分は1分刻み（ユーザー指定）。ステッパーは下書き
-   （alarmDraft）を変えるだけで、保存は「登録」ボタンを押した
-   ときだけ行う（ユーザー指定: 登録を押さないと登録しない）。
+/* 時刻エディタ: 曜日行をタップして開く。時・分とも縦スライド
+   式のホイールで選ぶ（ラウンド74・ユーザー指示。−/＋の
+   ステッパーは廃止）。ホイールは下書き（alarmDraft）を変える
+   だけで、保存は「登録」ボタンを押したときだけ行う
+   （ユーザー指定: 登録を押さないと登録しない）。
    登録すると下書きがその曜日へ書き込まれ、その時刻は登録ずみ
    時刻（プリセット）にも追加される。登録ずみ時刻は「登録ずみ
    時刻」ボタンからリストで開き、タップで下書きへ入れられ
@@ -3838,15 +3931,88 @@ function alarmCloseEditor(){
 }
 function alarmPaintEditor(){
   if (alarmEditDay < 0 || !alarmDraft) return;
-  var pop = document.getElementById("alarmpop");
   document.getElementById("alarmpop-title").textContent = ALARM_DAY_NAMES[alarmEditDay] + "の目覚まし";
-  pop.querySelector(".ah").textContent = String(alarmDraft.hour);
-  pop.querySelector(".am").textContent = (alarmDraft.minute < 10 ? "0" : "") + alarmDraft.minute;
+  alarmWheelSync();
 }
-function alarmEditorStep(field, delta, wrap){
+/* ===== 時刻ホイール（縦スライド式） =====
+   pos は項目単位の連続位置で、中央スロット（2段目）に入った
+   項目が値になる。ドラッグ中は pos が指（ポインタ）に追従し、
+   離すと最寄りの項目へ吸着して下書きへ反映する。値は時 0-23 /
+   分 0-59 で循環する。ポインタ操作の実処理は alarmWheelDragBy /
+   alarmWheelRelease に集約し、スモークからも同じ経路を叩く。 */
+var AWHEEL_ITEM_H = 56;
+var alarmWheelPos = { hour: 0, minute: 0 };
+var alarmWheelCount = { hour: 24, minute: 60 };
+function alarmWheelFmt(field, v){
+  return field === "minute" ? ((v < 10 ? "0" : "") + v) : String(v);
+}
+function alarmWheelValue(field){
+  var n = alarmWheelCount[field];
+  return ((Math.round(alarmWheelPos[field]) % n) + n) % n;
+}
+function alarmWheelRender(field){
+  var box = document.getElementById("awheel-" + field);
+  if (!box) return;
+  var list = box.querySelector(".awheel-list");
+  if (!list) return;
+  var n = alarmWheelCount[field], pos = alarmWheelPos[field], base = Math.round(pos);
+  var html = "";
+  for (var k = -2; k <= 2; k++) {
+    var idx = base + k;
+    var v = ((idx % n) + n) % n;
+    var y = (idx - pos) * AWHEEL_ITEM_H + AWHEEL_ITEM_H;
+    html += '<div class="awheel-item' + (idx === base ? " sel" : "") +
+      '" style="transform:translateY(' + y.toFixed(1) + 'px)">' + alarmWheelFmt(field, v) + "</div>";
+  }
+  list.innerHTML = html;
+}
+function alarmWheelSync(){
+  if (!alarmDraft) return;
+  alarmWheelPos.hour = alarmDraft.hour;
+  alarmWheelPos.minute = alarmDraft.minute;
+  alarmWheelRender("hour");
+  alarmWheelRender("minute");
+}
+function alarmWheelDragBy(field, dyPx){
   if (alarmEditDay < 0 || !alarmDraft) return;
-  alarmDraft[field] = (alarmDraft[field] + delta + wrap) % wrap;
-  alarmPaintEditor();
+  alarmWheelPos[field] -= dyPx / AWHEEL_ITEM_H;
+  alarmWheelRender(field);
+}
+function alarmWheelRelease(field){
+  if (alarmEditDay < 0 || !alarmDraft) return;
+  alarmWheelPos[field] = Math.round(alarmWheelPos[field]);
+  alarmDraft[field] = alarmWheelValue(field);
+  alarmWheelRender(field);
+}
+/* ちょうど n 項目分ずらして確定する（スモーク・確認用）。 */
+function alarmWheelStep(field, delta){
+  alarmWheelPos[field] += delta;
+  alarmWheelRelease(field);
+}
+function alarmWheelAttach(field){
+  var el = document.getElementById("awheel-" + field);
+  if (!el) return;
+  var dragging = false, lastY = 0;
+  function down(y){ if (dragging) return; dragging = true; lastY = y; }
+  function move(y){ if (!dragging) return; var dy = y - lastY; lastY = y; alarmWheelDragBy(field, dy); }
+  function up(){ if (!dragging) return; dragging = false; alarmWheelRelease(field); }
+  el.addEventListener("pointerdown", function(e){
+    down(e.clientY);
+    try { el.setPointerCapture(e.pointerId); } catch(err){}
+    if (e.preventDefault) e.preventDefault();
+  });
+  el.addEventListener("pointermove", function(e){ move(e.clientY); });
+  el.addEventListener("pointerup", function(){ up(); });
+  el.addEventListener("pointercancel", function(){ up(); });
+  el.addEventListener("mousedown", function(e){ down(e.clientY); });
+  el.addEventListener("mousemove", function(e){ move(e.clientY); });
+  el.addEventListener("mouseup", function(){ up(); });
+  el.addEventListener("mouseleave", function(){ up(); });
+  el.addEventListener("touchstart", function(e){ if (e.touches && e.touches[0]) down(e.touches[0].clientY); }, { passive: true });
+  el.addEventListener("touchmove", function(e){
+    if (e.touches && e.touches[0]) { move(e.touches[0].clientY); if (e.preventDefault) e.preventDefault(); }
+  }, { passive: false });
+  el.addEventListener("touchend", function(){ up(); });
 }
 /* 「登録」: 下書きをその曜日へ書き込み（保存表示つき）、登録ずみ
    時刻へも追加して、エディタを閉じる。 */
@@ -3964,10 +4130,8 @@ function alarmDeletePreset(t){
 }
 (function(){
   var pop = document.getElementById("alarmpop");
-  pop.querySelector(".ahm").addEventListener("click", function(){ alarmEditorStep("hour", -1, 24); });
-  pop.querySelector(".ahp").addEventListener("click", function(){ alarmEditorStep("hour", 1, 24); });
-  pop.querySelector(".amm").addEventListener("click", function(){ alarmEditorStep("minute", -1, 60); });
-  pop.querySelector(".amp").addEventListener("click", function(){ alarmEditorStep("minute", 1, 60); });
+  alarmWheelAttach("hour");
+  alarmWheelAttach("minute");
   document.getElementById("alarmpop-close").addEventListener("click", alarmCloseEditor);
   document.getElementById("alarmpop-save").addEventListener("click", alarmRegister);
   document.getElementById("alarmpop-presets").addEventListener("click", alarmOpenPresets);

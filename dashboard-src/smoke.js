@@ -135,6 +135,21 @@
  *     and the first-run bootstrap references no wallpaper at
  *     all (the dead CONFIG bgFile entry is gone and
  *     panelBgEnsure is a no-op stub there).
+ *   - round 74: the home read-aloud icon moves to the LEFT of
+ *     each headline at 13px (the height of the source-name text
+ *     in the 1804 pill) and nothing icon-like stays on the
+ *     right; the home headline column widens to 498px (right
+ *     edge 528, before the calendar panel); the news and alarm
+ *     wallpapers are redone with their theme elements large in
+ *     the foreground; the alarm screen's shade and row
+ *     transparency match the news screen's; the alarm editor's
+ *     steppers become large vertical slide wheels; and the
+ *     news fetch's permanent latch is fixed — a stored-validator
+ *     304 with no data held no longer counts as "unchanged":
+ *     the validator is dropped and the route is retried
+ *     unconditionally, so after radio playback plus a
+ *     cache-clearing refresh, reopening the news screen fetches
+ *     headlines again (the pre-fix code fails that block).
  * The part files are served to jsdom by a request interceptor that
  * maps part-*.js URLs to the files next to the page (in the app they
  * are sibling assets loaded by relative URL from the same folder).
@@ -900,7 +915,7 @@ async function until(fn, timeoutMs) {
     const radarSrc = fs.readFileSync(path.join(pageDir, "part-radar.js"), "utf8");
     const musicSrc = fs.readFileSync(path.join(pageDir, "part-music.js"), "utf8");
     assert(!radarSrc.includes("function closeRadar"), "dead closeRadar is not in the radar part (audit)");
-    assert(!html.includes("newsWorkerSeq"), "unused newsWorkerSeq is not in the core (audit)");
+    assert(html.includes("newsWorkerSeq"), "newsWorkerSeq is present and used for worker request ids (round 74; it was unused in an earlier round, now it tags parse requests)");
     assert(!musicSrc.includes("libDbOk"), "write-only libDbOk is not in the music part (audit)");
     assert(!html.includes("WD_CHARS"), "duplicated weekday array WD_CHARS is gone (audit)");
     assert((html.match(/#scr-dash \.shade\{/g) || []).length === 1,
@@ -1223,25 +1238,38 @@ async function until(fn, timeoutMs) {
     assert(pop.style.display === "flex", "tapping Monday's time opens the editor");
     assert(w.document.getElementById("alarmpop-title").textContent === "月曜日の目覚まし",
       "the editor names the tapped day (got '" + w.document.getElementById("alarmpop-title").textContent + "')");
-    assert(pop.querySelector(".ah").textContent === "7" && pop.querySelector(".am").textContent === "00",
+    // Round 74: the editor is a vertical slide (wheel) picker —
+    // no −/+ steppers anywhere, and the centred wheel items show
+    // the day's time large.
+    assert(pop.querySelector(".ahm") === null && pop.querySelector(".ahp") === null &&
+      pop.querySelector(".amm") === null && pop.querySelector(".amp") === null &&
+      pop.querySelector(".apop-step") === null,
+      "the editor has no −/+ stepper buttons (round 74 wheel picker)");
+    assert(pop.querySelector("#awheel-hour") !== null && pop.querySelector("#awheel-minute") !== null,
+      "the editor shows the hour and minute slide wheels (round 74)");
+    assert(pop.querySelector("#awheel-hour .awheel-item.sel").textContent === "7" &&
+      pop.querySelector("#awheel-minute .awheel-item.sel").textContent === "00",
+      "the wheels start centred on the day's time 7:00 (round 74)");
+    assert(w.alarmDraft.hour === 7 && w.alarmDraft.minute === 0,
       "the editor starts from the day's time 7:00");
     // The chip row is gone: nothing in the editor applies instantly.
     assert(pop.querySelectorAll(".apop-chip").length === 0 &&
       w.document.getElementById("alarmpop-chips") === null,
       "the editor has no instant-apply chips any more (alarm editor rework)");
-    // Steppers edit the draft only: 1-minute steps, wrap inside the
-    // hour, and NOTHING is written until 登録 is pressed.
-    pop.querySelector(".amp").click();
-    assert(pop.querySelector(".am").textContent === "01",
-      "one editor minute + step moves the draft by exactly 1 minute");
-    pop.querySelector(".amm").click();
-    pop.querySelector(".amm").click();
-    assert(pop.querySelector(".am").textContent === "59",
-      "editor minute - wraps 0 -> 59 within the hour in a 1-minute step (draft)");
-    pop.querySelector(".ahp").click();
-    assert(pop.querySelector(".ah").textContent === "8", "the hour stepper edits the draft too");
+    // Sliding edits the draft only: 1-minute granularity, wrap
+    // inside the hour, and NOTHING is written until 登録 is pressed.
+    w.alarmWheelStep("minute", 1);
+    assert(w.alarmDraft.minute === 1 &&
+      pop.querySelector("#awheel-minute .awheel-item.sel").textContent === "01",
+      "sliding the minute wheel by one item moves the draft by exactly 1 minute (round 74)");
+    w.alarmWheelStep("minute", -2);
+    assert(w.alarmDraft.minute === 59 &&
+      pop.querySelector("#awheel-minute .awheel-item.sel").textContent === "59",
+      "sliding the minute wheel down wraps 0 -> 59 within the hour (draft, round 74)");
+    w.alarmWheelStep("hour", 1);
+    assert(w.alarmDraft.hour === 8, "the hour wheel edits the draft too (round 74)");
     assert(w.__smokeAlarmWrites.length === 1,
-      "steppers write nothing before 登録 (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
+      "sliding writes nothing before 登録 (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
     assert(rows[0].querySelector(".atime").textContent === "7:00",
       "the row still shows the saved time while the draft is edited");
     // Closing without 登録 discards the draft.
@@ -1252,9 +1280,14 @@ async function until(fn, timeoutMs) {
       "closing without 登録 leaves the day untouched");
     // 登録 commits the draft, toasts, closes, and files a preset.
     rows[0].querySelector(".atime").click();
-    assert(pop.querySelector(".ah").textContent === "7" && pop.querySelector(".am").textContent === "00",
+    assert(w.alarmDraft.hour === 7 && w.alarmDraft.minute === 0,
       "reopening the editor starts from the saved time again (the draft was discarded)");
-    pop.querySelector(".amp").click();
+    // A vertical drag of exactly one item height, then release,
+    // slides the minute wheel by one and lands in the draft.
+    w.alarmWheelDragBy("minute", -56);
+    w.alarmWheelRelease("minute");
+    assert(w.alarmDraft.minute === 1,
+      "dragging the minute wheel up one item and releasing sets the draft to +1 minute (round 74)");
     w.document.getElementById("alarmpop-save").click();
     assert(w.__smokeAlarmWrites.length === 2 && w.__smokeAlarmWrites[1].join(",") === "0,true,7,1",
       "pressing 登録 writes setDay(0, true, 7, 1) (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
@@ -1279,8 +1312,10 @@ async function until(fn, timeoutMs) {
         prows.map((r) => r.querySelector(".apreset-time").textContent).join(",") + ")");
     prows[0].querySelector(".apreset-time").click();
     assert(plist.style.display === "none", "tapping a preset closes the list");
-    assert(pop.querySelector(".ah").textContent === "6" && pop.querySelector(".am").textContent === "30",
-      "tapping a preset sets it as the editor's draft");
+    assert(w.alarmDraft.hour === 6 && w.alarmDraft.minute === 30 &&
+      pop.querySelector("#awheel-hour .awheel-item.sel").textContent === "6" &&
+      pop.querySelector("#awheel-minute .awheel-item.sel").textContent === "30",
+      "tapping a preset sets it as the editor's draft and re-centres the wheels (round 74)");
     assert(w.__smokeAlarmWrites.length === 2, "picking a preset writes nothing by itself");
     w.document.getElementById("alarmpop-save").click();
     assert(w.__smokeAlarmWrites.length === 3 && w.__smokeAlarmWrites[2].join(",") === "1,true,6,30",
@@ -1538,7 +1573,28 @@ async function until(fn, timeoutMs) {
     assert(!w.document.getElementById("news-list").textContent.includes("Yahoo!ニュース"),
       "the source name text is gone from home news (round 73 item A)");
     assert(items.every((n) => n.querySelector(".spk") !== null),
-      "the read-aloud button (a separate element outside the pill) stays (round 73 item A)");
+      "the read-aloud icon is still on each home headline (round 73 item A)");
+    /* Round 74 item A: the icon moved to the LEFT of the headline
+       at 13px (the height of the 1804 pill's small source text);
+       nothing icon-like remains on the right. */
+    assert(items.every((n) => n.firstElementChild === n.querySelector(".spk") &&
+      n.querySelector(".spk").nextElementSibling === n.querySelector(".ttl")),
+      "the read-aloud icon sits at the LEFT of each home headline (round 74 item A)");
+    assert(items.every((n) => n.querySelector(".ttl").nextElementSibling === null),
+      "nothing icon-like remains on the right of home headlines (round 74 item A)");
+    assert(w.getComputedStyle(items[0].querySelector(".spk")).fontSize === "13px",
+      "the left icon is 13px — the height of the 1804 pill's small source text (round 74 item A)");
+    /* Round 74 item B: the headline column is widened rightward,
+       stopping 12px before the calendar panel's left edge (540).
+       (jsdom reports no used width, so read the CSS rule itself.) */
+    let newsRuleWidth = "";
+    for (const sheet of w.document.styleSheets) {
+      for (const rule of sheet.cssRules) {
+        if (rule.selectorText === "#scr-dash .news") newsRuleWidth = rule.style.width;
+      }
+    }
+    assert(newsRuleWidth === "498px",
+      "the home headline column is widened to 498px (right edge 528, before the calendar panel) (round 74 item B, got '" + newsRuleWidth + "')");
     assert(w.document.getElementById("ntabs") === null && typeof w.buildNewsTabs === "undefined",
       "no tag/tab row and no tab builder on the home screen (round 73 item B)");
     assert(w.document.querySelector("#calpanel .callegend") === null &&
@@ -1685,6 +1741,188 @@ async function until(fn, timeoutMs) {
     assert(failed, "when every news fetch fails, the loading state clears into a failure message (round 73 radio-news fail-safe)");
     assert(!w.document.getElementById("news-full-list").textContent.includes("読み込み中"),
       "a failed load never leaves the loading indication up (round 73 radio-news fail-safe)");
+    dom.window.close();
+  }
+
+  /* ===== round 74: ニュース取得の永久ラッチ（検証子 304 の罠） =====
+     実機の症状: ラジオ再生の後などにニュース画面を開いても、見出しが
+     二度と出ない（表示は「取得できませんでした」で固まらないが、
+     データが永遠に来ない）。仕組み: 成功した取得が rss2json の
+     ETag を localStorage に残し、後の取得は If-None-Match 付きに
+     なる。定期リフレッシュがニュース画面のキャッシュ（メモリのみ）
+     を消した後は、手元にデータが無いのに 304 が「未変更」扱いされ、
+     予備路にも行かず、開き直しても同じ 304 で永久に直らない。
+     修正: 手元にデータが無い場合の 304 は「未変更」ではない。
+     検証子を捨てて、その経路を無条件でもう一度取りに行く。 */
+  {
+    const P2 = (n) => String(n).padStart(2, "0");
+    const todayStr = (hh) => {
+      const d = new Date();
+      return d.getFullYear() + "-" + P2(d.getMonth() + 1) + "-" + P2(d.getDate()) + " " + P2(hh) + ":00:00";
+    };
+    let condCalls = 0;
+    const latchFetch = (url, opts) => {
+      const u = String(url);
+      if (u.includes("rss2json")) {
+        const inm = opts && opts.headers && opts.headers["If-None-Match"];
+        if (inm) {
+          condCalls++;
+          return Promise.resolve({ ok: false, status: 304, headers: { get: () => null },
+            json: () => Promise.reject(new Error("304 has no body")), text: () => Promise.resolve("") });
+        }
+        return Promise.resolve({ ok: true, status: 200,
+          headers: { get: (h) => (h === "ETag" ? '"n74"' : null) },
+          json: () => Promise.resolve({ status: "ok", items: [
+            { title: "ラッチ再現の見出し", link: "https://example.com/1", pubDate: todayStr(10) }] }),
+          text: () => Promise.resolve("") });
+      }
+      if (u.includes("somafm.com/channels.json")) {
+        return Promise.resolve({ ok: true, status: 200, headers: { get: () => null },
+          json: () => Promise.resolve({ channels: [] }), text: () => Promise.resolve("{}") });
+      }
+      return Promise.reject(new Error("offline in smoke test"));
+    };
+    const { dom } = makeDom(JSON.stringify({
+      setupDone: "1",
+      newsCats: [{ label: "全体", src: "Yahoo!ニュース", url: "https://example.com/top.xml" }],
+    }), true);
+    const w = dom.window;
+    await sleep(300);
+    w.fetch = latchFetch;
+    w.show("news");
+    const firstOk = await until(() =>
+      w.document.getElementById("news-full-list").textContent.includes("ラッチ再現の見出し"));
+    assert(firstOk, "the news screen loads headlines before the latch sequence (round 74 news latch)");
+    assert(w.condValidators && Object.keys(w.condValidators).some((k) => k.includes("rss2json")),
+      "the successful fetch stored a validator for the rss2json URL (round 74 news latch)");
+    /* ラジオを再生し、再生中に定期リフレッシュが両キャッシュを
+       消した状態を作ってから、ニュース画面を開き直す */
+    w.show("radio");
+    const radioReady = await until(() => typeof w.togglePlay === "function");
+    assert(radioReady, "the radio part loads (round 74 news latch)");
+    const pl = w.document.getElementById("player");
+    pl.play = () => Promise.resolve(); pl.pause = () => {};
+    w.togglePlay(w.musicStations()[0]);
+    await sleep(150);
+    assert(!!w.eval("curPlay.url"), "a radio station is playing (round 74 news latch)");
+    w.eval("newsCache = {}; newsPageCache = {};");
+    w.show("news");
+    const healed = await until(() =>
+      w.document.getElementById("news-full-list").textContent.includes("ラッチ再現の見出し"), 6000);
+    assert(condCalls >= 1, "the reopen really sent the stored validator and met a 304 (round 74 news latch)");
+    assert(healed, "after radio playback and a cache-clearing refresh, reopening the news screen fetches headlines again even though the route answers 304 to the stored validator (round 74 news latch)");
+    dom.window.close();
+  }
+  {
+    /* ホーム側: 検証子だけが残っていて手元にデータが無い状態で
+       loadNews しても、304 で「読み込み中」のまま固まらないこと。 */
+    const rssUrl = "https://api.rss2json.com/v1/api.json?rss_url=" +
+      encodeURIComponent("https://example.com/top.xml") + "&count=3";
+    const condSeed = {}; condSeed[rssUrl] = { etag: '"n74"', lm: null };
+    const { dom } = makeDom(JSON.stringify({
+      setupDone: "1",
+      newsCats: [{ label: "全体", src: "Yahoo!ニュース", url: "https://example.com/top.xml" }],
+    }), true, { "echoshow5-fe-v1-cond": JSON.stringify(condSeed) });
+    const w = dom.window;
+    await sleep(300);
+    w.fetch = (url, opts) => {
+      const u = String(url);
+      if (u.includes("rss2json")) {
+        const inm = opts && opts.headers && opts.headers["If-None-Match"];
+        if (inm) return Promise.resolve({ ok: false, status: 304, headers: { get: () => null },
+          json: () => Promise.reject(new Error("304 has no body")), text: () => Promise.resolve("") });
+        return Promise.resolve({ ok: true, status: 200,
+          headers: { get: (h) => (h === "ETag" ? '"n74"' : null) },
+          json: () => Promise.resolve({ status: "ok", items: [
+            { title: "ホーム側ラッチの見出し", link: "https://example.com/9" }] }),
+          text: () => Promise.resolve("") });
+      }
+      return Promise.reject(new Error("offline in smoke test"));
+    };
+    w.eval("newsCache = {}; lastNews = [];");
+    w.loadNews();
+    const okHome = await until(() =>
+      w.document.getElementById("news-list").textContent.includes("ホーム側ラッチの見出し"), 6000);
+    assert(okHome, "home loadNews recovers from a stored-validator 304 when it holds no data (round 74 news latch)");
+    dom.window.close();
+  }
+  {
+    /* 失敗がラッチしないこと: 全経路が失敗する状態で開いて失敗表示に
+       なり、閉じて、復旧してから開き直すと、新しい取得が走って
+       見出しが出る。 */
+    const P2 = (n) => String(n).padStart(2, "0");
+    const d0 = new Date();
+    const pub = d0.getFullYear() + "-" + P2(d0.getMonth() + 1) + "-" + P2(d0.getDate()) + " 10:00:00";
+    const { dom } = makeDom(JSON.stringify({
+      setupDone: "1",
+      newsCats: [{ label: "全体", src: "Yahoo!ニュース", url: "https://example.com/top.xml" }],
+    }), true);
+    const w = dom.window;
+    await sleep(300);
+    let calls = 0, up = false;
+    w.fetch = (url) => {
+      const u = String(url);
+      if (u.includes("rss2json") || u.includes("allorigins") || u.includes("codetabs")) {
+        calls++;
+        if (!up) return Promise.reject(new Error("offline in smoke test"));
+        return Promise.resolve({ ok: true, status: 200, headers: { get: () => null },
+          json: () => Promise.resolve({ status: "ok", items: [
+            { title: "復旧後の見出し", link: "https://example.com/2", pubDate: pub }] }),
+          text: () => Promise.resolve("") });
+      }
+      return Promise.reject(new Error("offline in smoke test"));
+    };
+    w.show("news");
+    const failed = await until(() =>
+      w.document.getElementById("news-full-list").textContent.includes("取得できませんでした"), 15000);
+    assert(failed, "the news screen shows the failure message while the feed is down (round 74 news latch)");
+    const callsAfterFail = calls;
+    w.show("dash");
+    up = true;
+    w.show("news");
+    const healed2 = await until(() =>
+      w.document.getElementById("news-full-list").textContent.includes("復旧後の見出し"), 6000);
+    assert(healed2, "reopening the news screen after a failure fetches again and shows headlines (round 74 news latch)");
+    assert(calls > callsAfterFail, "the reopen attempted a new fetch (round 74 news latch)");
+    dom.window.close();
+  }
+  {
+    /* 戻ってこない取得がラッチしないこと: 1回目の取得が永久に
+       応答しなくても、開き直せば新しい取得が始まり、そちらが
+       届けば見出しが出る。 */
+    const P2 = (n) => String(n).padStart(2, "0");
+    const d0 = new Date();
+    const pub = d0.getFullYear() + "-" + P2(d0.getMonth() + 1) + "-" + P2(d0.getDate()) + " 10:00:00";
+    const { dom } = makeDom(JSON.stringify({
+      setupDone: "1",
+      newsCats: [{ label: "全体", src: "Yahoo!ニュース", url: "https://example.com/top.xml" }],
+    }), true);
+    const w = dom.window;
+    await sleep(300);
+    let calls = 0, hang = true;
+    w.fetch = (url) => {
+      const u = String(url);
+      if (u.includes("rss2json")) {
+        calls++;
+        if (hang) return new Promise(() => {});
+        return Promise.resolve({ ok: true, status: 200, headers: { get: () => null },
+          json: () => Promise.resolve({ status: "ok", items: [
+            { title: "再取得の見出し", link: "https://example.com/3", pubDate: pub }] }),
+          text: () => Promise.resolve("") });
+      }
+      return Promise.reject(new Error("offline in smoke test"));
+    };
+    w.show("news");
+    await sleep(300);
+    const callsHung = calls;
+    assert(callsHung >= 1, "the first open started a fetch that never settles (round 74 news latch)");
+    w.show("dash");
+    hang = false;
+    w.show("news");
+    const healed3 = await until(() =>
+      w.document.getElementById("news-full-list").textContent.includes("再取得の見出し"), 6000);
+    assert(calls > callsHung, "reopening while a fetch hangs starts a NEW fetch (round 74 news latch)");
+    assert(healed3, "the new fetch delivers headlines even though the first one never settled (round 74 news latch)");
     dom.window.close();
   }
 
@@ -1877,6 +2115,25 @@ async function until(fn, timeoutMs) {
     const bst = JSON.parse(w.localStorage.getItem("echoshow5-fe-v1") || "{}");
     assert(bst.setupDone === "1", "the bootstrap save sets the page-side marker (round 72 items 1+3)");
     bootDom.window.close();
+  }
+
+  /* ===== round 74: 目覚まし画面の透過はニュース画面と同じ ===== */
+  {
+    const { dom } = makeDom(JSON.stringify({ setupDone: "1" }), true);
+    const w = dom.window;
+    await sleep(300);
+    const newsShade = w.getComputedStyle(w.document.querySelector("#scr-news .shade")).backgroundImage;
+    const alarmShade = w.getComputedStyle(w.document.querySelector("#scr-alarm .shade")).backgroundImage;
+    assert(newsShade.includes("rgba(7, 13, 30, 0.55)") && alarmShade === newsShade,
+      "the alarm shade matches the news shade (.55 -> .30 -> .18) (round 74 item D, got '" + alarmShade + "')");
+    w.show("alarm");
+    const rowReady = await until(() => w.document.querySelector("#scr-alarm .arow") !== null);
+    assert(rowReady, "the alarm rows render for the transparency check (round 74 item D)");
+    const newsItemBg = w.getComputedStyle(w.document.querySelector("#scr-news .nlist .nitem")).backgroundColor;
+    const alarmRowBg = w.getComputedStyle(w.document.querySelector("#scr-alarm .arow")).backgroundColor;
+    assert(newsItemBg === "rgba(0, 0, 0, 0)" && alarmRowBg === newsItemBg,
+      "the alarm rows carry no background, like the news list items (round 74 item D, got '" + alarmRowBg + "')");
+    dom.window.close();
   }
 
   console.log(failures === 0 ? "SMOKE OK" : "SMOKE FAILED (" + failures + ")");
