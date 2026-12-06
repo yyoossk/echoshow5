@@ -141,13 +141,19 @@ button{font-family:inherit;cursor:pointer}
 #cal-grid .cwd{font-size:12px;opacity:.75;padding:2px 0}
 #cal-grid .cwd.w0{color:#ff9d9d;opacity:1}
 #cal-grid .cwd.w6{color:#9dc4ff;opacity:1}
-#cal-grid .cday{position:relative;border-radius:10px;height:46px;margin:0;display:flex;flex-direction:column;justify-content:center;gap:1px;padding:2px 4px;line-height:1.15;text-align:left}
+#cal-grid .cday{position:relative;border-radius:10px;height:34px;margin:0;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:2px;padding:2px 3px;line-height:1.15;text-align:left}
 #cal-grid .cday.has{cursor:pointer;background:rgba(255,255,255,.05)}
-#cal-grid .cday .dtop{display:flex;align-items:baseline;gap:3px}
-#cal-grid .cday .dnum{font-size:15.5px;font-weight:600}
-#cal-grid .cday .dwd{font-size:10.5px;opacity:.8}
-#cal-grid .cday .cev{align-self:stretch;justify-content:flex-end;display:flex;align-items:center;gap:3px;font-size:10px;font-weight:700;color:#57e6a3;white-space:nowrap}
-#cal-grid .cday .cev i{width:6px;height:6px;border-radius:50%;background:#57e6a3;flex:none}
+#cal-grid .cday .dtop{display:flex;align-items:baseline;gap:2px;flex:none}
+#cal-grid .cday .dnum{font-size:13px;font-weight:600}
+#cal-grid .cday .dwd{font-size:8.5px;opacity:.8}
+#cal-grid .cday .cev{display:flex;align-items:center;gap:2px;font-size:8px;font-weight:700;color:#57e6a3;white-space:nowrap;flex:none}
+#cal-grid .cday .cev i{width:5px;height:5px;border-radius:50%;background:#57e6a3;flex:none}
+#cal-grid.dense .cday{gap:1px;padding:2px 2px}
+#cal-grid.dense .cday .dtop{gap:1px}
+#cal-grid.dense .cday .dnum{font-size:11.5px}
+#cal-grid.dense .cday .dwd{font-size:7.5px}
+#cal-grid.dense .cday .cev{gap:1px;font-size:7px}
+#cal-grid.dense .cday .cev i{width:4px;height:4px}
 #rempage{position:absolute;inset:0;z-index:50;background:#060a16;color:#e8eefc;padding:26px 40px;font-size:15px;overflow:auto}
 #rempage .rp-head{display:flex;align-items:center;gap:16px;margin-bottom:6px}
 #rempage .rp-title{font-size:19px;font-weight:800}
@@ -2763,21 +2769,30 @@ function renderCal(){
       if (calLocalOccursOn(ev, new Date(y, m, dd))) locSet[y + "-" + pad(m + 1) + "-" + pad(dd)] = 1;
     }
   });
+  var md = (typeof calMonthDays !== "undefined" && calMonthDays) || {};
+  var hasToday = typeof todayData !== "undefined" && todayData && todayData.events && todayData.events.length > 0;
+  var hasDay = {}, dowSet = {}, dowCount = 0;
+  for (var d0 = 1; d0 <= dim; d0++) {
+    var key0 = y + "-" + pad(m + 1) + "-" + pad(d0);
+    hasDay[d0] = !!md[key0] || !!locSet[key0] || (d0 === now.getDate() && hasToday);
+    if (hasDay[d0]) {
+      var w0 = new Date(y, m, d0).getDay();
+      if (!dowSet[w0]) { dowSet[w0] = 1; dowCount++; }
+    }
+  }
+  /* ラウンド78: 予定のある曜日が5つ以上ある月は、1行に収める
+     ためセル内の文字を一段小さくする（dense）。 */
+  grid.classList.toggle("dense", dowCount >= 5);
   var html = WD.map(function(w, i){ return '<span class="cwd w' + i + '">' + w + '</span>'; }).join("");
   for (var i = 0; i < first; i++) html += '<span class="cday emp"></span>';
   for (var d = 1; d <= dim; d++) {
     var key = y + "-" + pad(m + 1) + "-" + pad(d);
-    var md = (typeof calMonthDays !== "undefined" && calMonthDays) || {};
-    var has = !!md[key] || !!locSet[key] || (d === now.getDate() && typeof todayData !== "undefined" && todayData && todayData.events && todayData.events.length > 0);
-    /* ラウンド77 項目1: セルには日付と曜日を並べ、予定がある日は
-       セルの右端に緑の丸＋「予定あり」を出す（時計の日付の横では
-       ない）。旧来の点は、この丸＋文字に置き換えた。
-       修正（ラウンド77 出荷前）: 当初は .cev の箱自体を
-       align-self:flex-end で右に寄せていたが、印の幅（49px）が
-       セルの内側の幅と一致するため箱は全幅になり、中身が左端から
-       並んで「左端にある」ように見えた。.cev をセルの全幅に広げ
-       （align-self:stretch）、中身を justify-content:flex-end で
-       右端に寄せる形に変更した。 */
+    var has = hasDay[d];
+    /* ラウンド78 項目1（ラウンド77 の2段組みへのユーザー訂正）:
+       セルは1行だけにする。左に日付と曜日を並べ、予定がある日は
+       同じ行の右端に緑の丸＋「予定あり」を出す。2段目は廃止。
+       セル幅（約50px）に収めるため、印の文字は日付より小さくし、
+       セル内の余白も詰めた。 */
     var dow = WD[new Date(y, m, d).getDay()];
     html += '<span class="cday' + (d === now.getDate() ? " today" : "") + (has ? " has" : "") + '" data-k="' + key + '">' +
       '<span class="dtop"><span class="dnum">' + d + '</span><span class="dwd">' + dow + '</span></span>' +

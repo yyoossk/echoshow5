@@ -2562,6 +2562,40 @@ async function until(fn, timeoutMs) {
     const cell5 = w.document.querySelector('#cal-grid [data-k="' + keyOf(emptyDay) + '"]');
     assert(cell5 && !cell5.textContent.includes("予定あり") && !cell5.querySelector("i"),
       "a day without events shows neither the circle nor 予定あり (round 77 item 1)");
+    /* ラウンド78: 印は日付と同じ行（1行だけ）にあり、2段目は無い。
+       セルは横並びの flex で、子は .dtop と .cev の2つだけ。 */
+    assert(w.getComputedStyle(cellToday).flexDirection === "row",
+      "the day cell is a single horizontal row (round 78)");
+    assert(cellToday.children.length === 2 &&
+      cellToday.children[0].classList.contains("dtop") &&
+      cellToday.children[1].classList.contains("cev"),
+      "date block and 予定あり share the same row element, marker last (round 78)");
+    assert(cell5.children.length === 1 && cell5.children[0].classList.contains("dtop"),
+      "a day without events has only the date block in its row (round 78)");
+    assert(!w.document.getElementById("cal-grid").classList.contains("dense"),
+      "a month with events on 2 weekdays is not dense (round 78)");
+    dom.window.close();
+  }
+
+  /* ===== round 78: 予定のある曜日が多い月は dense で1行に収める ===== */
+  {
+    const now = new Date();
+    const P2 = (n) => String(n).padStart(2, "0");
+    const Y = now.getFullYear(), M = now.getMonth();
+    const keyOf = (d) => Y + "-" + P2(M + 1) + "-" + P2(d);
+    /* 1〜7日は必ず7つの異なる曜日を含む */
+    const many = [1, 2, 3, 4, 5, 6, 7].map((d) => ({
+      id: "mx" + d, title: "予定" + d, date: keyOf(d), sh: 9, sm: 0, eh: 10, em: 0, repeat: "none",
+    }));
+    const { dom } = makeDom(JSON.stringify({ setupDone: "1", calLocal: many }), true);
+    const w = dom.window;
+    await sleep(300);
+    w.renderCal();
+    assert(w.document.getElementById("cal-grid").classList.contains("dense"),
+      "a month with events on 7 weekdays switches the grid to dense (round 78)");
+    const cell3 = w.document.querySelector('#cal-grid [data-k="' + keyOf(3) + '"]');
+    assert(cell3 && cell3.children.length === 2 && cell3.children[1].classList.contains("cev"),
+      "dense cells still keep date and 予定あり on the same row (round 78)");
     dom.window.close();
   }
 
