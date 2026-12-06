@@ -1,7 +1,7 @@
 package com.rusty.museecho.ui
 
 /**
- * The first-launch setup phases of Muse Home.
+ * The first-launch setup phases of Echo Dashboard.
  *
  * Since the muse-echo removal there is exactly one step left: the
  * dashboard settings. The stored values keep their historical

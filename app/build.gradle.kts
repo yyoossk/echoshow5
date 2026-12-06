@@ -66,14 +66,18 @@ android {
     }
 
     defaultConfig {
-        // Integrated Echo Show 5 + muse-echo build: a separate app that can
-        // coexist with both muse-echo-ja and the standalone dashboard app.
-        applicationId = "com.yyoo.echoshow5muse"
+        // Round 77: renamed to エコーダッシュボード (Echo Dashboard).
+        // The muse-echo features are gone, so the app starts over under a
+        // new applicationId: it installs as a NEW app alongside the old
+        // ミューズホーム (com.yyoo.echoshow5muse), which can then be
+        // uninstalled. Version restarts at 1.0 / code 1 (first release
+        // under the new name); the BUILD_TAG mechanism is unchanged.
+        applicationId = "com.yyoo.echodashboard"
         // The Echo Show 5 runs LineageOS 18 (Android 11 / API 30).
         minSdk = 26
         targetSdk = 34
-        versionCode = gitCommitCount
-        versionName = "0.3.$gitCommitCount"
+        versionCode = 1
+        versionName = "1.0"
         // Primary-dex keep list (round-11 lightweighting, item 3):
         // in the shipped multidex APK the launcher activity was NOT
         // in classes.dex (it sat in classes3.dex — verified with

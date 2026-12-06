@@ -34,7 +34,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
 /**
- * Muse Home is a dashboard-only app: the dashboard page (clock,
+ * Echo Dashboard is a dashboard-only app: the dashboard page (clock,
  * weather, news, music, radio, photos) plus the weekly alarm. The
  * muse-echo screen, voice engine and pairing that used to share
  * this activity are removed in full.

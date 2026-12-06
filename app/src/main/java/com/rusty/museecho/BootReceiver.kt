@@ -8,7 +8,7 @@ import com.rusty.museecho.alarm.AlarmScheduler
 /**
  * Rebooks the weekly alarm after a reboot and after the app itself
  * is updated (an update clears AlarmManager bookings). Nothing else
- * needs to come back at boot: Muse Home is dashboard-only now, and
+ * needs to come back at boot: Echo Dashboard is dashboard-only now, and
  * the dashboard starts when the user opens the app.
  */
 class BootReceiver : BroadcastReceiver() {

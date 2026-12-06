@@ -64,10 +64,10 @@ object UpdateSkip {
 
 /** The outcome of a detailed update check, for surfaces that report back to the user. */
 sealed interface GithubCheckResult {
-    /** A Muse Home release newer than the running build exists. */
+    /** A Echo Dashboard release newer than the running build exists. */
     data class Newer(val release: GithubRelease) : GithubCheckResult
 
-    /** No newer Muse Home release (or none at all) in the releases list. */
+    /** No newer Echo Dashboard release (or none at all) in the releases list. */
     object UpToDate : GithubCheckResult
 
     /** The check itself failed (offline, HTTP error, unparsable response). */
@@ -76,10 +76,10 @@ sealed interface GithubCheckResult {
 
 /**
  * Picks the update out of a GitHub releases list, as a pure function so it
- * can be unit-tested. The Muse Home repository (yyoossk/echoshow5) also
+ * can be unit-tested. The Echo Dashboard repository (yyoossk/echoshow5) also
  * hosts the standalone Echo Show app's releases, which never carry a
- * MuseHome.apk asset — so the /releases/latest endpoint alone is not
- * enough: a newer standalone-only release would shadow a Muse Home one.
+ * EchoDashboard.apk asset — so the /releases/latest endpoint alone is not
+ * enough: a newer standalone-only release would shadow a Echo Dashboard one.
  * A release qualifies when it is neither a draft nor a prerelease, its tag
  * is a release tag newer than [currentTag], and it has an asset named
  * [assetName] with a download URL. Of the qualifying releases the one with
@@ -106,8 +106,8 @@ object GithubReleasePicker {
 }
 
 /**
- * Muse Home's own GitHub auto-update. Checks this app's releases in
- * yyoossk/echoshow5 — only releases carrying a MuseHome.apk asset count,
+ * Echo Dashboard's own GitHub auto-update. Checks this app's releases in
+ * yyoossk/echoshow5 — only releases carrying an EchoDashboard.apk asset count,
  * see [GithubReleasePicker] — downloads the APK and hands it to Android's
  * PackageInstaller, exactly like the hub flow does. The automatic check
  * treats every failure as silent: offline or rate-limited just means no
@@ -129,7 +129,7 @@ class GithubUpdater(private val context: Context) {
             runCatching {
                 val req = Request.Builder()
                     .url("https://api.github.com/repos/$REPO/releases?per_page=10")
-                    .header("User-Agent", "MuseHome/${BuildConfig.VERSION_NAME} (auto-update check)")
+                    .header("User-Agent", "EchoDashboard/${BuildConfig.VERSION_NAME} (auto-update check)")
                     .header("Accept", "application/vnd.github+json")
                     .build()
                 http.newCall(req).execute().use { resp ->
@@ -151,7 +151,7 @@ class GithubUpdater(private val context: Context) {
     suspend fun download(release: GithubRelease): File = withContext(Dispatchers.IO) {
         val file = File(context.cacheDir, "github-update.apk")
         val req = Request.Builder().url(release.apkUrl)
-            .header("User-Agent", "MuseHome/${BuildConfig.VERSION_NAME} (auto-update)")
+            .header("User-Agent", "EchoDashboard/${BuildConfig.VERSION_NAME} (auto-update)")
             .build()
         http.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) error("HTTP ${resp.code}")
@@ -186,7 +186,7 @@ class GithubUpdater(private val context: Context) {
         val id = installer.createSession(params)
         installer.openSession(id).use { session ->
             apk.inputStream().use { input ->
-                session.openWrite("musehome.apk", 0, apk.length()).use { out ->
+                session.openWrite("echodashboard.apk", 0, apk.length()).use { out ->
                     input.copyTo(out)
                     session.fsync(out)
                 }
@@ -199,8 +199,8 @@ class GithubUpdater(private val context: Context) {
     }
 
     companion object {
-        /** Muse Home's own releases live in the Echo Show 5 repository. */
+        /** Echo Dashboard's own releases live in the Echo Show 5 repository. */
         const val REPO = "yyoossk/echoshow5"
-        const val APK_ASSET = "MuseHome.apk"
+        const val APK_ASSET = "EchoDashboard.apk"
     }
 }

@@ -31,10 +31,10 @@ private enum class UpdateStage { NONE, OFFER, NEED_PERMISSION, DOWNLOADING, FAIL
 private const val UPDATE_RECHECK_MS = 6 * 60 * 60 * 1000L
 
 /**
- * Muse Home's GitHub auto-update prompt. Checks once when the app starts
+ * Echo Dashboard's GitHub auto-update prompt. Checks once when the app starts
  * and again every 6 hours while composed (composed at the integrated root,
  * so the offer can appear over the dashboard too). Only releases carrying
- * a MuseHome.apk asset are ever offered (see GithubReleasePicker).
+ * an EchoDashboard.apk asset are ever offered (see GithubReleasePicker).
  * Silent when offline, up to date, the check fails in any way, or the
  * auto-update setting is off.
  */

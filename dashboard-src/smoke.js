@@ -1850,7 +1850,7 @@ async function until(fn, timeoutMs) {
     /* ホーム側: 検証子だけが残っていて手元にデータが無い状態で
        loadNews しても、304 で「読み込み中」のまま固まらないこと。 */
     const rssUrl = "https://api.rss2json.com/v1/api.json?rss_url=" +
-      encodeURIComponent("https://example.com/top.xml") + "&count=3";
+      encodeURIComponent("https://example.com/top.xml") + "&count=4";
     const condSeed = {}; condSeed[rssUrl] = { etag: '"n74"', lm: null };
     const { dom } = makeDom(JSON.stringify({
       setupDone: "1",
@@ -2525,6 +2525,131 @@ async function until(fn, timeoutMs) {
     assert(popText.includes("端末の予定") && popText.includes("この端末"),
       "the day pop lists the local event with its source label (round 76 local cal)");
     dom.window.close();
+  }
+
+  /* ===== round 77 item 1: カレンダーのセル内の「● 予定あり」 ===== */
+  {
+    const now = new Date();
+    const P2 = (n) => String(n).padStart(2, "0");
+    const Y = now.getFullYear(), M = now.getMonth();
+    const keyOf = (d) => Y + "-" + P2(M + 1) + "-" + P2(d);
+    const todayKey = keyOf(now.getDate());
+    const d20 = keyOf(20);
+    const { dom } = makeDom(JSON.stringify({
+      setupDone: "1",
+      calLocal: [
+        { id: "lx1", title: "端末の予定", date: todayKey, sh: 18, sm: 0, eh: 19, em: 0, repeat: "none" },
+        { id: "lx2", title: "20日の予定", date: d20, sh: 13, sm: 0, eh: 14, em: 0, repeat: "none" },
+      ],
+    }), true);
+    const w = dom.window;
+    await sleep(300);
+    /* 時計の日付の横には何も出ない（置き場所はカレンダーの中だけ） */
+    assert(w.document.getElementById("dash-date-ev") === null,
+      "nothing is added next to the clock date (round 77 item 1)");
+    w.renderCal();
+    const cellToday = w.document.querySelector('#cal-grid [data-k="' + todayKey + '"]');
+    const cell20 = w.document.querySelector('#cal-grid [data-k="' + d20 + '"]');
+    const wdToday = "日月火水木金土"[now.getDay()];
+    assert(cellToday && cellToday.textContent.includes("予定あり") && cellToday.querySelector(".cev i"),
+      "today's cell shows the green circle + 予定あり at its right end (round 77 item 1)");
+    assert(cell20 && cell20.textContent.includes("予定あり") && cell20.querySelector(".cev i"),
+      "the 20th's cell shows the green circle + 予定あり (round 77 item 1)");
+    assert(cellToday.textContent.includes(wdToday),
+      "each cell also shows the weekday next to the date (round 77 item 1)");
+    /* 予定の無い日には丸も文字も出ない */
+    const emptyDay = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11].find((d) => d !== now.getDate() && d !== 20);
+    const cell5 = w.document.querySelector('#cal-grid [data-k="' + keyOf(emptyDay) + '"]');
+    assert(cell5 && !cell5.textContent.includes("予定あり") && !cell5.querySelector("i"),
+      "a day without events shows neither the circle nor 予定あり (round 77 item 1)");
+    dom.window.close();
+  }
+
+  /* ===== round 77 fix: ホームの見出しは合計4件まで ===== */
+  {
+    const { dom } = makeDom(JSON.stringify({
+      setupDone: "1",
+      newsCats: [{ label: "全体", src: "Yahoo!ニュース", url: "https://example.com/top.xml" }],
+    }), true);
+    const w = dom.window;
+    await sleep(300);
+    const SIX = [1, 2, 3, 4, 5, 6].map((n) => ({ title: "見出し" + n, link: "https://example.com/" + n }));
+    /* 今日の予定ブロックがある状態（以前は2件に絞られていた） */
+    w.document.getElementById("scr-dash").classList.add("has-today");
+    w.renderNews(SIX);
+    let items = [...w.document.querySelectorAll("#news-list .nitem")];
+    assert(items.length === 4,
+      "home news shows 4 headlines even with the today block (round 77 fix, got " + items.length + ")");
+    assert(items[3].textContent.includes("見出し4"),
+      "the 4th home headline is the 4th item (round 77 fix)");
+    /* 今日の予定ブロックが無い状態でも4件 */
+    w.document.getElementById("scr-dash").classList.remove("has-today");
+    w.renderNews(SIX);
+    items = [...w.document.querySelectorAll("#news-list .nitem")];
+    assert(items.length === 4,
+      "home news shows 4 headlines without the today block too (round 77 fix, got " + items.length + ")");
+    /* 4件未満しか無ければ、その件数だけ */
+    w.renderNews(SIX.slice(0, 3));
+    items = [...w.document.querySelectorAll("#news-list .nitem")];
+    assert(items.length === 3,
+      "home news shows all 3 when only 3 exist (round 77 fix, got " + items.length + ")");
+    dom.window.close();
+  }
+
+  /* ===== round 77 fix: ホームの再生中タイトルのマーキー ===== */
+  {
+    const seedMq = JSON.stringify({ setupDone: "1" });
+    function mqDom(){
+      return makeDom(seedMq, true);
+    }
+    function setWidths(w, sw, cw){
+      const view = w.document.getElementById("np-title");
+      const inner = w.document.getElementById("np-title-in");
+      Object.defineProperty(inner, "scrollWidth", { configurable: true, get: () => sw });
+      Object.defineProperty(view, "clientWidth", { configurable: true, get: () => cw });
+      return { view, inner };
+    }
+    /* 見切れる長い名前: スクロールの対象になり、末尾位置まで流れる */
+    {
+      const { dom } = mqDom();
+      const w = dom.window;
+      await sleep(300);
+      const { inner } = setWidths(w, 400, 200);
+      inner.textContent = "音楽： とても長い曲の名前です。これは表示領域に入りきらないので流れます";
+      w.npMarqueeSync();
+      assert(inner.dataset.mq === "run",
+        "an overflowing now-playing title gets the scrolling treatment (round 77 marquee)");
+      await sleep(1900);
+      assert(inner.style.transform === "translateX(-200px)",
+        "the marquee moves toward the end of the title (round 77 marquee, got '" + inner.style.transform + "')");
+      dom.window.close();
+    }
+    /* 収まる短い名前: 静止表示のまま */
+    {
+      const { dom } = mqDom();
+      const w = dom.window;
+      await sleep(300);
+      const { inner } = setWidths(w, 120, 200);
+      inner.textContent = "音楽： 短い曲";
+      w.npMarqueeSync();
+      assert(!inner.dataset.mq && !inner.style.transform,
+        "a short now-playing title stays static (round 77 marquee)");
+      dom.window.close();
+    }
+    /* アニメーションを減らす環境: 流さず省略記号で切る */
+    {
+      const { dom } = mqDom();
+      const w = dom.window;
+      await sleep(300);
+      Object.defineProperty(w, "matchMedia", { configurable: true,
+        value: () => ({ matches: true, addEventListener: () => {}, addListener: () => {} }) });
+      const { inner } = setWidths(w, 400, 200);
+      inner.textContent = "音楽： とても長い曲の名前です。これは表示領域に入りきらないので流れます";
+      w.npMarqueeSync();
+      assert(inner.dataset.mq === "off" && inner.classList.contains("mq-off") && !inner.style.transform,
+        "with reduced motion the title is ellipsized, not scrolled (round 77 marquee)");
+      dom.window.close();
+    }
   }
 
   console.log(failures === 0 ? "SMOKE OK" : "SMOKE FAILED (" + failures + ")");
