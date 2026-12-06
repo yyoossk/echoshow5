@@ -11,6 +11,7 @@ document.getElementById("in-radiovol").value=store.musicVol||"80";
 setTabBuilt={};
 ensureSetTab(setTabCurrent);
 try{paintNewsDays();}catch(e){}
+try{panelBgEnsure();}catch(e){}
 panel.classList.add("on");panel.scrollTop=0;
 }
 var pagerSettingsBtn2=document.getElementById("pager-settings");
@@ -26,7 +27,7 @@ store.newsCats=newsCats().concat([{label:name,src:src,url:url}]);
 if(!newsCat)newsCat=url;
 document.getElementById("in-newsname").value="";
 document.getElementById("in-newsurl").value="";
-save();renderNewsSettings();buildNewsTabs();loadNews();toast("タグを追加しました");
+save();renderNewsSettings();loadNews();toast("タグを追加しました");
 });
 document.getElementById("in-newsdays-minus").addEventListener("click",function(){
 if(typeof setNewsDays==="function"&&typeof newsDays==="function")setNewsDays(newsDays()-1);

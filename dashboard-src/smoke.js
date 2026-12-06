@@ -117,6 +117,24 @@
  *     in the pager (right of the alarm box) opens the panel; and
  *     the calendar panel is extended upward (top 80px → 14px)
  *     without moving the weather card.
+ *   - round 73: home news loses the rest of its furniture — the
+ *     per-item source pill (the read-aloud button next to it is a
+ *     separate element and stays) and the tag/tab row above the
+ *     headlines (#ntabs / buildNewsTabs are gone entirely; the
+ *     home list simply shows the default category's headlines);
+ *     the calendar header's static 「●予定あり」 legend is
+ *     removed (the per-day dots stay); and the news and alarm
+ *     screens get their own wallpapers (wp-news.webp with a
+ *     newspaper on the table, wp-alarm.webp — darker and calmer,
+ *     with an alarm clock on the windowsill) instead of sharing
+ *     the home screen's wp-dash-1.webp; the news screen's tag
+ *     strip stays a single row and slides sideways (nowrap +
+ *     overflow-x auto, chips never wrap); the settings panel
+ *     gets its own wallpaper (wp-settings.webp, created by
+ *     panelBgEnsure on first open, under the panel's shade);
+ *     and the first-run bootstrap references no wallpaper at
+ *     all (the dead CONFIG bgFile entry is gone and
+ *     panelBgEnsure is a no-op stub there).
  * The part files are served to jsdom by a request interceptor that
  * maps part-*.js URLs to the files next to the page (in the app they
  * are sibling assets loaded by relative URL from the same folder).
@@ -683,7 +701,6 @@ async function until(fn, timeoutMs) {
     await sleep(300);
     w.store.newsCats = [{ label: "全体", src: "Yahoo!ニュース", url: "https://news.yahoo.co.jp/rss/topics/top-picks.xml" }];
     w.newsCat = w.store.newsCats[0].url;
-    w.buildNewsTabs();
     const calls = [];
     let jsonCalls = 0;
     w.fetch = (url, opts) => {
@@ -1091,12 +1108,13 @@ async function until(fn, timeoutMs) {
       "the persisted station grid is not built before the panel opens (first-run speed 2)");
     assert(w.document.head.querySelectorAll('link[rel="preconnect"]').length === 0,
       "no preconnect hints are added before the panel opens (first-run speed 2)");
-    // The news tab build and the first clock render are deferred
-    // too: the static markup (the .nlab label, the --:-- clock)
-    // must still be untouched. (Guard: near a minute boundary the
-    // clock job itself may legitimately fire first.)
-    assert(w.document.querySelector("#ntabs .nlab") !== null,
-      "the news tabs are not built before the panel opens (first-run speed 3)");
+    // The first clock render is deferred too: the static markup
+    // (the --:-- clock) must still be untouched. (Guard: near a
+    // minute boundary the clock job itself may legitimately fire
+    // first.) The home news tab row no longer exists at all
+    // (round 73 item B), before or after the panel opens.
+    assert(w.document.getElementById("ntabs") === null,
+      "the home news has no tag/tab row (round 73 item B)");
     if (new Date().getSeconds() < 55) {
       assert(w.document.getElementById("dash-clock").textContent === "--:--",
         "the first clock render has not run before the panel opens (got '" +
@@ -1121,8 +1139,8 @@ async function until(fn, timeoutMs) {
       "the persisted station grid is built once the panel is open (first-run speed 2)");
     assert(w.document.head.querySelectorAll('link[rel="preconnect"]').length > 0,
       "the preconnect hints are added once the panel is open (first-run speed 2)");
-    assert(w.document.querySelector("#ntabs .nlab") === null,
-      "the news tabs are built once the panel is open (first-run speed 3)");
+    assert(w.document.getElementById("ntabs") === null,
+      "the home news still has no tag/tab row after the panel opens (round 73 item B)");
     assert(/^\d{1,2}:\d{2}$/.test(w.document.getElementById("dash-clock").textContent),
       "the first clock render runs once the panel is open (got '" +
         w.document.getElementById("dash-clock").textContent + "')");
@@ -1177,11 +1195,12 @@ async function until(fn, timeoutMs) {
     assert(rows[1].classList.contains("off"), "an off day row is dimmed");
     // Wallpaper: the alarm screen carries the same bgimg + shade
     // mechanism as the home, music and radio screens, lazy-loaded
-    // by show() from data-bg.
+    // by show() from data-bg — with its OWN wallpaper since
+    // round 73 (wp-alarm.webp, not the home screen's wp-dash-1).
     const abg = w.document.querySelector("#scr-alarm .bgimg");
-    assert(abg !== null && abg.getAttribute("data-bg") === "wp-dash-1.webp",
-      "the alarm screen carries a wallpaper image like the other screens");
-    assert(abg !== null && abg.src.includes("wp-dash-1.webp"),
+    assert(abg !== null && abg.getAttribute("data-bg") === "wp-alarm.webp",
+      "the alarm screen carries its own wallpaper image (round 73)");
+    assert(abg !== null && abg.src.includes("wp-alarm.webp"),
       "show('alarm') lazy-loads the alarm wallpaper (got '" + (abg && abg.src) + "')");
     assert(w.document.querySelector("#scr-alarm .shade") !== null,
       "the alarm screen carries the shade layer like the other screens");
@@ -1503,6 +1522,172 @@ async function until(fn, timeoutMs) {
     dom.window.close();
   }
 
+  /* ===== round 73: ホームのニュースは見出しと読み上げだけ／カレンダーの凡例なし／画面ごとの壁紙 ===== */
+  {
+    const { dom } = makeDom(JSON.stringify({
+      setupDone: "1",
+      newsCats: [{ label: "全体", src: "Yahoo!ニュース", url: "https://example.com/top.xml" }],
+    }), true);
+    const w = dom.window;
+    await sleep(300);
+    w.renderNews([{ title: "見出しその1", link: "https://example.com/a" }, { title: "見出しその2", link: "" }]);
+    const items = [...w.document.querySelectorAll("#news-list .nitem")];
+    assert(items.length === 2, "home news renders the items (round 73)");
+    assert(items.every((n) => n.querySelector(".src") === null),
+      "home news items carry no source pill (round 73 item A)");
+    assert(!w.document.getElementById("news-list").textContent.includes("Yahoo!ニュース"),
+      "the source name text is gone from home news (round 73 item A)");
+    assert(items.every((n) => n.querySelector(".spk") !== null),
+      "the read-aloud button (a separate element outside the pill) stays (round 73 item A)");
+    assert(w.document.getElementById("ntabs") === null && typeof w.buildNewsTabs === "undefined",
+      "no tag/tab row and no tab builder on the home screen (round 73 item B)");
+    assert(w.document.querySelector("#calpanel .callegend") === null &&
+      !w.document.querySelector("#calpanel .calhead").textContent.includes("予定あり"),
+      "the calendar header has no 予定あり legend (round 73 item C)");
+    assert(w.document.querySelector("#scr-news .bgimg").getAttribute("data-bg") === "wp-news.webp",
+      "the news screen uses its own wallpaper (round 73 wallpapers)");
+    assert(w.document.querySelector("#scr-alarm .bgimg").getAttribute("data-bg") === "wp-alarm.webp",
+      "the alarm screen uses its own wallpaper (round 73 wallpapers)");
+    assert(w.document.getElementById("dash-bg").getAttribute("src") === "wp-dash-1.webp",
+      "the home screen keeps its wallpaper (round 73 wallpapers)");
+    /* 設定画面の壁紙: パネルを初めて開いたときに panelBgEnsure が
+       背景（wp-settings.webp＋影）をインラインで載せる。 */
+    w.document.getElementById("pager-settings").click();
+    const panelReady = await until(() =>
+      w.document.getElementById("panel").classList.contains("on") &&
+      w.document.getElementById("panel").getAttribute("data-wpbg") === "1");
+    assert(panelReady, "opening the settings panel applies its wallpaper (round 73 settings wallpaper)");
+    assert(w.document.getElementById("panel").style.backgroundImage.includes("wp-settings.webp"),
+      "the settings panel background is wp-settings.webp under the shade (round 73 settings wallpaper)");
+    dom.window.close();
+  }
+
+  /* ===== round 73: ニュース画面のタグは1行のまま横へ滑る ===== */
+  {
+    const P2 = (n) => String(n).padStart(2, "0");
+    const ago = (n, hh) => {
+      const d = new Date(Date.now() - n * 86400000);
+      return d.getFullYear() + "-" + P2(d.getMonth() + 1) + "-" + P2(d.getDate()) + " " + P2(hh) + ":00:00";
+    };
+    const cats = [];
+    for (let i = 1; i <= 9; i++) cats.push({ label: "タグ" + i, src: "Yahoo!ニュース", url: "https://example.com/c" + i + ".xml" });
+    const { dom } = makeDom(JSON.stringify({ setupDone: "1", newsCats: cats }), true);
+    const w = dom.window;
+    await sleep(300);
+    w.fetch = (url) => {
+      const u = String(url);
+      if (u.includes("rss2json")) {
+        const m = u.match(/c(\d)\.xml/);
+        const items = m ? [{ title: "タグ" + m[1] + "の見出し", link: "https://example.com/x", pubDate: ago(0, 10) }] : [];
+        return Promise.resolve({ ok: true, status: 200,
+          headers: { get: () => null },
+          json: () => Promise.resolve({ status: "ok", items }),
+          text: () => Promise.resolve("") });
+      }
+      return Promise.reject(new Error("offline in smoke test"));
+    };
+    w.show("news");
+    const strip = w.document.getElementById("news-tags");
+    const chipsReady = await until(() => strip.querySelectorAll("button").length === 10);
+    assert(chipsReady, "all-tags plus nine tag chips are in the strip (got " +
+      strip.querySelectorAll("button").length + ") (round 73 tag strip)");
+    const stripStyle = w.getComputedStyle(strip);
+    assert(stripStyle.flexWrap === "nowrap",
+      "the tag strip never wraps (flex-wrap:nowrap, got '" + stripStyle.flexWrap + "') (round 73 tag strip)");
+    assert(stripStyle.overflowX === "auto",
+      "the tag strip scrolls sideways (overflow-x:auto, got '" + stripStyle.overflowX + "') (round 73 tag strip)");
+    const chipStyle = w.getComputedStyle(strip.querySelectorAll("button")[9]);
+    assert(chipStyle.flexShrink === "0" || chipStyle.flex === "none",
+      "tag chips do not shrink to fit (round 73 tag strip)");
+    const last = strip.querySelectorAll("button")[9];
+    assert(last.textContent === "タグ9", "the last tag is in the DOM beyond the visible row (round 73 tag strip)");
+    last.click();
+    const filtered = await until(() =>
+      [...w.document.querySelectorAll("#news-full-list .nitem .ttl")].some((e) => e.textContent.includes("タグ9の見出し")));
+    assert(filtered, "the off-row tag stays tappable and filters the list (round 73 tag strip)");
+    assert(strip.querySelectorAll("button")[9].classList.contains("sel"),
+      "the tapped off-row tag shows the selected state (round 73 tag strip)");
+    dom.window.close();
+  }
+
+  /* ===== round 73: ラジオ再生後にニュース画面が読み込み中で固まらない =====
+     再現手順: ニュースを開く→ラジオを再生→定期リフレッシュが
+     ニュース画面のキャッシュを消す（ラジオ画面に居る間）→
+     ニュース画面を開き直す。修正前は取得が始まらず読み込み中の
+     まま固まった。ついでに、全取得が失敗した場合も読み込み中が
+     解除される（フェイルセーフ）ことを確認する。 */
+  {
+    const P2 = (n) => String(n).padStart(2, "0");
+    const today = (hh) => {
+      const d = new Date();
+      return d.getFullYear() + "-" + P2(d.getMonth() + 1) + "-" + P2(d.getDate()) + " " + P2(hh) + ":00:00";
+    };
+    const okFetch = (url) => {
+      const u = String(url);
+      if (u.includes("rss2json")) {
+        return Promise.resolve({ ok: true, status: 200,
+          headers: { get: () => null },
+          json: () => Promise.resolve({ status: "ok", items: [
+            { title: "固まり再現の見出し1", link: "https://example.com/1", pubDate: today(10) },
+            { title: "固まり再現の見出し2", link: "https://example.com/2", pubDate: today(9) },
+          ] }),
+          text: () => Promise.resolve("") });
+      }
+      if (u.includes("somafm.com/channels.json")) {
+        return Promise.resolve({ ok: true, status: 200, headers: { get: () => null },
+          json: () => Promise.resolve({ channels: [] }), text: () => Promise.resolve("{}") });
+      }
+      return Promise.reject(new Error("offline in smoke test"));
+    };
+    const { dom } = makeDom(JSON.stringify({
+      setupDone: "1",
+      newsCats: [{ label: "全体", src: "Yahoo!ニュース", url: "https://example.com/top.xml" }],
+    }), true);
+    const w = dom.window;
+    await sleep(300);
+    w.fetch = okFetch;
+    w.show("news");
+    const firstOk = await until(() =>
+      w.document.getElementById("news-full-list").textContent.includes("固まり再現の見出し1"));
+    assert(firstOk, "the news screen loads its headlines on first open (round 73 radio-news)");
+    /* ラジオを再生する（メディア要素は実機相当に差し替え） */
+    w.show("radio");
+    const radioReady = await until(() => typeof w.togglePlay === "function");
+    assert(radioReady, "the radio part loads (round 73 radio-news)");
+    const pl = w.document.getElementById("player");
+    pl.play = () => Promise.resolve(); pl.pause = () => {};
+    w.togglePlay(w.musicStations()[0]);
+    await sleep(200);
+    assert(!!w.eval("curPlay.url"), "a radio station is playing (round 73 radio-news)");
+    /* 30分ごとの定期リフレッシュが、ラジオ画面に居る間に
+       ニュース画面のキャッシュを消した状態を再現する */
+    w.eval("newsCache = {}; newsPageCache = {};");
+    w.show("news");
+    const healed = await until(() =>
+      w.document.getElementById("news-full-list").textContent.includes("固まり再現の見出し1"));
+    assert(healed, "after radio playback and a cache-clearing refresh, the news screen reloads its headlines (round 73 radio-news)");
+    assert(!w.document.getElementById("news-full-list").textContent.includes("読み込み中"),
+      "the news screen is not stuck on the loading indication (round 73 radio-news)");
+    dom.window.close();
+  }
+  {
+    /* フェイルセーフ: 全ての取得が失敗しても読み込み中で固まらない */
+    const { dom } = makeDom(JSON.stringify({
+      setupDone: "1",
+      newsCats: [{ label: "全体", src: "Yahoo!ニュース", url: "https://example.com/top.xml" }],
+    }), true);
+    const w = dom.window;
+    await sleep(300);
+    w.fetch = () => Promise.reject(new Error("offline in smoke test"));
+    w.show("news");
+    const failed = await until(() =>
+      w.document.getElementById("news-full-list").textContent.includes("取得できませんでした"), 15000);
+    assert(failed, "when every news fetch fails, the loading state clears into a failure message (round 73 radio-news fail-safe)");
+    assert(!w.document.getElementById("news-full-list").textContent.includes("読み込み中"),
+      "a failed load never leaves the loading indication up (round 73 radio-news fail-safe)");
+    dom.window.close();
+  }
+
   /* ===== round 72: カレンダーの「予定あり」は本当にある日だけ ===== */
   {
     const now = new Date();
@@ -1653,6 +1838,8 @@ async function until(fn, timeoutMs) {
     }
     assert(bootHtml.length < html.length / 2,
       "the bootstrap page is less than half the full page (" + bootHtml.length + " vs " + html.length + ") (round 72 item 3)");
+    assert(!bootHtml.includes("wp-"),
+      "the bootstrap references no wallpaper asset at all (round 73 first-run)");
     const bootDom = new JSDOM(bootHtml, {
       url: "https://localhost/",
       runScripts: "dangerously",
@@ -1679,6 +1866,9 @@ async function until(fn, timeoutMs) {
     assert(ret === "done", "the bootstrap opens the first-run panel (round 72 item 3)");
     assert(w.document.getElementById("panel").classList.contains("on"),
       "the bootstrap panel is open (round 72 item 3)");
+    assert(w.document.getElementById("panel").getAttribute("data-wpbg") === null &&
+      w.document.getElementById("panel").style.backgroundImage === "",
+      "the bootstrap panel opens with no wallpaper (round 73 first-run)");
     assert(w.document.getElementById("setupcover").style.display === "none",
       "the bootstrap cover lifts when the panel opens (round 72 item 3)");
     w.document.getElementById("btn-save").click();

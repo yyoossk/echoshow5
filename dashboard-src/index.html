@@ -64,20 +64,15 @@ button{font-family:inherit;cursor:pointer}
 #scr-dash .hourly .hcard .ht{font-size:19px;font-weight:800;color:#ffc06e}
 #scr-dash .hourly .hcard .hp{font-size:10px;opacity:.75;margin-top:2px}
 #scr-dash .news{position:absolute;left:30px;top:348px;width:402px}
-#scr-dash .news .ntabs{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}
-#scr-dash .news .ntabs .nlab{font-size:14px;font-weight:700;margin-right:2px;flex:none;white-space:nowrap}
-#scr-dash .news .ntabs .nlab i{color:#57e6a3;font-style:normal}
-#scr-dash .news .ntabs button{background:rgba(10,18,40,.55);color:#e8eefc;border:1px solid rgba(255,255,255,.28);border-radius:9px;padding:5px 10px;font-size:12.5px;flex:none;white-space:nowrap}
-#scr-dash .news .ntabs button.sel{background:rgba(38,110,92,.9);border-color:rgba(87,230,163,.65)}
 .nset-row{display:flex;gap:6px;align-items:center;margin:4px 0;font-size:13.5px}
 .nset-row button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:6px 14px;font-size:12.5px;flex:none}
 .nset-row button:disabled{opacity:.45}
 #scr-dash .news .nitem{display:flex;gap:9px;align-items:flex-start;font-size:14.5px;margin-top:8px}
-/* バグ修正（ホームのニュース）: タグ名（.cat）はホームに出さない
-   （タグで読むのはニュース画面の役割）。見出しは1行で切らず、
-   折り返して全文を読めるようにする。 */
+/* バグ修正（ホームのニュース）: タグ名（.cat）も配信元ピル
+   （.src）もホームに出さない（タグで読むのはニュース画面の
+   役割）。見出しは1行で切らず、折り返して全文を読めるように
+   する。残すのは見出しと読み上げボタンだけ。 */
 #scr-dash .news .nitem .ttl{flex:1;min-width:0;white-space:normal;overflow:visible;line-height:1.45;text-shadow:0 1px 5px rgba(0,0,0,.9)}
-#scr-dash .news .nitem .src{flex:none;background:rgba(8,12,26,.78);border-radius:7px;padding:3px 9px;font-size:11px}
 #scr-dash .news .nitem{cursor:pointer}
 #scr-dash .news .nitem a.ttl{color:inherit;text-decoration:none}
 #scr-dash .news .nitem .spk{flex:none;font-size:12px;opacity:.8}
@@ -132,8 +127,6 @@ button{font-family:inherit;cursor:pointer}
    上げても天気の表示には被らない。 */
 #calpanel{position:absolute;right:22px;top:14px;bottom:60px;width:398px;z-index:2;display:flex;flex-direction:column;background:rgba(10,14,30,.48);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:12px 16px 10px;box-shadow:0 16px 40px rgba(0,0,0,.35);backdrop-filter:blur(4px);color:#fff}
 #calpanel .calhead{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:800;letter-spacing:.08em;margin-bottom:8px}
-#calpanel .callegend{font-size:10.5px;font-weight:400;opacity:.75;letter-spacing:0}
-#calpanel .callegend i{display:inline-block;width:5px;height:5px;border-radius:50%;background:#57e6a3;margin-right:4px;vertical-align:2px}
 #cal-grid{flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:1fr;align-items:center;gap:3px;text-align:center}
 #cal-grid .cwd{font-size:12px;opacity:.75;padding:2px 0}
 #cal-grid .cwd.w0{color:#ff9d9d;opacity:1}
@@ -238,8 +231,11 @@ button{font-family:inherit;cursor:pointer}
 #scr-news .ndays-ctl{margin-left:auto;display:flex;align-items:center;gap:9px;font-size:13.5px}
 #scr-news .ndays-ctl button{width:38px;height:38px;border-radius:50%;background:#22336b;color:#fff;border:1px solid #4662a8;font-size:17px;line-height:1;cursor:pointer}
 #scr-news .ndays-ctl .nd-val{font-weight:700;min-width:44px;text-align:center;font-size:15px}
-#scr-news .ntags{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
-#scr-news .ntags button{background:rgba(10,18,40,.55);color:#e8eefc;border:1px solid rgba(255,255,255,.28);border-radius:9px;padding:6px 13px;font-size:13.5px;white-space:nowrap;cursor:pointer}
+/* タグが増えても行は1行のまま: チップは折り返さず、タグの
+   部分だけを横へ滑らせて全部に届くようにする（ラウンド73）。 */
+#scr-news .ntags{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;margin-top:12px;padding-bottom:2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+#scr-news .ntags::-webkit-scrollbar{display:none}
+#scr-news .ntags button{flex:none;background:rgba(10,18,40,.55);color:#e8eefc;border:1px solid rgba(255,255,255,.28);border-radius:9px;padding:6px 13px;font-size:13.5px;white-space:nowrap;cursor:pointer}
 #scr-news .ntags button.sel{background:rgba(38,110,92,.9);border-color:rgba(87,230,163,.65)}
 #scr-news .nlist{flex:1;overflow-y:auto;margin-top:8px;padding-right:4px}
 #scr-news .nlist .nitem{display:flex;gap:9px;align-items:flex-start;font-size:15.5px;padding:9px 2px;border-bottom:1px solid rgba(255,255,255,.10)}
@@ -386,6 +382,12 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
 #scr-music .frow .meq i:nth-child(2){animation-delay:.36s}#scr-music .frow .meq i:nth-child(3){animation-delay:.72s}
 #scr-music .fempty{opacity:.8;font-size:14px;line-height:1.7;background:rgba(13,20,40,.45);border:1px dashed rgba(255,255,255,.25);border-radius:14px;padding:16px}
 #panel{position:absolute;inset:0;z-index:40;background:rgba(6,10,22,.96);color:#e8eefc;display:none;padding:26px 40px;overflow:auto;font-size:15px}
+/* 設定画面の壁紙（ラウンド73）: 本体ページでパネルを初めて
+   開くときに panelBgEnsure が背景（壁紙＋影）をインラインで
+   載せる。要素の背景は中身をスクロールしても動かない。壁紙
+   ファイル名は本体ページ側の関数の中にだけ置き、共有スタイル
+   には書かない（初回設定ブートストラップにファイル名も読み
+   込みも持ち込まないため）。 */
 #panel.on{display:block}
 #panel h2{font-size:22px;margin-bottom:14px}
 #panel h3.psec{font-size:16px;color:#ffd88a;margin:28px 0 4px;padding-top:18px;border-top:1px solid #2c3d6e;letter-spacing:.05em}
@@ -461,7 +463,7 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
       <div id="today"></div>
       <div class="hourlylabel">このあとの天気</div>
       <div class="hourly" id="hourly"></div>
-      <div class="news"><div class="ntabs" id="ntabs"><span class="nlab"><i>●</i> ニュース</span></div><div id="news-list"><div class="nitem">読み込み中…</div></div></div>
+      <div class="news"><div id="news-list"><div class="nitem">読み込み中…</div></div></div>
     </div>
     <div class="wxnow">
       <button id="btn-radar" type="button">☔ レーダー</button>
@@ -470,14 +472,14 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
       <div class="sub2"><span id="wx-hum">湿度 --%</span>　<span id="wx-upd">--:-- 更新</span>　<span id="wx-loc"></span></div>
     </div>
     <div id="calpanel">
-      <div class="calhead"><span id="cal-title">-年-月</span><span class="callegend"><i></i>予定あり</span></div>
+      <div class="calhead"><span id="cal-title">-年-月</span></div>
       <div id="cal-grid"></div>
     </div>
   </section>
 
   <!-- 目覚まし -->
   <section class="screen" id="scr-alarm">
-    <img class="bgimg" data-bg="wp-dash-1.webp" alt="" decoding="async">
+    <img class="bgimg" data-bg="wp-alarm.webp" alt="" decoding="async">
     <div class="shade"></div>
     <div class="ascroll">
       <div class="atitle">目覚まし</div>
@@ -489,7 +491,7 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
 
   <!-- ニュース -->
   <section class="screen" id="scr-news">
-    <img class="bgimg" data-bg="wp-dash-1.webp" alt="" decoding="async">
+    <img class="bgimg" data-bg="wp-news.webp" alt="" decoding="async">
     <div class="shade"></div>
     <div class="nwrap">
       <div class="nhead">
@@ -759,7 +761,6 @@ var CONFIG = {
   title: "", sub: "",
   lat: 35.68, lon: 139.69,   /* 既定は東京 */
   charaFile: "chara.webp",   /* index.html と同じ場所に置けば自動で出ます */
-  bgFile: "wp-home-1.webp",  /* 待機画面の背景。同じ場所に置けば自動で出ます */
   phrases: ["ねえ、何か用事ある？","おかえり。今日はどうだった？","天気、見ておく？","少し休んだら？"],
   radio: [
     {label:"アニソン・J-POP", url:"https://listen.moe/fallback"},
@@ -806,7 +807,7 @@ window.__firstRunPanelOpened = function(){
   try { fetchCalendar(); } catch (e) {}
   if (bootImagesDeferred) { bootImagesDeferred = false; try { applyImages(); } catch (e) {} }
   if (bootStationsDeferred) { bootStationsDeferred = false; try { renderPersistedStations(); } catch (e) {} }
-  if (bootNewsDeferred) { bootNewsDeferred = false; try { buildNewsTabs(); } catch (e) {} try { renderPersistedNews(); } catch (e) {} }
+  if (bootNewsDeferred) { bootNewsDeferred = false; try { renderPersistedNews(); } catch (e) {} }
   if (bootTickDeferred) { bootTickDeferred = false; try { tick(); } catch (e) {} }
   try { paintScreenBg(store.mode); } catch (e) {}
   try { addPreconnects(); } catch (e) {}
@@ -1662,23 +1663,11 @@ function curCat(){
   return cs.find(function(c){ return c.url === newsCat; }) || cs[0] || null;
 }
 /*__ENDBOOT__*/
-function buildNewsTabs(){
-  var box = document.getElementById("ntabs");
-  box.innerHTML = "";
-  var cs = newsCats();
-  if (cs.length && !cs.some(function(c){ return c.url === newsCat; })) newsCat = cs[0].url;
-  cs.forEach(function(c){
-    var b = document.createElement("button");
-    b.textContent = c.label; b.setAttribute("data-cat", c.url);
-    if (c.url === newsCat) b.className = "sel";
-    b.addEventListener("click", function(){
-      newsCat = c.url;
-      box.querySelectorAll("button").forEach(function(x){ x.classList.toggle("sel", x.getAttribute("data-cat") === newsCat); });
-      loadNews();
-    });
-    box.appendChild(b);
-  });
-}
+/* ホームに見出しの上のタグ／タブ行は置かない（ラウンド73で
+   buildNewsTabs と #ntabs を撤去）。ホームの一覧は curCat()
+   （既定のタグ）の見出しだけを出し、タグで切り替えるのは
+   ニュース画面の役割。newsCat が実在しない URL を指していて
+   も curCat() が先頭のタグへ寄せるので表示は従来どおり。 */
 /*__BOOT__*/
 function renderNewsSettings(){
   var cur = document.getElementById("news-cur");
@@ -1691,7 +1680,7 @@ function renderNewsSettings(){
     del.addEventListener("click", function(){
       store.newsCats = newsCats().filter(function(x){ return x.url !== c.url; });
       if (newsCat === c.url) newsCat = "";
-      save(); renderNewsSettings(); buildNewsTabs(); loadNews();
+      save(); renderNewsSettings(); loadNews();
     });
     row.appendChild(nm); row.appendChild(del); cur.appendChild(row);
   });
@@ -1706,7 +1695,7 @@ function renderNewsSettings(){
     b.addEventListener("click", function(){
       store.newsCats = newsCats().concat([{label:p.label, src:p.src, url:p.url}]);
       if (!newsCat) newsCat = p.url;
-      save(); renderNewsSettings(); buildNewsTabs(); loadNews();
+      save(); renderNewsSettings(); loadNews();
     });
     row.appendChild(nm); row.appendChild(b); pre.appendChild(row);
   });
@@ -1768,10 +1757,11 @@ function renderNews(list){
     var ttl = (it && it.link)
       ? '<a class="ttl" href="' + it.link.replace(/"/g, "%22") + '" target="_blank" rel="noopener">' + title + '</a>'
       : '<span class="ttl">' + title + '</span>';
-    /* ホームの見出しにタグ名は出さない（タグで読むのはニュース
-       画面の役割）。出すのは見出し・読み上げ・配信元だけ。 */
+    /* ホームの見出しにタグ名も配信元ピルも出さない（タグで
+       読むのはニュース画面の役割）。出すのは見出しと、ピルの
+       外にある読み上げボタンだけ。 */
     return '<div class="nitem">' + ttl +
-      '<span class="spk">🔊</span><span class="src">' + cat.src + '</span></div>';
+      '<span class="spk">🔊</span></div>';
   }).join("");
   el.querySelectorAll(".nitem").forEach(function(n, i){
     var spk = n.querySelector(".spk");
@@ -1856,14 +1846,14 @@ function loadNews(){
     if (curCat() && curCat().url === cat.url) renderNews(list);
   }).catch(function(){ if (curCat() && curCat().url === cat.url) renderNews([]); });
 }
-/* 第9弾23: 読み込み直後の取得はやめた。タブだけ先に作り、取得は
-   ホーム画面が初めて表示されるときに show() が行う（起動時の画面が
-   ホームなら従来どおりすぐ取得される）。
-   初回設定中は、タブと保存済みニュースの描画もカバーの裏で
-   設定パートの読み込み・パネル構築と CPU を取り合うため、
-   パネルが開くまで遅らせる（__firstRunPanelOpened が呼ぶ）。 */
+/* 第9弾23: 読み込み直後の取得はやめた。取得はホーム画面が
+   初めて表示されるときに show() が行う（起動時の画面がホーム
+   なら従来どおりすぐ取得される）。
+   初回設定中は、保存済みニュースの描画もカバーの裏で設定
+   パートの読み込み・パネル構築と CPU を取り合うため、パネル
+   が開くまで遅らせる（__firstRunPanelOpened が呼ぶ）。 */
 if (bootSetupPending) bootNewsDeferred = true;
-else afterFirstPaint(function(){ buildNewsTabs(); renderPersistedNews(); });
+else afterFirstPaint(function(){ renderPersistedNews(); });
 schedEvery("news", 30*60*1000, function(){
   newsCache = {}; loadNews();
   /* ニュース画面のキャッシュも同じ周期で捨て、開いていれば取り直す */
@@ -1898,18 +1888,37 @@ function setNewsDays(n){
 }
 function newsEnsureInit(){
   renderNewsTags(); paintNewsDays();
-  if (!newsPageStarted) { newsPageStarted = true; loadNewsPage(); }
+  newsPageStarted = true;
+  /* 未取得のタグがあれば、開いた時点で取り直す。初回だけ取得する
+     形だと、定期リフレッシュ（30分ごと）がラジオ画面など別の画面を
+     見ている間にキャッシュを消した場合、次にニュース画面を開いても
+     取得が始まらず「読み込み中…」のまま固まってしまう。 */
+  if (newsCats().some(function(c){ return !newsPageCache[c.url]; })) loadNewsPage();
   else renderNewsPage();
 }
+/* 進行中の取得の状態。left は未完了の取得数、settled はこの回の
+   取得が全て終わった（成功・失敗とも）かどうか。描画側はこれで
+   「読み込み中」と「取得できませんでした」を区別する。 */
+var newsPageRun = null;
 function loadNewsPage(){
   var cs = newsCats();
+  var run = { left: 0, settled: false };
+  newsPageRun = run;
   cs.forEach(function(c){
     if (newsPageCache[c.url]) return;
+    run.left++;
     fetchNewsList(c, NEWSPAGE_LIMIT).then(function(list){
       if (list && !list.unchanged) newsPageCache[c.url] = list;
+    }).catch(function(){}).then(function(){
+      run.left--;
+      if (run.left <= 0) run.settled = true;
       renderNewsPage();
-    }).catch(function(){ renderNewsPage(); });
+    });
   });
+  if (!run.left) run.settled = true;
+  /* フェイルセーフ: 取得がいつまでも戻らない場合でも、30秒で
+     読み込み中を解除して描き直す（固まらせない）。 */
+  setTimeout(function(){ if (!run.settled) { run.settled = true; renderNewsPage(); } }, 30000);
   renderNewsPage();
 }
 function renderNewsTags(){
@@ -1945,7 +1954,10 @@ function renderNewsPage(){
   rows.sort(function(a, b){ return (b.it.ts || 0) - (a.it.ts || 0); });
   if (!rows.length) {
     var anyCache = cs.some(function(c){ return newsPageCache[c.url]; });
-    el.innerHTML = '<div class="nitem">' + (anyCache ? "この期間のニュースはありません" : "読み込み中…") + "</div>";
+    /* 取得が終わったのに1件も無い場合は「読み込み中」と出さない
+       （終わっていない間だけ読み込み中にする）。 */
+    var loading = !newsPageRun || !newsPageRun.settled;
+    el.innerHTML = '<div class="nitem">' + (anyCache ? "この期間のニュースはありません" : (loading ? "読み込み中…" : "ニュースを取得できませんでした")) + "</div>";
     return;
   }
   el.innerHTML = rows.map(function(r){
@@ -3613,6 +3625,20 @@ fpVol.addEventListener("input", function(){
 /* ===== 画像（同梱ファイル or 設定で保存した画像） ===== */
 /* 壁紙は同梱プリセット固定（設定では変えません） */
 function dashWall(){ return "wp-dash-1.webp"; }
+/* 設定パネル専用の壁紙（ラウンド73）: パネルを初めて開くときに
+   背景（影＋壁紙）をインラインで載せる（背景画像はこの時点で
+   初めて読み込まれる）。初回設定ブートストラップでは BOOTONLY
+   側の空スタブが勝つので背景は載らず、壁紙は読み込まれない
+   （初期設定に壁紙は無い）。 */
+function panelBgEnsure(){
+  var p = document.getElementById("panel");
+  if (!p || p.getAttribute("data-wpbg")) return;
+  p.setAttribute("data-wpbg", "1");
+  p.style.backgroundImage = "linear-gradient(to right, rgba(7,13,30,.90), rgba(7,13,30,.82) 55%, rgba(7,13,30,.76)), url(\"wp-settings.webp\")";
+  p.style.backgroundSize = "auto, cover";
+  p.style.backgroundPosition = "0 0, center";
+  p.style.backgroundRepeat = "repeat, no-repeat";
+}
 function applyImages(){
   /* キャラクター画像機能は廃止: 保存済みの利用者画像は使わず、掃除だけする */
   delete store.charaImg; delete store.charaImgs;
@@ -4034,6 +4060,8 @@ function openSettingsPanel(){
   /* ニュースの表示日数はニュース画面と共有の値: 開くたびに
      現在値を表示へ反映する（コア側の関数が無い環境では黙って飛ばす）。 */
   try { paintNewsDays(); } catch(e){}
+  /* 設定画面の壁紙を用意する（ブートストラップでは空スタブ）。 */
+  try { panelBgEnsure(); } catch(e){}
   panel.classList.add("on"); panel.scrollTop = 0;
 }
 var pagerSettingsBtn2 = document.getElementById("pager-settings");
@@ -4049,7 +4077,7 @@ document.getElementById("btn-newsadd").addEventListener("click", function(){
   if (!newsCat) newsCat = url;
   document.getElementById("in-newsname").value = "";
   document.getElementById("in-newsurl").value = "";
-  save(); renderNewsSettings(); buildNewsTabs(); loadNews(); toast("タグを追加しました");
+  save(); renderNewsSettings(); loadNews(); toast("タグを追加しました");
 });
 /* 表示日数のステッパー: ニュース画面のステッパーと同じ
    store.newsDays を読み書きする（コア側の setNewsDays が正）。
@@ -4221,7 +4249,7 @@ document.getElementById("wz-save").addEventListener("click", function(){
   store.setupDone = "1";
   save(); closeWizard();
   if (window.MuseBridge) MuseBridge.onDashboardConfigured();
-  tick(); loadWeather(); buildNewsTabs(); loadNews();
+  tick(); loadWeather(); loadNews();
   toast("設定を保存しました");
 });
 document.getElementById("wz-skip").addEventListener("click", function(){
@@ -4241,7 +4269,7 @@ document.getElementById("wz-skip").addEventListener("click", function(){
      受け皿。値は store に保存され、本体ページが起動時に
      実物へ適用する）。局カードの組み立ても本体ページ側の仕事。
    - 本体ページ側でしか意味のない処理（壁紙・時計・天気・
-     予定・カレンダーの初回取得、ニュースのタブ組み立てと取得）
+     予定・カレンダーの初回取得、ニュースの取得）
      は空にし、保存後に本体ページへ移ってからそちらが行う。
    - tick は時計の要素が無いので空にする（同名の後勝ちで、
      コア断片側の本物はブートストラップでは使わない）。 */
@@ -4253,8 +4281,8 @@ function applyImages(){}
 function loadWeather(){}
 function fetchToday(){}
 function fetchCalendar(){}
-function buildNewsTabs(){}
 function loadNews(){}
+function panelBgEnsure(){}
 function tick(){}
 /* ネイティブの初回フロー（150ms ポーリング）より先に、
    自分からも1回開きに行く（入口は冪等）。 */

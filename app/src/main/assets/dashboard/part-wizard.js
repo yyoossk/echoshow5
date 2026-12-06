@@ -69,7 +69,7 @@ newsCat=picked.length?picked[0].url:(kept.length?kept[0].url:"");
 store.setupDone="1";
 save();closeWizard();
 if(window.MuseBridge)MuseBridge.onDashboardConfigured();
-tick();loadWeather();buildNewsTabs();loadNews();
+tick();loadWeather();loadNews();
 toast("設定を保存しました");
 });
 document.getElementById("wz-skip").addEventListener("click",function(){
