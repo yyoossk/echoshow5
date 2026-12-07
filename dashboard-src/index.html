@@ -3829,7 +3829,7 @@ function ensureThumb(t){
     } else {
       t.thumbUrl = t.coverUrl;
     }
-    if (t.thumbUrl) fpRender();
+    if (t.thumbUrl) fpUpdateRowThumb(t);
   });
 }
 
@@ -3948,6 +3948,7 @@ function fpSpacer(h){
 }
 function fpRenderRow(it, i){
     var row = document.createElement("div"); row.className = "frow" + (it === fpCur ? " on" : "");
+    row._fpTrack = it; /* カバー到着時の行単位の書き換え（fpUpdateRowThumb）が対象行を探す印 */
     if (fpDelTarget === it) {
       /* 削除の確認（プレイリスト削除・登録ずみ時刻の削除と同じ行内方式）。
          行の高さは通常行と同じ58pxのままなので、仮想化の計算は崩れない。
@@ -3993,6 +3994,38 @@ function fpRenderRow(it, i){
     row.appendChild(fav); row.appendChild(lst); row.appendChild(del);
     row.addEventListener("click", function(){ fpPlay(i); });
     return row;
+}
+/* 曲の行を DOM から探す（行には _fpTrack で曲自身を持たせてある）。 */
+function fpRowEl(t){
+  var box = document.getElementById("fp-list");
+  if (!box || !t) return null;
+  var rows = box.children;
+  for (var i = 0; i < rows.length; i++) if (rows[i]._fpTrack === t) return rows[i];
+  return null;
+}
+/* カバー/サムネイルが用意できた曲について、その行のサムネイルだけを
+   書き換える（ラウンド84）。以前は到着のたびに fpRender() で一覧全体を
+   作り直していたため、表示中の全行の img が作り直されて再描画され、
+   特にタップした曲の行サムネイルが点滅して見えた。ここでは対象行の
+   サムネイル要素だけを差し替え、既に img で同じ画像を出している場合は
+   何もしない。窓の外にある曲・削除確認中の行には触らない。 */
+function fpUpdateRowThumb(t){
+  if (!t) return;
+  var row = fpRowEl(t);
+  if (!row || fpDelTarget === t) return;
+  var tsrc = t.thumbUrl || t.coverUrl;
+  if (!tsrc) return;
+  var cur = row.firstChild;
+  if (cur && cur.tagName === "IMG") {
+    if (cur.src !== tsrc) cur.src = tsrc; /* 同じ要素のまま画像だけ差し替える */
+    return;
+  }
+  var img = document.createElement("img");
+  img.className = "fthumb"; img.src = tsrc; img.alt = "";
+  img.loading = "lazy"; img.decoding = "async";
+  if (cur) row.replaceChild(img, cur);
+  else row.insertBefore(img, row.firstChild);
+  if (!t.thumbUrl) ensureThumb(t);
 }
 function fpRender(){
   fpRendering = true;
@@ -4165,20 +4198,21 @@ function libMergePhone(){
         t.thumbBlob = hit.thumb || null;
         try { t.coverUrl = safeUrl(hit.cover); } catch(e){}
         try { if (hit.thumb) t.thumbUrl = safeUrl(hit.thumb); } catch(e){}
-        fpRender();
+        fpUpdateRowThumb(t);
         /* 旧版がフルサイズで保存したカバーは、一度だけ縮小して保存し直す。 */
         downscaleCover(hit.cover).then(function(small){
           if (!small || small === hit.cover) return;
           t.coverBlob = small;
           try { t.coverUrl = safeUrl(small); } catch(e){}
           idbPut("covers", { id: pt.id, cover: small, thumb: t.thumbBlob || null });
-          fpRender();
+          fpUpdateRowThumb(t);
         });
         return;
       }
       /* カッシュに無いカバーは、ここでは取りに行かない（軽量化第5弾）:
          以前は新しい曲のたびに曲ファイル全体をダウンロードして表紙を
-         抜いていた。今は再生時にだけ取りに行く（libFetchCover）。 */
+         抜いていた。ラウンド84以降は、末尾の srvCoverSweep() が裏の
+         キューに入れ、音楽画面を開いている間に1曲ずつ取りに行く。 */
     });
   });
   if (changed) {
@@ -4189,33 +4223,81 @@ function libMergePhone(){
       if (st) st.textContent = "新しい曲を追加しました";
     }
   }
+  /* カバーのキャッシュが無い srv 曲は、裏のキューで1曲ずつ取りに行く
+     （ラウンド84: 再生した曲しかサムネイルが出なかった不具合の修正）。 */
+  srvCoverSweep();
 }
-/* 表紙が無い srv 曲のカバーを、再生されたときにだけ取りに行く（軽量化第5弾）。
-   曲ファイル全体の取得はこの1回だけで、抜いたカバーは covers に保存する。 */
-function libFetchCover(t){
-  if (t.src !== "srv" || t.coverBlob || t.coverFetching) return;
+/* 表紙が無い srv 曲のカバーを取りに行く。曲ファイル全体の取得は
+   この1回だけで、抜いたカバーは covers に保存する。呼び出し元は
+   再生時（fpPlay）と、裏で1曲ずつ進むキュー（srvCoverPump）の2つ。
+   done は成否によらず必ず1回呼ばれる（キューの進行用）。
+   カバーが抜けなかった曲には coverTried の印を付け、取り直しを
+   繰り返さない（印はこの起動の間だけ）。 */
+function libFetchCover(t, done){
+  if (t.src !== "srv" || t.coverBlob || t.coverFetching) { if (done) done(); return; }
   t.coverFetching = true;
   fetch(t.url).then(function(r){ return r.blob(); }).then(function(b){
     return extractCover(b);
   }).then(function(cover){
     t.coverFetching = false;
-    if (!cover) return;
+    if (!cover) { t.coverTried = true; if (done) done(); return; }
     t.coverBlob = cover;
     try { t.coverUrl = safeUrl(cover); } catch(e){}
+    fpUpdateRowThumb(t);
+    if (fpCur === t && t.coverUrl) {
+      var img = document.getElementById("fp-coverimg");
+      img.src = t.coverUrl; img.style.display = "block";
+    }
     downscaleTo(cover, THUMB_MAX).then(function(thumb){
       if (thumb && thumb !== cover) {
         t.thumbBlob = thumb;
         try { t.thumbUrl = safeUrl(thumb); } catch(e){}
       }
       idbPut("covers", { id: t.id, cover: cover, thumb: t.thumbBlob || null });
-      fpRender();
+      fpUpdateRowThumb(t);
+      if (done) done();
     });
-    fpRender();
-    if (fpCur === t && t.coverUrl) {
-      var img = document.getElementById("fp-coverimg");
-      img.src = t.coverUrl; img.style.display = "block";
-    }
-  }).catch(function(){ t.coverFetching = false; });
+  }).catch(function(){ t.coverFetching = false; t.coverTried = true; if (done) done(); });
+}
+/* --- srv 曲のカバーを裏で1曲ずつ取りに行くキュー（ラウンド84） ---
+   ラウンド83までは、キャッシュに無い srv 曲のカバーは再生時にしか
+   取りに行かなかったため、再生していない曲のサムネイルはいつまでも
+   出なかった。ここでは音楽画面を開いている間に限り、ライブラリ順に
+   1曲ずつ（同時取得は最大1件、間隔350ms）libFetchCover を進める。
+   既にカバーがある曲・キャッシュ済みの曲は対象にしない。画面を離れたら
+   進めるのを止め、次に音楽画面が開いたとき（libMergePhone の末尾の
+   srvCoverSweep）に再開する。 */
+var srvCoverQueue = [];
+var srvCoverBusy = false;
+var srvCoverIdleWaits = 0;
+function srvCoverEnqueue(t){
+  if (!t || t.src !== "srv" || t.coverBlob || t.coverFetching || t.coverTried) return;
+  if (srvCoverQueue.indexOf(t) >= 0) return;
+  srvCoverQueue.push(t);
+  srvCoverPump();
+}
+function srvCoverSweep(){
+  lib.forEach(function(t){ srvCoverEnqueue(t); });
+}
+function srvCoverPump(){
+  if (srvCoverBusy) return;
+  var t = srvCoverQueue.shift();
+  if (!t) return;
+  if (t.coverBlob || t.coverTried) { srvCoverPump(); return; } /* 既に用済みなら次へ */
+  var scr = document.getElementById("scr-music");
+  if (!scr || !scr.classList.contains("on")) {
+    /* 音楽画面が開いていない間は取得しない。しばらく待って確認し直し、
+       それでも開かれなければ今回は諦める（次に開いたときに再開）。 */
+    srvCoverQueue.unshift(t);
+    if (++srvCoverIdleWaits <= 30) setTimeout(srvCoverPump, 2000);
+    return;
+  }
+  srvCoverIdleWaits = 0;
+  srvCoverBusy = true;
+  libFetchCover(t, function(){
+    srvCoverBusy = false;
+    setTimeout(srvCoverPump, 350);
+  });
 }
 /* 端末内蔵の曲の未抽出カバーは、音楽画面を開いたときに一度だけまとめて抜く
    （軽量化第5弾）: 以前はページ読み込み時に全曲分を走らせていた。 */
@@ -4232,7 +4314,7 @@ function libExtractMissingCovers(){
       t.coverBlob = cover;
       try { t.coverUrl = safeUrl(cover); } catch(e){}
       idbPut("tracks", { id: t.id, name: t.name, blob: t.blob, cover: cover, thumb: t.thumbBlob || null, fav: t.fav, lists: t.lists, addedAt: t.addedAt });
-      fpRender();
+      fpUpdateRowThumb(t);
       if (fpCur === t) {
         var img = document.getElementById("fp-coverimg");
         if (img && t.coverUrl) { img.src = t.coverUrl; img.style.display = "block"; }
@@ -4263,13 +4345,14 @@ function libLoad(){
           t.coverBlob = small;
           try { t.coverUrl = safeUrl(small); } catch(e){}
           idbPut("tracks", { id: t.id, name: t.name, blob: t.blob, cover: small, thumb: t.thumbBlob || null, fav: t.fav, lists: t.lists, addedAt: t.addedAt });
-          fpRender();
+          fpUpdateRowThumb(t);
         });
       }
       /* カバー未抽出の曲はここでは抜かない（軽量化第5弾）:
          音楽画面を開いたときの libExtractMissingCovers が引き受ける。 */
     });
     libMergePhone();
+    srvCoverSweep(); /* ブリッジ不在などで上のマージが早期終了した場合の保険 */
     fpRebuildView(); fpRender();
   });
 }

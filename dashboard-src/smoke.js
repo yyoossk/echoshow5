@@ -72,6 +72,11 @@
  *     row into a 「…」を削除しますか？ confirmation (cancel keeps the
  *     track, confirm removes it), and rows use the small thumbnail
  *     source when the track has one.
+ *   - round 84: srv tracks whose covers are not cached acquire them
+ *     through a background queue (one fetch at a time, no playback
+ *     needed, already-held covers never refetched), and a cover
+ *     arrival rewrites only that track's row thumbnail — other rows'
+ *     img nodes are never recreated (the flicker fix).
  *   - round 8: radar reloads reuse the same tile elements (19), the
  *     equalizer starts fully stopped while silent (20), the only
  *     keyframes animate transform and no transition moves layout
@@ -693,6 +698,84 @@ async function until(fn, timeoutMs) {
     assert(imgs.length === 2, "both covered tracks render an img thumb");
     assert(imgs[0].src === "https://x/thumb96", "a row uses the small thumbnail when one exists (got " + imgs[0].src + ")");
     assert(imgs[1].src === "https://x/cover384", "a row falls back to the cover when no thumbnail exists yet");
+    dom.window.close();
+  }
+
+  // --- round 84: srv covers are fetched in the background, one at a
+  // time, without any playback; a cover arrival rewrites only that
+  // track's row (other rows' thumbnail nodes are never recreated);
+  // a track whose cover is already held is never fetched ---
+  {
+    const { dom } = makeDom("{}");
+    const w = dom.window;
+    await sleep(300);
+    w.show("music");
+    await until(() => w.musicInitDone === true);
+    /* jsdom has no object URLs and cannot decode images: give blobs
+       stable fake URLs and make Image fail fast, so downscaleTo
+       resolves the original blob (its cannot-decode path). */
+    let urlSeq = 0;
+    w.URL.createObjectURL = () => "blob:smoke/" + (++urlSeq);
+    w.URL.revokeObjectURL = () => {};
+    w.Image = class {
+      set src(v) { const cb = this.onerror; setTimeout(() => { if (cb) cb(new w.Event("error")); }, 0); }
+      get src() { return ""; }
+    };
+    /* a minimal MP3: ID3v2.3 header + one APIC frame */
+    const jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 1, 2, 3, 4];
+    const payload = [0].concat(Array.from(Buffer.from("image/jpeg\0")), [3, 0], jpeg);
+    const frameBody = [].concat(Array.from(Buffer.from("APIC")),
+      [(payload.length >>> 24) & 0xFF, (payload.length >>> 16) & 0xFF, (payload.length >>> 8) & 0xFF, payload.length & 0xFF, 0, 0], payload);
+    const tagSize = frameBody.length;
+    const mp3Bytes = new Uint8Array([].concat(
+      [0x49, 0x44, 0x33, 3, 0, 0, (tagSize >>> 21) & 0x7F, (tagSize >>> 14) & 0x7F, (tagSize >>> 7) & 0x7F, tagSize & 0x7F],
+      frameBody, [0xFF, 0xFB, 0x90, 0x00]));
+    const mp3Blob = new w.Blob([mp3Bytes], { type: "audio/mpeg" });
+    const fetchCount = {};
+    let active = 0, maxActive = 0;
+    w.fetch = (url) => {
+      const u = String(url);
+      fetchCount[u] = (fetchCount[u] || 0) + 1;
+      active++; if (active > maxActive) maxActive = active;
+      return Promise.resolve({ blob: () => new Promise((res) => setTimeout(() => { active--; res(mp3Blob); }, 30)) });
+    };
+    const tracks = [];
+    for (let i = 0; i < 5; i++) {
+      tracks.push({ id: "r84-" + i, name: "背景" + i, src: "srv", url: "https://srv/t" + i,
+        coverUrl: null, coverBlob: null, fav: false, lists: [], addedAt: i });
+    }
+    const cached = { id: "r84-c", name: "済み曲", src: "srv", url: "https://srv/cached",
+      coverUrl: "https://x/cached-cover", coverBlob: mp3Blob, fav: false, lists: [], addedAt: 5 };
+    const bare = { id: "r84-b", name: "無地曲", src: "idb", url: "", blob: null,
+      coverUrl: null, coverBlob: null, fav: false, lists: [], addedAt: 6 };
+    tracks.push(cached, bare);
+    w.lib = tracks; w.fpView = "all";
+    w.fpRebuildView(); w.fpRender();
+    const box = w.document.getElementById("fp-list");
+    const rowOf = (name) => Array.from(box.querySelectorAll(".frow")).find(r => r.textContent.includes(name));
+    const cachedImgBefore = rowOf("済み曲").querySelector("img.fthumb");
+    const bareTileBefore = rowOf("無地曲").firstChild;
+    assert(!!cachedImgBefore, "the already-covered track renders its thumbnail upfront (round 84)");
+    w.srvCoverSweep();
+    const filled = await until(() => tracks.slice(0, 5).every(t => !!t.coverBlob), 20000);
+    assert(filled, "unplayed srv tracks acquire covers through the background queue (round 84)");
+    for (let i = 0; i < 5; i++) {
+      assert(fetchCount["https://srv/t" + i] === 1, "srv track " + i + " is fetched exactly once (got " + (fetchCount["https://srv/t" + i] || 0) + ")");
+      const img = rowOf("背景" + i).querySelector("img.fthumb");
+      assert(!!img && img.src === tracks[i].coverUrl, "the fetched track's row shows its cover without a list rebuild (round 84)");
+    }
+    assert(!fetchCount["https://srv/cached"], "a track whose cover is already held is never fetched (round 84)");
+    assert(maxActive === 1, "cover fetches run one at a time (max concurrent " + maxActive + ")");
+    assert(rowOf("済み曲").querySelector("img.fthumb") === cachedImgBefore,
+      "a cover arrival does not recreate other rows' thumbnail nodes (round 84)");
+    assert(rowOf("無地曲").firstChild === bareTileBefore,
+      "a cover arrival does not touch rows without covers (round 84)");
+    assert(w.srvCoverQueue.length === 0 && w.srvCoverBusy === false, "the cover queue drains and idles (round 84)");
+    const totalFetches = Object.values(fetchCount).reduce((a, b) => a + b, 0);
+    w.srvCoverSweep();
+    await sleep(1200);
+    assert(Object.values(fetchCount).reduce((a, b) => a + b, 0) === totalFetches,
+      "re-sweeping fetches nothing once covers are held (round 84)");
     dom.window.close();
   }
 
