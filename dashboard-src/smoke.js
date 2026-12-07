@@ -618,7 +618,7 @@ async function until(fn, timeoutMs) {
     assert(rows.length === 30, "virtualised library renders only a 30-row window (got " + rows.length + " of 80)");
     assert(!!box.querySelector(".fspacer"), "virtualised library uses spacer(s) for the off-window rows");
     assert(box.textContent.includes("曲00"), "virtualised window starts at the first track");
-    box.scrollTop = 66 * 50;
+    box.scrollTop = w.FP_ROW_H * 50;
     box.dispatchEvent(new w.Event("scroll"));
     rows = box.querySelectorAll(".frow");
     assert(rows.length === 30, "window stays 30 rows after scrolling (got " + rows.length + ")");
@@ -649,7 +649,7 @@ async function until(fn, timeoutMs) {
     w.fpRebuildView(); w.fpRender();
     assert(w.fpIdx === 0, "playing track index is tracked (round 83)");
     const box = w.document.getElementById("fp-list");
-    box.scrollTop = 66 * 50;
+    box.scrollTop = w.FP_ROW_H * 50;
     box.dispatchEvent(new w.Event("scroll"));
     let rows = box.querySelectorAll(".frow");
     assert(rows.length === 30, "window stays 30 rows after scrolling while playing (got " + rows.length + ")");
@@ -667,7 +667,7 @@ async function until(fn, timeoutMs) {
     box.dispatchEvent(new w.Event("scroll"));
     w.fpPlay(60);
     assert(w.fpWinStart === 50, "track change snaps the window to the new track (start " + w.fpWinStart + ")");
-    assert(box.scrollTop === 50 * 66, "track change moves the scroll position with the window (scrollTop " + box.scrollTop + ")");
+    assert(box.scrollTop === 50 * w.FP_ROW_H, "track change moves the scroll position with the window (scrollTop " + box.scrollTop + ")");
     assert(box.textContent.includes("曲60"), "the newly playing track is rendered after the follow-snap");
     /* --- delete confirmation --- */
     w.fpCur = null; w.fpIdx = -1;
@@ -776,6 +776,82 @@ async function until(fn, timeoutMs) {
     await sleep(1200);
     assert(Object.values(fetchCount).reduce((a, b) => a + b, 0) === totalFetches,
       "re-sweeping fetches nothing once covers are held (round 84)");
+    dom.window.close();
+  }
+
+  // --- round 85: (a) the ID3 cover parser stays bounded and safe on
+  // malformed/oversized tags — a v2.4 tag in the shape of the file
+  // the user sent (text frames first, then one large APIC, all with
+  // synchsafe sizes) yields its cover; an APIC whose bytes are not
+  // an image is skipped instead of stored; an APIC frame size that
+  // overflows the declared tag terminates with no cover.
+  // (b) the row pitch constant matches the fixed CSS row height, and
+  // tapping ✕ on a bottom row opens the delete confirmation in
+  // place: the re-render itself moves neither the window nor the
+  // scroll position; cancelling also keeps the position. ---
+  {
+    const { dom } = makeDom("{}");
+    const w = dom.window;
+    await sleep(300);
+    w.show("music"); /* the cover parser lives in the music part */
+    await until(() => w.musicInitDone === true);
+    const ss = (n) => [(n >>> 21) & 0x7F, (n >>> 14) & 0x7F, (n >>> 7) & 0x7F, n & 0x7F];
+    const u32 = (n) => [(n >>> 24) & 0xFF, (n >>> 16) & 0xFF, (n >>> 8) & 0xFF, n & 0xFF];
+    const frame = (id, body, v4) => [].concat(Array.from(Buffer.from(id)), v4 ? ss(body.length) : u32(body.length), [0, 0], body);
+    const tag = (frames, v4) => {
+      const body = frames.reduce((a, f) => a.concat(f), []);
+      return new Uint8Array([].concat([0x49, 0x44, 0x33, v4 ? 4 : 3, 0, 0], ss(body.length), body, [0xFF, 0xFB, 0x90, 0x00]));
+    };
+    const apic = (imgBytes) => [0].concat(Array.from(Buffer.from("image/jpeg\0")), [3, 0], imgBytes);
+    const jpegBig = [0xFF, 0xD8, 0xFF, 0xE0].concat(new Array(300000).fill(7));
+    const goodV4 = tag([frame("TIT2", [3, 65, 0, 66, 0], true), frame("APIC", apic(jpegBig), true)], true);
+    const cov = w.id3Cover(goodV4);
+    assert(!!cov && cov.size === jpegBig.length,
+      "a v2.4 tag with a large APIC after text frames yields its cover (round 85, got " + (cov && cov.size) + ")");
+    const notImg = tag([frame("APIC", apic([1, 2, 3, 4, 5, 6, 7, 8]), true)], true);
+    assert(w.id3Cover(notImg) === null,
+      "an APIC whose bytes are not an image is skipped, not stored (round 85)");
+    const overflowBody = apic([]);
+    const overflow = new Uint8Array([].concat(
+      [0x49, 0x44, 0x33, 4, 0, 0], ss(10 + overflowBody.length),
+      Array.from(Buffer.from("APIC")), ss(400000), [0, 0], overflowBody, [0xFF, 0xFB]));
+    assert(w.id3Cover(overflow) === null,
+      "an APIC frame size overflowing the declared tag ends with no cover (round 85)");
+    const goodV3 = tag([frame("APIC", apic([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3]), false)], false);
+    const cov3 = w.id3Cover(goodV3);
+    assert(!!cov3 && cov3.size === 7, "a normal v2.3 APIC still yields its cover (round 85 regression)");
+
+    assert(w.FP_ROW_H === 68, "the row pitch is the fixed 60px row height + 8px gap (round 85, got " + w.FP_ROW_H + ")");
+    const tracks = [];
+    for (let i = 0; i < 80; i++) {
+      tracks.push({ id: "r85-" + i, name: "曲" + String(i).padStart(2, "0"), src: "idb", url: "", blob: null,
+        coverUrl: null, coverBlob: null, fav: false, lists: [], addedAt: i });
+    }
+    w.lib = tracks; w.fpView = "all";
+    w.fpRebuildView(); w.fpRender();
+    const box = w.document.getElementById("fp-list");
+    const rowOf = (name) => Array.from(box.querySelectorAll(".frow")).find(r => r.textContent.includes(name));
+    const btnOf = (row, label) => Array.from(row.querySelectorAll("button")).find(b => b.textContent === label);
+    box.scrollTop = w.FP_ROW_H * 55;
+    box.dispatchEvent(new w.Event("scroll"));
+    assert(w.fpWinStart === 50, "scrolled window starts at 50 (got " + w.fpWinStart + ")");
+    const stBefore = box.scrollTop;
+    btnOf(rowOf("曲79"), "✕").click();
+    const qRow = rowOf("曲79");
+    assert(!!qRow && qRow.textContent.includes("「曲79」を削除しますか？"),
+      "✕ on a bottom row opens the delete confirmation in that row (round 85)");
+    assert(w.fpWinStart === 50, "opening the confirmation does not move the window (got " + w.fpWinStart + ")");
+    assert(box.scrollTop === stBefore, "opening the confirmation does not move the scroll position");
+    /* re-rendering again (e.g. a cover arriving) still moves nothing */
+    w.fpRender();
+    assert(w.fpWinStart === 50 && box.scrollTop === stBefore,
+      "a further re-render at the bottom moves neither window nor scroll position (round 85)");
+    assert(!!rowOf("曲79") && rowOf("曲79").textContent.includes("削除しますか"),
+      "the confirmation stays on the bottom row across re-renders (round 85)");
+    btnOf(rowOf("曲79"), "やめる").click();
+    assert(w.lib.length === 80 && !!rowOf("曲79"), "cancelling at the bottom keeps the track");
+    assert(w.fpWinStart === 50 && box.scrollTop === stBefore,
+      "cancelling keeps the window and the scroll position (round 85)");
     dom.window.close();
   }
 

@@ -50,6 +50,19 @@ class AlarmSoundFilesTest {
     }
 
     @Test
+    fun playableReturnsAFileWhoseNameContainsConsecutiveDots() {
+        /* round 85: alarm-sound ids are phone-track ids; a name like
+           "God knows....mp3" must resolve here exactly like it does
+           for music playback (the shared UploadServer.trackFile). */
+        val dir = tempDir()
+        File(dir, "1700000002000_God knows....mp3").writeBytes(byteArrayOf(1))
+        assertEquals(
+            "1700000002000_God knows....mp3",
+            AlarmSoundFiles.playable(dir, "1700000002000_God knows....mp3")?.name,
+        )
+    }
+
+    @Test
     fun playableRefusesPathLikeIds() {
         val dir = tempDir()
         File(dir, "song.mp3").writeBytes(byteArrayOf(1))

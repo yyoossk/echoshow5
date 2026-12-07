@@ -24,13 +24,14 @@ object AlarmSoundFiles {
 
     /**
      * The file for [id] when it is still there and playable, else
-     * null (the caller falls back to the ringtone). Ids are plain
-     * file names; anything path-like is refused, mirroring the
-     * track store's delete guard.
+     * null (the caller falls back to the ringtone). Uses the track
+     * store's own resolver ([UploadServer.trackFile]): alarm-sound
+     * ids are phone-track ids, so a track whose name contains
+     * consecutive dots must resolve here exactly like it does for
+     * music playback (round 85).
      */
     fun playable(dir: File, id: String): File? {
-        if (id.isBlank() || id.contains("/") || id.contains("\\") || id.contains("..")) return null
-        val f = File(dir, id)
+        val f = UploadServer.trackFile(dir, id) ?: return null
         return if (f.isFile) f else null
     }
 

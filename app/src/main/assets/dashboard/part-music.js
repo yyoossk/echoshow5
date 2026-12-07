@@ -45,10 +45,22 @@ function safeUrl(b){try{return URL.createObjectURL(b);}catch(e){return null;}}
 function fpCurrent(){return fpCur||(fpIdx>=0?fpList[fpIdx]:null);}
 function u32be(b,o){return((b[o]<<24)|(b[o+1]<<16)|(b[o+2]<<8)|b[o+3])>>>0;}
 function synchsafe(b,o){return((b[o]&0x7f)<<21)|((b[o+1]&0x7f)<<14)|((b[o+2]&0x7f)<<7)|(b[o+3]&0x7f);}
+var COVER_IMG_MAX=16*1024*1024;
+function coverImgOk(u8,p,fend){
+var n=fend-p;
+if(n<4||n>COVER_IMG_MAX)return false;
+if(u8[p]===0xff&&u8[p+1]===0xd8)return true;
+if(u8[p]===0x89&&u8[p+1]===0x50&&u8[p+2]===0x4e&&u8[p+3]===0x47)return true;
+if(u8[p]===0x47&&u8[p+1]===0x49&&u8[p+2]===0x46)return true;
+if(u8[p]===0x42&&u8[p+1]===0x4d)return true;
+if(u8[p]===0x52&&u8[p+1]===0x49&&u8[p+2]===0x46&&u8[p+3]===0x46)return true;
+return false;
+}
 function id3Cover(u8){
-var ver=u8[3],size=synchsafe(u8,6),end=Math.min(10+size,u8.length),o=10;
+var ver=u8[3],size=synchsafe(u8,6),end=Math.min(10+size,u8.length),o=10,guard=0;
 if(ver===2){
 while(o+6<=end){
+if(++guard>10000)break;
 var id2=String.fromCharCode(u8[o],u8[o+1],u8[o+2]);
 if(!/^[A-Z0-9]{3}$/.test(id2))break;
 var fs2=(u8[o+3]<<16)|(u8[o+4]<<8)|u8[o+5];
@@ -58,7 +70,7 @@ var p2=o+6,fend2=Math.min(p2+fs2,u8.length),enc2=u8[p2];
 p2+=1+3+1;
 if(enc2===1||enc2===2){while(p2+1<fend2&&!(u8[p2]===0&&u8[p2+1]===0))p2+=2;p2+=2;}
 else{while(p2<fend2&&u8[p2]!==0)p2++;p2++;}
-if(p2<fend2)return new Blob([u8.slice(p2,fend2)],{type:"image/jpeg"});
+if(p2<fend2&&coverImgOk(u8,p2,fend2))return new Blob([u8.slice(p2,fend2)],{type:"image/jpeg"});
 return null;
 }
 o+=6+fs2;
@@ -66,6 +78,7 @@ o+=6+fs2;
 return null;
 }
 while(o+10<=end){
+if(++guard>10000)break;
 var id=String.fromCharCode(u8[o],u8[o+1],u8[o+2],u8[o+3]);
 if(!/^[A-Z0-9]{4}$/.test(id))break;
 var fs=ver>=4?synchsafe(u8,o+4):u32be(u8,o+4);
@@ -77,7 +90,7 @@ var mime="";for(var i=m0;i<p;i++)mime+=String.fromCharCode(u8[i]);
 p++;p++;
 if(enc===1||enc===2){while(p+1<fend&&!(u8[p]===0&&u8[p+1]===0))p+=2;p+=2;}
 else{while(p<fend&&u8[p]!==0)p++;p++;}
-if(p<fend)return new Blob([u8.slice(p,fend)],{type:mime||"image/jpeg"});
+if(p<fend&&coverImgOk(u8,p,fend))return new Blob([u8.slice(p,fend)],{type:mime||"image/jpeg"});
 return null;
 }
 o+=10+fs;
@@ -333,7 +346,7 @@ playlists.forEach(function(p){
 chip(p.name+" ("+lib.filter(function(t){return(t.lists||[]).indexOf(p.id)>=0;}).length+")","pl:"+p.id);
 });
 }
-var FP_WIN_THRESHOLD=24,FP_WIN_SIZE=30,FP_ROW_H=66;
+var FP_WIN_THRESHOLD=24,FP_WIN_SIZE=30,FP_ROW_H=68;
 var fpWinStart=0;
 var fpFollowCur=false;
 var fpRendering=false;
@@ -414,21 +427,30 @@ if(cur)row.replaceChild(img,cur);
 else row.insertBefore(img,row.firstChild);
 if(!t.thumbUrl)ensureThumb(t);
 }
+function fpSwap(box,frag){
+if(box.replaceChildren){box.replaceChildren(frag);return;}
+box.innerHTML="";
+box.appendChild(frag);
+}
 function fpRender(){
 fpRendering=true;
 fpRenderViews();
 var box=document.getElementById("fp-list");
 var keepScroll=box.scrollTop||0;
-box.innerHTML="";
+var frag=document.createDocumentFragment();
 if(!fpList.length){
 var e=document.createElement("div");e.className="fempty";
 e.textContent=lib.length?"この表示には曲がありません。":"まだ曲がありません。「ファイルを追加」から、端末の中の音楽やスマホの音楽を入れてください。";
-box.appendChild(e);fpRendering=false;return;
+frag.appendChild(e);
+fpSwap(box,frag);
+fpRendering=false;return;
 }
 if(fpList.length<=FP_WIN_THRESHOLD){
 fpWinStart=0;
 fpFollowCur=false;
-fpList.forEach(function(it,i){box.appendChild(fpRenderRow(it,i));});
+fpList.forEach(function(it,i){frag.appendChild(fpRenderRow(it,i));});
+fpSwap(box,frag);
+box.scrollTop=keepScroll;
 fpRendering=false;
 return;
 }
@@ -443,9 +465,10 @@ keepScroll=start*FP_ROW_H;
 start=Math.max(0,Math.min(start,fpList.length-FP_WIN_SIZE));
 fpWinStart=start;
 var end=Math.min(fpList.length,start+FP_WIN_SIZE);
-if(start>0)box.appendChild(fpSpacer(start*FP_ROW_H));
-for(var i=start;i<end;i++)box.appendChild(fpRenderRow(fpList[i],i));
-if(end<fpList.length)box.appendChild(fpSpacer((fpList.length-end)*FP_ROW_H));
+if(start>0)frag.appendChild(fpSpacer(start*FP_ROW_H));
+for(var i=start;i<end;i++)frag.appendChild(fpRenderRow(fpList[i],i));
+if(end<fpList.length)frag.appendChild(fpSpacer((fpList.length-end)*FP_ROW_H));
+fpSwap(box,frag);
 box.scrollTop=keepScroll;
 fpRendering=false;
 }

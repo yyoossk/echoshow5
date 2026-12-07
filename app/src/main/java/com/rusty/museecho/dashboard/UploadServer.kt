@@ -94,8 +94,7 @@ class UploadServer(
     }
 
     fun deleteTrack(id: String?): Boolean {
-        if (id == null || id.contains("/") || id.contains("\\") || id.contains("..")) return false
-        val f = File(dir, id)
+        val f = trackFile(dir, id) ?: return false
         return f.exists() && f.delete()
     }
 
@@ -230,12 +229,8 @@ class UploadServer(
     }
 
     private fun handleFile(out: OutputStream, hdr: Map<String, String>, id: String) {
-        if (id.contains("/") || id.contains("\\") || id.contains("..")) {
-            sendText(out, 404, "text/plain; charset=utf-8", "not found")
-            return
-        }
-        val f = File(dir, id)
-        if (!f.exists() || !f.isFile) {
+        val f = trackFile(dir, id)
+        if (f == null || !f.exists() || !f.isFile) {
             sendText(out, 404, "text/plain; charset=utf-8", "not found")
             return
         }
@@ -354,6 +349,33 @@ class UploadServer(
     }
 
     companion object {
+        /**
+         * Resolves a track id to the file it names inside [dir], or
+         * null when the id is not a plain direct-child file name.
+         * Ids are server-generated ("<millis>_<original name>"); the
+         * original name may legitimately contain consecutive dots
+         * ("God knows....mp3"), so only path separators and the exact
+         * "." / ".." names are refused, with a canonical-parent check
+         * as a backstop. Round 85: the earlier blanket ".."
+         * substring check also refused such legitimate names, which
+         * made those tracks unplayable (the /f/ handler answered
+         * 404) and their deletes silently fail — the entry then
+         * resurrected on the next merge, and sending the file again
+         * produced a duplicate list entry. The empty id resolved to
+         * the directory itself, whose delete() could even succeed.
+         */
+        fun trackFile(dir: File, id: String?): File? {
+            if (id.isNullOrEmpty()) return null
+            if (id.contains("/") || id.contains("\\")) return null
+            if (id == "." || id == "..") return null
+            val f = File(dir, id)
+            return try {
+                if (f.canonicalFile.parentFile == dir.canonicalFile) f else null
+            } catch (e: Exception) {
+                null
+            }
+        }
+
         fun displayName(id: String): String {
             val u = id.indexOf('_')
             return if (u >= 0 && u + 1 < id.length) id.substring(u + 1) else id

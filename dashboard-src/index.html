@@ -466,7 +466,7 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
 #scr-music .flisthead .fh{font-size:15px;font-weight:700;letter-spacing:.14em;opacity:.9}
 #scr-music .fadd{background:#ffb454;color:#23180a;font-weight:700;font-size:13.5px;border-radius:999px;padding:9px 16px;cursor:pointer}
 #scr-music .flist{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px}
-#scr-music .frow{display:flex;align-items:center;gap:11px;text-align:left;background:rgba(13,20,40,.55);border:1px solid rgba(255,255,255,.10);border-radius:14px;padding:10px 13px;color:#eef2ff;font-size:14.5px;cursor:pointer;width:100%}
+#scr-music .frow{display:flex;align-items:center;gap:11px;text-align:left;background:rgba(13,20,40,.55);border:1px solid rgba(255,255,255,.10);border-radius:14px;padding:10px 13px;color:#eef2ff;font-size:14.5px;cursor:pointer;width:100%;height:60px}
 #scr-music .frow .no{opacity:.55;font-size:12px;width:1.6em;text-align:right;flex:none}
 #scr-music .frow .fn{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #scr-music .frow.on{border-color:#ffb454;background:rgba(70,48,14,.5)}
@@ -548,7 +548,11 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
    全面レイヤーで、表示中は常に画面内なので対象にしない（付けても
    効果がなく、切替時の描画を遅らせる恐れがあるため）。 */
 #scr-radio .mcard{content-visibility:auto;contain-intrinsic-size:auto 68px}
-#scr-music .frow{content-visibility:auto;contain-intrinsic-size:auto 58px}
+/* ラウンド85: .frow には content-visibility を付けない。画面外の行が
+   intrinsic size（58px）で置かれ、表示された行（実寸60px）と高さが
+   食い違って仮想化のスペーサー計算が崩れ、下の方の行の削除確認が
+   画面外に出た（実機では一覧が一番上へ戻った）。行の高さは .frow の
+   height:60px で固定し、全行を常に同じ高さにする。 */
 #panel .tabpage{content-visibility:auto;contain-intrinsic-size:auto 600px}
 #panel .nset-row{content-visibility:auto;contain-intrinsic-size:auto 34px}
 #daypop .dp-row{content-visibility:auto;contain-intrinsic-size:auto 37px}
@@ -3621,10 +3625,29 @@ function fpCurrent(){ return fpCur || (fpIdx >= 0 ? fpList[fpIdx] : null); }
 /* --- カバー画像の読み取り（MP3のID3 / FLAC / M4A） --- */
 function u32be(b, o){ return ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0; }
 function synchsafe(b, o){ return ((b[o] & 0x7f) << 21) | ((b[o + 1] & 0x7f) << 14) | ((b[o + 2] & 0x7f) << 7) | (b[o + 3] & 0x7f); }
+/* APIC/PIC の画像として切り出す範囲の妥当性を見る（ラウンド85）。
+   タグが壊れていたりフレームサイズが実データと食い違っていたり
+   すると、音声データの途中など画像でない範囲が切り出されうる。
+   先頭のマジックが既知の画像形式と一致し、大きさが上限以内
+   （16MB）のときだけカバーとして採用し、それ以外は「カバーなし」
+   として安全に諦める。解析はタグの宣言範囲内で上限付きで進み、
+   壊れたタグでも無限ループや巨大な切り出しにはならない。 */
+var COVER_IMG_MAX = 16 * 1024 * 1024;
+function coverImgOk(u8, p, fend){
+  var n = fend - p;
+  if (n < 4 || n > COVER_IMG_MAX) return false;
+  if (u8[p] === 0xff && u8[p + 1] === 0xd8) return true; /* JPEG */
+  if (u8[p] === 0x89 && u8[p + 1] === 0x50 && u8[p + 2] === 0x4e && u8[p + 3] === 0x47) return true; /* PNG */
+  if (u8[p] === 0x47 && u8[p + 1] === 0x49 && u8[p + 2] === 0x46) return true; /* GIF */
+  if (u8[p] === 0x42 && u8[p + 1] === 0x4d) return true; /* BMP */
+  if (u8[p] === 0x52 && u8[p + 1] === 0x49 && u8[p + 2] === 0x46 && u8[p + 3] === 0x46) return true; /* RIFF (WebP) */
+  return false;
+}
 function id3Cover(u8){
-  var ver = u8[3], size = synchsafe(u8, 6), end = Math.min(10 + size, u8.length), o = 10;
+  var ver = u8[3], size = synchsafe(u8, 6), end = Math.min(10 + size, u8.length), o = 10, guard = 0;
   if (ver === 2) {
     while (o + 6 <= end) {
+      if (++guard > 10000) break;
       var id2 = String.fromCharCode(u8[o], u8[o + 1], u8[o + 2]);
       if (!/^[A-Z0-9]{3}$/.test(id2)) break;
       var fs2 = (u8[o + 3] << 16) | (u8[o + 4] << 8) | u8[o + 5];
@@ -3634,7 +3657,7 @@ function id3Cover(u8){
         p2 += 1 + 3 + 1;
         if (enc2 === 1 || enc2 === 2) { while (p2 + 1 < fend2 && !(u8[p2] === 0 && u8[p2 + 1] === 0)) p2 += 2; p2 += 2; }
         else { while (p2 < fend2 && u8[p2] !== 0) p2++; p2++; }
-        if (p2 < fend2) return new Blob([u8.slice(p2, fend2)], { type: "image/jpeg" });
+        if (p2 < fend2 && coverImgOk(u8, p2, fend2)) return new Blob([u8.slice(p2, fend2)], { type: "image/jpeg" });
         return null;
       }
       o += 6 + fs2;
@@ -3642,6 +3665,7 @@ function id3Cover(u8){
     return null;
   }
   while (o + 10 <= end) {
+    if (++guard > 10000) break;
     var id = String.fromCharCode(u8[o], u8[o + 1], u8[o + 2], u8[o + 3]);
     if (!/^[A-Z0-9]{4}$/.test(id)) break;
     var fs = ver >= 4 ? synchsafe(u8, o + 4) : u32be(u8, o + 4);
@@ -3653,7 +3677,7 @@ function id3Cover(u8){
       p++; p++;
       if (enc === 1 || enc === 2) { while (p + 1 < fend && !(u8[p] === 0 && u8[p + 1] === 0)) p += 2; p += 2; }
       else { while (p < fend && u8[p] !== 0) p++; p++; }
-      if (p < fend) return new Blob([u8.slice(p, fend)], { type: mime || "image/jpeg" });
+      if (p < fend && coverImgOk(u8, p, fend)) return new Blob([u8.slice(p, fend)], { type: mime || "image/jpeg" });
       return null;
     }
     o += 10 + fs;
@@ -3934,9 +3958,16 @@ function fpRenderViews(){
    （fpList）だけなので、仮想化はここにだけ入れる。
    24件までは従来どおり全件描く。それを超えたら、見えている範囲+
    前後の窓（30行）だけ DOM を作り、上下は行の高さぶんのスペーサーで
-   置き換える。スクロールで窓をずらす。行の高さは .frow の実寸
-   （サムネイル38px+上下パディング20px=58px、gap 8px）で 66px。 */
-var FP_WIN_THRESHOLD = 24, FP_WIN_SIZE = 30, FP_ROW_H = 66;
+   置き換える。スクロールで窓をずらす。行の高さは .frow の height で
+   60px に固定（サムネイル38px+上下パディング20px+上下ボーダー2px）、
+   行間 gap 8px を足したピッチ 68px が FP_ROW_H。
+   ラウンド85: 以前は実寸58pxのつもりで 66px を使っていたうえ、
+   content-visibility:auto で画面外の行が intrinsic size 由来の
+   80px になり、行の高さが状態依存だった。そのためスペーサーの合計と
+   実際の高さがずれ、リスト下部の行で✕を押すと削除確認が画面外に
+   出た（実機では一覧が一番上へ戻って見えた）。content-visibility は
+   .frow から外し、高さを CSS で固定して全行均一にした。 */
+var FP_WIN_THRESHOLD = 24, FP_WIN_SIZE = 30, FP_ROW_H = 68;
 var fpWinStart = 0;
 var fpFollowCur = false; /* 再生曲へ窓を寄せてよいのは、曲が変わった直後だけ */
 var fpRendering = false; /* 再描画の最中に来たスクロールイベントは無視する */
@@ -3951,7 +3982,7 @@ function fpRenderRow(it, i){
     row._fpTrack = it; /* カバー到着時の行単位の書き換え（fpUpdateRowThumb）が対象行を探す印 */
     if (fpDelTarget === it) {
       /* 削除の確認（プレイリスト削除・登録ずみ時刻の削除と同じ行内方式）。
-         行の高さは通常行と同じ58pxのままなので、仮想化の計算は崩れない。
+         行の高さは通常行と同じ60pxのままなので、仮想化の計算は崩れない。
          対象は曲そのもので持つため、窓がずれても別の曲と取り違えない。 */
       var q = document.createElement("span"); q.className = "fdelq"; q.title = it.name;
       q.textContent = "「" + it.name + "」を削除しますか？";
@@ -4027,21 +4058,35 @@ function fpUpdateRowThumb(t){
   else row.insertBefore(img, row.firstChild);
   if (!t.thumbUrl) ensureThumb(t);
 }
+/* ラウンド85: 一覧の中身は「空にしてから足す」ではなく、新しい中身を
+   丸ごと作ってから一度に入れ替える。空の瞬間があると、その間に
+   スクロール高さが縮んで WebView がスクロール位置を上へ丸め、
+   遅れて届いたイベントで窓が一番上へ飛ぶことがある。入れ替えは
+   一度きりなので、高さは常に全曲ぶんのまま変わらない。 */
+function fpSwap(box, frag){
+  if (box.replaceChildren) { box.replaceChildren(frag); return; }
+  box.innerHTML = "";
+  box.appendChild(frag);
+}
 function fpRender(){
   fpRendering = true;
   fpRenderViews();
   var box = document.getElementById("fp-list");
   var keepScroll = box.scrollTop || 0;
-  box.innerHTML = "";
+  var frag = document.createDocumentFragment();
   if (!fpList.length) {
     var e = document.createElement("div"); e.className = "fempty";
     e.textContent = lib.length ? "この表示には曲がありません。" : "まだ曲がありません。「ファイルを追加」から、端末の中の音楽やスマホの音楽を入れてください。";
-    box.appendChild(e); fpRendering = false; return;
+    frag.appendChild(e);
+    fpSwap(box, frag);
+    fpRendering = false; return;
   }
   if (fpList.length <= FP_WIN_THRESHOLD) {
     fpWinStart = 0;
     fpFollowCur = false;
-    fpList.forEach(function(it, i){ box.appendChild(fpRenderRow(it, i)); });
+    fpList.forEach(function(it, i){ frag.appendChild(fpRenderRow(it, i)); });
+    fpSwap(box, frag);
+    box.scrollTop = keepScroll;
     fpRendering = false;
     return;
   }
@@ -4063,9 +4108,10 @@ function fpRender(){
   start = Math.max(0, Math.min(start, fpList.length - FP_WIN_SIZE));
   fpWinStart = start;
   var end = Math.min(fpList.length, start + FP_WIN_SIZE);
-  if (start > 0) box.appendChild(fpSpacer(start * FP_ROW_H));
-  for (var i = start; i < end; i++) box.appendChild(fpRenderRow(fpList[i], i));
-  if (end < fpList.length) box.appendChild(fpSpacer((fpList.length - end) * FP_ROW_H));
+  if (start > 0) frag.appendChild(fpSpacer(start * FP_ROW_H));
+  for (var i = start; i < end; i++) frag.appendChild(fpRenderRow(fpList[i], i));
+  if (end < fpList.length) frag.appendChild(fpSpacer((fpList.length - end) * FP_ROW_H));
+  fpSwap(box, frag);
   box.scrollTop = keepScroll;
   fpRendering = false;
 }
