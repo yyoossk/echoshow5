@@ -2638,6 +2638,46 @@ async function until(fn, timeoutMs) {
     dom.window.close();
   }
 
+  /* ===== round 82: 編集画面の点もホームと同じ緑の点で、セルの左上 ===== */
+  {
+    const now = new Date();
+    const P2 = (n) => String(n).padStart(2, "0");
+    const todayKey = now.getFullYear() + "-" + P2(now.getMonth() + 1) + "-" + P2(now.getDate());
+    const d20Key = now.getFullYear() + "-" + P2(now.getMonth() + 1) + "-" + P2(20);
+    const { dom } = makeDom(JSON.stringify({
+      setupDone: "1",
+      calLocal: [
+        { id: "ex1", title: "編集画面の予定", date: todayKey, sh: 10, sm: 0, eh: 11, em: 0, repeat: "none" },
+        { id: "ex2", title: "20日の予定", date: d20Key, sh: 13, sm: 0, eh: 14, em: 0, repeat: "none" },
+      ],
+    }), true);
+    const w = dom.window;
+    await sleep(300);
+    /* ホーム側の点（基準。当日セルは地色が違うため通常日の20日で比べる） */
+    w.renderCal();
+    const homeDot = w.document.querySelector('#cal-grid [data-k="' + d20Key + '"] i');
+    assert(homeDot !== null, "the home calendar shows its dot on the 20th (round 82 setup)");
+    const hs = w.getComputedStyle(homeDot);
+    /* 編集画面を開く */
+    w.document.getElementById("pager-settings").click();
+    await until(() => w.document.getElementById("panel").classList.contains("on"));
+    w.document.getElementById("btn-caledit").click();
+    const ceCell = w.document.querySelector('#ce-grid [data-k="' + d20Key + '"]');
+    assert(ceCell !== null, "the editor grid has the 20th's cell (round 82)");
+    const ceDot = ceCell.querySelector("i");
+    assert(ceDot !== null, "the editor cell shows the event mark (round 82)");
+    const es = w.getComputedStyle(ceDot);
+    assert(es.position === "absolute" && es.top === "3px" && es.left === "3px" && es.bottom !== "4px",
+      "the editor mark sits at the top-left of the cell, not the bottom centre (round 82)");
+    assert(es.width === hs.width && es.height === hs.height &&
+      es.backgroundColor === hs.backgroundColor && es.borderRadius === hs.borderRadius,
+      "the editor mark is the same dot as the home calendar's (size, colour, shape) (round 82)");
+    /* 予定の無い日には編集画面でも点は出ない */
+    const bare = [...w.document.querySelectorAll("#ce-grid .cday")].find((c) => c.querySelector("i") === null && !c.classList.contains("emp"));
+    assert(bare !== undefined, "editor days without events have no mark (round 82)");
+    dom.window.close();
+  }
+
   /* ===== round 77 fix: ホームの見出しは合計4件まで ===== */
   {
     const { dom } = makeDom(JSON.stringify({

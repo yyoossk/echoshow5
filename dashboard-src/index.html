@@ -224,7 +224,9 @@ button{font-family:inherit;cursor:pointer}
 #ce-grid .cday{position:relative;font-size:17px;padding:10px 0 13px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:#e8eefc;cursor:pointer}
 #ce-grid .cday.emp{background:transparent;border-color:transparent;cursor:default}
 #ce-grid .cday.today{border-color:#57e6a3;color:#57e6a3;font-weight:800}
-#ce-grid .cday i{position:absolute;left:50%;bottom:4px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#ffd88a}
+/* ラウンド82（ユーザー指定）: 編集画面の点もホームのカレンダーと
+   同じ小さい緑の点（5px・#57e6a3）にし、位置も同じくセルの左上にする。 */
+#ce-grid .cday i{position:absolute;left:3px;top:3px;width:5px;height:5px;border-radius:50%;background:#57e6a3}
 #caledit .ce-note{font-size:13px;color:#9fb0d8;margin-top:12px}
 #caledit .ce-none{font-size:15px;color:#9fb0d8;padding:8px 0}
 #caledit .ce-ev{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:12px 14px;margin:0 0 8px;color:#e8eefc;font-size:16px}
