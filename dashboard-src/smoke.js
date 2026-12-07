@@ -1617,9 +1617,8 @@ async function until(fn, timeoutMs) {
       "the home headline column is widened to 498px (right edge 528, before the calendar panel) (round 74 item B, got '" + newsRuleWidth + "')");
     assert(w.document.getElementById("ntabs") === null && typeof w.buildNewsTabs === "undefined",
       "no tag/tab row and no tab builder on the home screen (round 73 item B)");
-    assert(w.document.querySelector("#calpanel .callegend") === null &&
-      !w.document.querySelector("#calpanel .calhead").textContent.includes("予定あり"),
-      "the calendar header has no 予定あり legend (round 73 item C)");
+    assert(w.document.querySelector("#calpanel .callegend") === null,
+      "the calendar header has no static 予定あり legend element (round 73 item C; round 79's header mark is the dynamic #cal-evmark)");
     assert(w.document.querySelector("#scr-news .bgimg").getAttribute("data-bg") === "wp-news.webp",
       "the news screen uses its own wallpaper (round 73 wallpapers)");
     assert(w.document.querySelector("#scr-alarm .bgimg").getAttribute("data-bg") === "wp-alarm.webp",
@@ -2527,7 +2526,11 @@ async function until(fn, timeoutMs) {
     dom.window.close();
   }
 
-  /* ===== round 77 item 1: カレンダーのセル内の「● 予定あり」 ===== */
+  /* ===== round 79: 「予定あり」は見出し行の右端、セルは点だけ =====
+     ラウンド77/78 でセル内に入れた文字の印は廃止。セルは日付＋
+     曜日の1行＋予定のある日の小さい緑の点だけに戻し、「予定あり」
+     はカレンダーの見出し行（年月と同じ行）の右端に、その月に
+     予定があれば出す。 */
   {
     const now = new Date();
     const P2 = (n) => String(n).padStart(2, "0");
@@ -2551,33 +2554,50 @@ async function until(fn, timeoutMs) {
     const cellToday = w.document.querySelector('#cal-grid [data-k="' + todayKey + '"]');
     const cell20 = w.document.querySelector('#cal-grid [data-k="' + d20 + '"]');
     const wdToday = "日月火水木金土"[now.getDay()];
-    assert(cellToday && cellToday.textContent.includes("予定あり") && cellToday.querySelector(".cev i"),
-      "today's cell shows the green circle + 予定あり at its right end (round 77 item 1)");
-    assert(cell20 && cell20.textContent.includes("予定あり") && cell20.querySelector(".cev i"),
-      "the 20th's cell shows the green circle + 予定あり (round 77 item 1)");
+    /* セルの中には「予定あり」の文字は無い。点だけがある */
+    assert(cellToday && !cellToday.textContent.includes("予定あり") && cellToday.querySelector("i") !== null,
+      "today's cell has the small dot and no 予定あり text label (round 79)");
+    assert(cell20 && !cell20.textContent.includes("予定あり") && cell20.querySelector("i") !== null,
+      "the 20th's cell has the small dot and no 予定あり text label (round 79)");
     assert(cellToday.textContent.includes(wdToday),
-      "each cell also shows the weekday next to the date (round 77 item 1)");
-    /* 予定の無い日には丸も文字も出ない */
+      "each cell still shows the weekday next to the date (round 79)");
+    assert(w.getComputedStyle(cellToday).flexDirection === "row" &&
+      cellToday.children[0].classList.contains("dtop"),
+      "the day cell is still a single row of date + weekday (round 79)");
+    /* 予定の無い日には点も文字も出ない */
     const emptyDay = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11].find((d) => d !== now.getDate() && d !== 20);
     const cell5 = w.document.querySelector('#cal-grid [data-k="' + keyOf(emptyDay) + '"]');
-    assert(cell5 && !cell5.textContent.includes("予定あり") && !cell5.querySelector("i"),
-      "a day without events shows neither the circle nor 予定あり (round 77 item 1)");
-    /* ラウンド78: 印は日付と同じ行（1行だけ）にあり、2段目は無い。
-       セルは横並びの flex で、子は .dtop と .cev の2つだけ。 */
-    assert(w.getComputedStyle(cellToday).flexDirection === "row",
-      "the day cell is a single horizontal row (round 78)");
-    assert(cellToday.children.length === 2 &&
-      cellToday.children[0].classList.contains("dtop") &&
-      cellToday.children[1].classList.contains("cev"),
-      "date block and 予定あり share the same row element, marker last (round 78)");
-    assert(cell5.children.length === 1 && cell5.children[0].classList.contains("dtop"),
-      "a day without events has only the date block in its row (round 78)");
+    assert(cell5 && !cell5.textContent.includes("予定あり") && cell5.querySelector("i") === null,
+      "a day without events shows neither the dot nor a text label (round 79)");
+    /* 見出し行: 年月の右端に緑の丸＋「予定あり」が出る */
+    const head = w.document.querySelector("#calpanel .calhead");
+    const mark = w.document.getElementById("cal-evmark");
+    assert(mark && mark.parentElement === head && mark.style.display === "flex" &&
+      mark.textContent.includes("予定あり") && mark.querySelector("i") !== null,
+      "the header row shows the green circle + 予定あり at its right end when the month has events (round 79)");
+    assert(head.children[head.children.length - 1] === mark &&
+      head.children[0] === w.document.getElementById("cal-title"),
+      "the header mark is the last element of the year-month header row (round 79)");
     assert(!w.document.getElementById("cal-grid").classList.contains("dense"),
-      "a month with events on 2 weekdays is not dense (round 78)");
+      "the grid has no dense mode any more (round 79)");
     dom.window.close();
   }
 
-  /* ===== round 78: 予定のある曜日が多い月は dense で1行に収める ===== */
+  /* ===== round 79: 予定の無い月は見出しの印も出ない ===== */
+  {
+    const { dom } = makeDom(JSON.stringify({ setupDone: "1", calLocal: [] }), true);
+    const w = dom.window;
+    await sleep(300);
+    w.renderCal();
+    const mark = w.document.getElementById("cal-evmark");
+    assert(mark && mark.style.display === "none",
+      "the header 予定あり mark is hidden when the month has no events (round 79)");
+    assert(w.document.querySelectorAll("#cal-grid .cday i").length === 0,
+      "no day cell has a dot in a month without events (round 79)");
+    dom.window.close();
+  }
+
+  /* ===== round 79: 予定のある曜日が多い月でも点だけ（dense 廃止） ===== */
   {
     const now = new Date();
     const P2 = (n) => String(n).padStart(2, "0");
@@ -2591,11 +2611,13 @@ async function until(fn, timeoutMs) {
     const w = dom.window;
     await sleep(300);
     w.renderCal();
-    assert(w.document.getElementById("cal-grid").classList.contains("dense"),
-      "a month with events on 7 weekdays switches the grid to dense (round 78)");
+    assert(!w.document.getElementById("cal-grid").classList.contains("dense"),
+      "a month with events on 7 weekdays has no dense class (round 79)");
     const cell3 = w.document.querySelector('#cal-grid [data-k="' + keyOf(3) + '"]');
-    assert(cell3 && cell3.children.length === 2 && cell3.children[1].classList.contains("cev"),
-      "dense cells still keep date and 予定あり on the same row (round 78)");
+    assert(cell3 && cell3.querySelector("i") !== null && !cell3.textContent.includes("予定あり"),
+      "event-heavy months still use dots only, no text labels in cells (round 79)");
+    assert(w.document.getElementById("cal-evmark").style.display === "flex",
+      "the header mark shows in an event-heavy month (round 79)");
     dom.window.close();
   }
 
