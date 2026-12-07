@@ -2530,7 +2530,10 @@ async function until(fn, timeoutMs) {
      ラウンド77/78 でセル内に入れた文字の印は廃止。セルは日付＋
      曜日の1行＋予定のある日の小さい緑の点だけに戻し、「予定あり」
      はカレンダーの見出し行（年月と同じ行）の右端に、その月に
-     予定があれば出す。 */
+     予定があれば出す。
+     ===== round 80: 曜日はセルから消し、見出しの年月の横へ =====
+     セルは日付の数字だけ（曜日文字なし）。今日の曜日は見出しの
+     年月の直後に全角括弧で付く（例: 2026年12月（月））。 */
   {
     const now = new Date();
     const P2 = (n) => String(n).padStart(2, "0");
@@ -2559,11 +2562,17 @@ async function until(fn, timeoutMs) {
       "today's cell has the small dot and no 予定あり text label (round 79)");
     assert(cell20 && !cell20.textContent.includes("予定あり") && cell20.querySelector("i") !== null,
       "the 20th's cell has the small dot and no 予定あり text label (round 79)");
-    assert(cellToday.textContent.includes(wdToday),
-      "each cell still shows the weekday next to the date (round 79)");
+    assert(cellToday.querySelector(".dwd") === null &&
+      cellToday.textContent.trim() === String(now.getDate()) &&
+      cell20.querySelector(".dwd") === null &&
+      cell20.textContent.trim() === "20",
+      "day cells show the date number only, no weekday letter (round 80)");
     assert(w.getComputedStyle(cellToday).flexDirection === "row" &&
       cellToday.children[0].classList.contains("dtop"),
-      "the day cell is still a single row of date + weekday (round 79)");
+      "the day cell is still a single row holding the date (round 80)");
+    assert(w.document.getElementById("cal-title").textContent ===
+      Y + "年" + (M + 1) + "月（" + wdToday + "）",
+      "the header shows today's weekday in full-width parentheses right after the year-month (round 80)");
     /* 予定の無い日には点も文字も出ない */
     const emptyDay = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11].find((d) => d !== now.getDate() && d !== 20);
     const cell5 = w.document.querySelector('#cal-grid [data-k="' + keyOf(emptyDay) + '"]');

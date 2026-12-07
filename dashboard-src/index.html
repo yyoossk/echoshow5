@@ -145,7 +145,6 @@ button{font-family:inherit;cursor:pointer}
 #cal-grid .cday.has{cursor:pointer;background:rgba(255,255,255,.05)}
 #cal-grid .cday .dtop{display:flex;align-items:baseline;gap:2px;flex:none}
 #cal-grid .cday .dnum{font-size:13px;font-weight:600}
-#cal-grid .cday .dwd{font-size:8.5px;opacity:.8}
 /* ラウンド79: セル内の印は小さい緑の点だけ（ラウンド77 以前の形）。
    セルの下部中央に絶対配置する。「予定あり」の文字はセルの中には
    入れず、カレンダーの見出し行（.calhead）の右端に出す。 */
@@ -2756,7 +2755,9 @@ function renderCal(){
   var grid = document.getElementById("cal-grid");
   if (!grid) return;
   var now = new Date(), y = now.getFullYear(), m = now.getMonth();
-  document.getElementById("cal-title").textContent = y + "年" + (m + 1) + "月";
+  /* ラウンド80（ユーザー訂正）: 曜日は日ごとにセルへは出さない。
+     見出しの年月の直後に、今日の曜日を全角括弧で付ける。 */
+  document.getElementById("cal-title").textContent = y + "年" + (m + 1) + "月（" + WD[now.getDay()] + "）";
   var first = new Date(y, m, 1).getDay();
   var dim = new Date(y, m + 1, 0).getDate();
   /* 端末内の予定がある日（繰り返しの展開込み）。 */
@@ -2784,13 +2785,12 @@ function renderCal(){
   for (var d = 1; d <= dim; d++) {
     var key = y + "-" + pad(m + 1) + "-" + pad(d);
     var has = hasDay[d];
-    /* ラウンド79（ラウンド78 へのユーザー訂正）: セルの中には
-       文字の印を入れない。セルは日付＋曜日の1行だけで、予定が
-       ある日はセルの下部中央に小さい緑の点だけを付ける
-       （ラウンド77 以前の形）。「予定あり」の文字は見出し行へ。 */
-    var dow = WD[new Date(y, m, d).getDay()];
+    /* ラウンド80（ユーザー訂正）: セルの中には文字の印も曜日も
+       入れない。セルは日付の数字だけで、予定がある日はセルの
+       下部中央に小さい緑の点だけを付ける。曜日は見出しの年月の
+       横（今日の曜日を括弧付き）にだけ出す。 */
     html += '<span class="cday' + (d === now.getDate() ? " today" : "") + (has ? " has" : "") + '" data-k="' + key + '">' +
-      '<span class="dtop"><span class="dnum">' + d + '</span><span class="dwd">' + dow + '</span></span>' +
+      '<span class="dtop"><span class="dnum">' + d + '</span></span>' +
       (has ? "<i></i>" : "") + '</span>';
   }
   grid.innerHTML = html;
