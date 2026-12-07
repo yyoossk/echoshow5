@@ -65,6 +65,13 @@
  *     jsdom), the music library windows long lists to 30 rows with
  *     spacers, and __setScreenOff stops scheduler jobs (except the
  *     clock) until the screen returns.
+ *   - round 83: scrolling the music list while a track plays renders
+ *     the scrolled-to rows (the window follows the scroll, not the
+ *     playing track; the follow-snap fires only on a track change and
+ *     moves the scroll position with it), the row ✕ first turns the
+ *     row into a 「…」を削除しますか？ confirmation (cancel keeps the
+ *     track, confirm removes it), and rows use the small thumbnail
+ *     source when the track has one.
  *   - round 8: radar reloads reuse the same tile elements (19), the
  *     equalizer starts fully stopped while silent (20), the only
  *     keyframes animate transform and no transition moves layout
@@ -612,6 +619,80 @@ async function until(fn, timeoutMs) {
     assert(rows.length === 30, "window stays 30 rows after scrolling (got " + rows.length + ")");
     assert(box.textContent.includes("曲50"), "scrolling moves the window to the scrolled-to tracks");
     assert(!box.textContent.includes("曲00"), "the first track is no longer in the DOM after scrolling away");
+    dom.window.close();
+  }
+
+  // --- round 83: scrolling while a track is playing must not blank the
+  // list (the window no longer snaps back to the playing track on every
+  // render); the follow-snap happens only when the track changes and
+  // moves the scroll position with it; the row ✕ asks before deleting;
+  // rows prefer the small thumbnail source ---
+  {
+    const { dom } = makeDom("{}");
+    const w = dom.window;
+    await sleep(300);
+    w.show("music");
+    await until(() => w.musicInitDone === true);
+    const tracks = [];
+    for (let i = 0; i < 80; i++) {
+      tracks.push({ id: "r83-" + i, name: "曲" + String(i).padStart(2, "0"), src: "idb", url: "", blob: null,
+        coverUrl: null, coverBlob: null, fav: false, lists: [], addedAt: i });
+    }
+    w.lib = tracks; w.fpView = "all";
+    /* track 0 is the playing one; scroll far away from it */
+    w.fpCur = tracks[0];
+    w.fpRebuildView(); w.fpRender();
+    assert(w.fpIdx === 0, "playing track index is tracked (round 83)");
+    const box = w.document.getElementById("fp-list");
+    box.scrollTop = 66 * 50;
+    box.dispatchEvent(new w.Event("scroll"));
+    let rows = box.querySelectorAll(".frow");
+    assert(rows.length === 30, "window stays 30 rows after scrolling while playing (got " + rows.length + ")");
+    assert(box.textContent.includes("曲50"), "scrolled-to tracks are rendered while another track plays (round 83 fix)");
+    assert(!box.textContent.includes("曲00"), "the window no longer snaps back to the playing track on scroll (round 83 fix)");
+    assert(w.fpWinStart > 0, "the window follows the scroll position, not the playing track (round 83 fix)");
+    /* scroll back to the top while the LAST track plays: rows must show */
+    w.fpCur = tracks[79];
+    w.fpRebuildView(); w.fpRender();
+    box.scrollTop = 0;
+    box.dispatchEvent(new w.Event("scroll"));
+    assert(box.textContent.includes("曲00"), "scrolling back to the top renders the top rows while the last track plays (round 83 fix)");
+    /* changing the track follows it AND moves the scroll position along */
+    box.scrollTop = 0;
+    box.dispatchEvent(new w.Event("scroll"));
+    w.fpPlay(60);
+    assert(w.fpWinStart === 50, "track change snaps the window to the new track (start " + w.fpWinStart + ")");
+    assert(box.scrollTop === 50 * 66, "track change moves the scroll position with the window (scrollTop " + box.scrollTop + ")");
+    assert(box.textContent.includes("曲60"), "the newly playing track is rendered after the follow-snap");
+    /* --- delete confirmation --- */
+    w.fpCur = null; w.fpIdx = -1;
+    w.fpRebuildView(); w.fpRender();
+    box.scrollTop = 0;
+    box.dispatchEvent(new w.Event("scroll"));
+    const rowOf = (name) => Array.from(box.querySelectorAll(".frow")).find(r => r.textContent.includes(name));
+    const btnOf = (row, label) => Array.from(row.querySelectorAll("button")).find(b => b.textContent === label);
+    btnOf(rowOf("曲10"), "✕").click();
+    let row = rowOf("曲10");
+    assert(!!row && row.textContent.includes("「曲10」を削除しますか？"), "tapping ✕ turns the row into a delete confirmation (round 83)");
+    assert(w.lib.length === 80, "nothing is deleted before confirming");
+    btnOf(row, "やめる").click();
+    assert(w.lib.length === 80 && !!rowOf("曲10"), "cancelling the confirmation keeps the track");
+    assert(!rowOf("曲10").textContent.includes("削除しますか"), "cancelling restores the normal row");
+    btnOf(rowOf("曲10"), "✕").click();
+    btnOf(rowOf("曲10"), "削除する").click();
+    assert(w.lib.length === 79, "confirming deletes the track (lib " + w.lib.length + ")");
+    assert(!w.fpList.some(t => t.name === "曲10"), "the deleted track leaves the current view");
+    /* --- rows prefer the small thumbnail --- */
+    const tThumb = { id: "r83-th", name: "サムネ曲", src: "idb", url: "", blob: null,
+      coverUrl: "https://x/cover384", coverBlob: null, thumbUrl: "https://x/thumb96", fav: false, lists: [], addedAt: 90 };
+    const tCover = { id: "r83-cv", name: "カバー曲", src: "idb", url: "", blob: null,
+      coverUrl: "https://x/cover384", coverBlob: null, thumbUrl: null, fav: false, lists: [], addedAt: 91 };
+    w.lib = [tThumb, tCover]; w.fpView = "all";
+    w.fpRebuildView(); w.fpRender();
+    const imgs = box.querySelectorAll("img.fthumb");
+    assert(imgs.length === 2, "both covered tracks render an img thumb");
+    assert(imgs[0].src === "https://x/thumb96", "a row uses the small thumbnail when one exists (got " + imgs[0].src + ")");
+    assert(imgs[1].src === "https://x/cover384", "a row falls back to the cover when no thumbnail exists yet");
     dom.window.close();
   }
 
