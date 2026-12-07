@@ -2570,6 +2570,14 @@ async function until(fn, timeoutMs) {
     assert(w.getComputedStyle(cellToday).flexDirection === "row" &&
       cellToday.children[0].classList.contains("dtop"),
       "the day cell is still a single row holding the date (round 80)");
+    /* ラウンド81: 数字はセルの真ん中、点はセルの左上 */
+    const csToday = w.getComputedStyle(cellToday);
+    assert(csToday.justifyContent === "center" && csToday.alignItems === "center",
+      "the date number is centred in its cell, horizontally and vertically (round 81)");
+    const dsDot = w.getComputedStyle(cellToday.querySelector("i"));
+    assert(dsDot.position === "absolute" && dsDot.top === "3px" && dsDot.left === "3px" &&
+      dsDot.bottom !== "3px",
+      "the event dot sits at the top-left corner of the cell, not the bottom centre (round 81)");
     assert(w.document.getElementById("cal-title").textContent ===
       Y + "年" + (M + 1) + "月（" + wdToday + "）",
       "the header shows today's weekday in full-width parentheses right after the year-month (round 80)");

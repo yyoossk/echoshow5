@@ -141,14 +141,17 @@ button{font-family:inherit;cursor:pointer}
 #cal-grid .cwd{font-size:12px;opacity:.75;padding:2px 0}
 #cal-grid .cwd.w0{color:#ff9d9d;opacity:1}
 #cal-grid .cwd.w6{color:#9dc4ff;opacity:1}
-#cal-grid .cday{position:relative;border-radius:10px;height:34px;margin:0;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:2px;padding:2px 3px;line-height:1.15;text-align:left}
+#cal-grid .cday{position:relative;border-radius:10px;height:34px;margin:0;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:2px;padding:2px 3px;line-height:1.15;text-align:center}
 #cal-grid .cday.has{cursor:pointer;background:rgba(255,255,255,.05)}
 #cal-grid .cday .dtop{display:flex;align-items:baseline;gap:2px;flex:none}
 #cal-grid .cday .dnum{font-size:13px;font-weight:600}
 /* ラウンド79: セル内の印は小さい緑の点だけ（ラウンド77 以前の形）。
-   セルの下部中央に絶対配置する。「予定あり」の文字はセルの中には
-   入れず、カレンダーの見出し行（.calhead）の右端に出す。 */
-#cal-grid .cday i{position:absolute;left:50%;bottom:3px;transform:translateX(-50%);width:5px;height:5px;border-radius:50%;background:#57e6a3}
+   「予定あり」の文字はセルの中には入れず、カレンダーの見出し行
+   （.calhead）の右端に出す。
+   ラウンド81（ユーザー指定）: 点はセルの左上に絶対配置する。
+   日付の数字はセルの真ん中（.cday の justify-content:center）で、
+   点は絶対配置なので数字の位置には影響しない。 */
+#cal-grid .cday i{position:absolute;left:3px;top:3px;width:5px;height:5px;border-radius:50%;background:#57e6a3}
 #calpanel .calhead .calmark{align-items:center;gap:4px;font-size:12.5px;font-weight:700;color:#57e6a3;letter-spacing:.02em;white-space:nowrap}
 #calpanel .calhead .calmark i{width:8px;height:8px;border-radius:50%;background:#57e6a3;flex:none}
 #rempage{position:absolute;inset:0;z-index:50;background:#060a16;color:#e8eefc;padding:26px 40px;font-size:15px;overflow:auto}
@@ -2786,9 +2789,11 @@ function renderCal(){
     var key = y + "-" + pad(m + 1) + "-" + pad(d);
     var has = hasDay[d];
     /* ラウンド80（ユーザー訂正）: セルの中には文字の印も曜日も
-       入れない。セルは日付の数字だけで、予定がある日はセルの
-       下部中央に小さい緑の点だけを付ける。曜日は見出しの年月の
-       横（今日の曜日を括弧付き）にだけ出す。 */
+       入れない。セルは日付の数字だけで、予定がある日は小さい緑の
+       点だけを付ける。曜日は見出しの年月の横（今日の曜日を括弧
+       付き）にだけ出す。
+       ラウンド81（ユーザー指定）: 数字はセルの真ん中、点はセルの
+       左上に置く（位置は CSS 側）。 */
     html += '<span class="cday' + (d === now.getDate() ? " today" : "") + (has ? " has" : "") + '" data-k="' + key + '">' +
       '<span class="dtop"><span class="dnum">' + d + '</span></span>' +
       (has ? "<i></i>" : "") + '</span>';
