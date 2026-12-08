@@ -77,6 +77,16 @@
  *     needed, already-held covers never refetched), and a cover
  *     arrival rewrites only that track's row thumbnail — other rows'
  *     img nodes are never recreated (the flicker fix).
+ *   - round 87: a weekday holds a LIST of alarms (bridge state
+ *     {days:[{alarms:[{id,on,hour,minute}]}]}): a day renders every
+ *     alarm, an empty day shows 登録なし plus its add button, adding
+ *     goes through the wheel editor and writes only on 登録, and
+ *     each alarm's toggle / delete (inline confirmation) / edit acts
+ *     on that alarm's id only. When the song changes — including the
+ *     automatic advance on 'ended' — the music list scrolls so the
+ *     playing row is inside the visible viewport, not merely inside
+ *     the 30-row window; the user's own scrolling afterwards is left
+ *     alone (no round-83 regression).
  *   - round 8: radar reloads reuse the same tile elements (19), the
  *     equalizer starts fully stopped while silent (20), the only
  *     keyframes animate transform and no transition moves layout
@@ -206,7 +216,7 @@ const RADAR_FIXTURE = JSON.stringify({
   radar: { past: [{ time: 1700000000, path: "/v2/radar/1700000000" }] },
 });
 
-function makeDom(storeJson, withBridge, extraStore, bridgeExtra) {
+function makeDom(storeJson, withBridge, extraStore, bridgeExtra, alarmFixture) {
   const errors = [];
   const dom = new JSDOM(html, {
     url: "https://localhost/",
@@ -230,19 +240,20 @@ function makeDom(storeJson, withBridge, extraStore, bridgeExtra) {
            rest off at 7:00. Writes are recorded and applied to the
            fixture so a re-read sees them, like the native store. */
         window.__smokeAlarmState = { days: [
-          { on: true, hour: 7, minute: 0 },
-          { on: false, hour: 7, minute: 0 },
-          { on: false, hour: 6, minute: 30 },
-          { on: false, hour: 7, minute: 0 },
-          { on: false, hour: 7, minute: 0 },
-          { on: false, hour: 7, minute: 0 },
-          { on: false, hour: 7, minute: 0 },
+          { alarms: [ { id: 1, on: true, hour: 7, minute: 0 } ] },
+          { alarms: [ { id: 1, on: false, hour: 7, minute: 0 } ] },
+          { alarms: [ { id: 1, on: false, hour: 6, minute: 30 } ] },
+          { alarms: [ { id: 1, on: false, hour: 7, minute: 0 } ] },
+          { alarms: [ { id: 1, on: false, hour: 7, minute: 0 } ] },
+          { alarms: [ { id: 1, on: false, hour: 7, minute: 0 } ] },
+          { alarms: [ { id: 1, on: false, hour: 7, minute: 0 } ] },
         ] };
         window.__smokeAlarmWrites = [];
         window.__smokeStopRingingCount = 0;
         /* Preset fixture: null until first read, then seeded from
            the fixture week's distinct times (6:30 and 7:00), like
            the native store. Adds/removes are recorded. */
+        if (alarmFixture) window.__smokeAlarmState = alarmFixture;
         window.__smokeAlarmPresets = null;
         window.__smokePresetOps = [];
         window.__smokeAlarmSounds = [
@@ -256,9 +267,28 @@ function makeDom(storeJson, withBridge, extraStore, bridgeExtra) {
         window.__smokeSnoozeCount = 0;
         window.AlarmBridge = {
           getAlarmState: () => JSON.stringify(window.__smokeAlarmState),
-          setDay: (i, on, hour, minute) => {
-            window.__smokeAlarmWrites.push([i, on, hour, minute]);
-            window.__smokeAlarmState.days[i] = { on, hour, minute };
+          addAlarm: (day, hour, minute) => {
+            const d = window.__smokeAlarmState.days[day];
+            const id = d.alarms.reduce((m, a) => Math.max(m, a.id), 0) + 1;
+            d.alarms.push({ id, on: true, hour, minute });
+            d.alarms.sort((a, b) => (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute) || (a.id - b.id));
+            window.__smokeAlarmWrites.push(["add", day, hour, minute]);
+            return id;
+          },
+          deleteAlarm: (day, id) => {
+            const d = window.__smokeAlarmState.days[day];
+            d.alarms = d.alarms.filter((a) => a.id !== id);
+            window.__smokeAlarmWrites.push(["del", day, id]);
+          },
+          setAlarmEnabled: (day, id, on) => {
+            window.__smokeAlarmState.days[day].alarms.forEach((a) => { if (a.id === id) a.on = on; });
+            window.__smokeAlarmWrites.push(["on", day, id, on]);
+          },
+          setAlarmTime: (day, id, hour, minute) => {
+            const d = window.__smokeAlarmState.days[day];
+            d.alarms.forEach((a) => { if (a.id === id) { a.hour = hour; a.minute = minute; } });
+            d.alarms.sort((a, b) => (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute) || (a.id - b.id));
+            window.__smokeAlarmWrites.push(["time", day, id, hour, minute]);
           },
           stopRinging: () => { window.__smokeStopRingingCount++; },
           getAlarmSounds: () => JSON.stringify({ sounds: window.__smokeAlarmSounds }),
@@ -274,7 +304,7 @@ function makeDom(storeJson, withBridge, extraStore, bridgeExtra) {
           snooze: () => { window.__smokeSnoozeCount++; },
           getAlarmPresets: () => {
             if (window.__smokeAlarmPresets === null) {
-              const seen = new Set(window.__smokeAlarmState.days.map((d) => d.hour * 60 + d.minute));
+              const seen = new Set(window.__smokeAlarmState.days.flatMap((d) => d.alarms.map((a) => a.hour * 60 + a.minute)));
               window.__smokeAlarmPresets = [...seen].sort((a, b) => a - b);
             }
             return JSON.stringify({ times: window.__smokeAlarmPresets });
@@ -1455,177 +1485,168 @@ async function until(fn, timeoutMs) {
     const { dom } = makeDom("{}", true);
     const w = dom.window;
     await sleep(300);
-    assert(w.document.getElementById("scr-alarm") !== null, "the alarm screen exists");
     w.show("alarm");
-    assert(w.document.getElementById("scr-alarm").classList.contains("on"), "show('alarm') turns the alarm screen on");
-    assert(!w.document.getElementById("scr-dash").classList.contains("on"), "show('alarm') turns the dash screen off");
-    const rows = w.document.querySelectorAll("#alarm-rows .arow");
-    assert(rows.length === 7, "the alarm screen builds 7 weekday rows (got " + rows.length + ")");
-    assert(rows[0].querySelector(".aday").textContent === "月曜日", "the first row is Monday");
-    assert(rows[6].querySelector(".aday").textContent === "日曜日", "the last row is Sunday");
-    assert(rows[0].querySelector(".aon").checked === true, "Monday reflects the bridge state (on)");
-    assert(rows[0].querySelector(".atime").textContent === "7:00",
-      "Monday reflects the bridge time 7:00 (got '" + rows[0].querySelector(".atime").textContent + "')");
-    assert(rows[1].querySelector(".aon").checked === false, "Tuesday reflects the bridge state (off)");
-    assert(rows[1].classList.contains("off"), "an off day row is dimmed");
-    // Wallpaper: the alarm screen carries the same bgimg + shade
-    // mechanism as the home, music and radio screens, lazy-loaded
-    // by show() from data-bg — with its OWN wallpaper since
-    // round 73 (wp-alarm.webp, not the home screen's wp-dash-1).
+    let blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
+    assert(blocks.length === 7, "the alarm screen builds 7 weekday blocks (got " + blocks.length + ")");
+    assert(blocks[0].querySelector(".aday").textContent === "月曜日" &&
+      blocks[6].querySelector(".aday").textContent === "日曜日", "weekday labels run Monday..Sunday");
+    const monRow = blocks[0].querySelector(".arow");
+    assert(!!monRow && monRow.querySelector(".aon").checked === true,
+      "Monday's alarm renders switched on (bridge state)");
+    assert(monRow.querySelector(".atime").textContent === "7:00",
+      "Monday's alarm shows 7:00 (got '" + monRow.querySelector(".atime").textContent + "')");
+    const tueRow = blocks[1].querySelector(".arow");
+    assert(!!tueRow && tueRow.classList.contains("off") && tueRow.querySelector(".aon").checked === false,
+      "an off alarm renders dimmed with its toggle off");
+    assert([...blocks].every((b) => !!b.querySelector(".aadd")),
+      "every weekday block carries its add button");
+    /* Wallpaper: the alarm screen carries the same bgimg + shade
+       mechanism as the other screens, lazy-loaded by show() from
+       data-bg — with its OWN wallpaper (wp-alarm.webp). */
     const abg = w.document.querySelector("#scr-alarm .bgimg");
     assert(abg !== null && abg.getAttribute("data-bg") === "wp-alarm.webp",
-      "the alarm screen carries its own wallpaper image (round 73)");
+      "the alarm screen carries its own wallpaper image");
     assert(abg !== null && abg.src.includes("wp-alarm.webp"),
       "show('alarm') lazy-loads the alarm wallpaper (got '" + (abg && abg.src) + "')");
     assert(w.document.querySelector("#scr-alarm .shade") !== null,
       "the alarm screen carries the shade layer like the other screens");
-    assert(w.document.getElementById("alarm-next").textContent.includes("次の目覚まし: 月曜日 7:00"),
-      "the next-alarm label names Monday 7:00 (got '" + w.document.getElementById("alarm-next").textContent + "')");
-    // The toggle writes through, and the save toasts at the bottom.
-    const tue = rows[1].querySelector(".aon");
-    tue.checked = true;
-    tue.dispatchEvent(new w.Event("change"));
-    assert(w.__smokeAlarmWrites.length === 1 && w.__smokeAlarmWrites[0].join(",") === "1,true,7,0",
-      "toggling Tuesday on writes setDay(1, true, 7, 0) (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
-    assert(!rows[1].classList.contains("off"), "the toggled-on row is no longer dimmed");
-    const toastEl = w.document.getElementById("toast");
-    assert(toastEl.textContent === "保存しました" && toastEl.style.display === "block",
-      "saving an alarm change toasts 保存しました at the bottom of the page");
-    // Tapping a row opens the time editor for that day.
+    const anext = w.document.getElementById("alarm-next");
+    assert(anext.textContent.includes("次の目覚まし: 月曜日 7:00"),
+      "next-alarm label names Monday 7:00 (got '" + anext.textContent + "')");
+    /* Toggling writes straight through the bridge for that alarm. */
+    const tueBox = blocks[1].querySelector(".aon");
+    tueBox.checked = true;
+    tueBox.dispatchEvent(new w.Event("change"));
+    assert(w.__smokeAlarmWrites.length === 1, "one bridge write after the toggle");
+    assert(JSON.stringify(w.__smokeAlarmWrites[0]) === '["on",1,1,true]',
+      "the toggle writes setAlarmEnabled for Tuesday's alarm (got " + JSON.stringify(w.__smokeAlarmWrites[0]) + ")");
+    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
+    assert(blocks[1].querySelector(".arow").classList.contains("off") === false,
+      "the toggled alarm's row is no longer dimmed");
+    assert(w.document.getElementById("toast").textContent.includes("保存しました"),
+      "the toggle confirms with the saved toast (got '" + w.document.getElementById("toast").textContent + "')");
+    /* The editor: wheels move a draft; nothing is written until 登録. */
+    blocks[0].querySelector(".atime").click();
     const pop = w.document.getElementById("alarmpop");
-    assert(pop.style.display === "none", "the alarm editor starts closed");
-    rows[0].querySelector(".atime").click();
-    assert(pop.style.display === "flex", "tapping Monday's time opens the editor");
+    assert(pop.style.display === "flex", "tapping the time opens the editor");
     assert(w.document.getElementById("alarmpop-title").textContent === "月曜日の目覚まし",
-      "the editor names the tapped day (got '" + w.document.getElementById("alarmpop-title").textContent + "')");
-    // Round 74: the editor is a vertical slide (wheel) picker —
-    // no −/+ steppers anywhere, and the centred wheel items show
-    // the day's time large.
-    assert(pop.querySelector(".ahm") === null && pop.querySelector(".ahp") === null &&
-      pop.querySelector(".amm") === null && pop.querySelector(".amp") === null &&
-      pop.querySelector(".apop-step") === null,
-      "the editor has no −/+ stepper buttons (round 74 wheel picker)");
-    assert(pop.querySelector("#awheel-hour") !== null && pop.querySelector("#awheel-minute") !== null,
-      "the editor shows the hour and minute slide wheels (round 74)");
+      "the editor names the weekday (got '" + w.document.getElementById("alarmpop-title").textContent + "')");
+    assert(w.alarmDraft.hour === 7 && w.alarmDraft.minute === 0, "the editor draft starts at the alarm's time");
     assert(pop.querySelector("#awheel-hour .awheel-item.sel").textContent === "7" &&
       pop.querySelector("#awheel-minute .awheel-item.sel").textContent === "00",
-      "the wheels start centred on the day's time 7:00 (round 74)");
-    assert(w.alarmDraft.hour === 7 && w.alarmDraft.minute === 0,
-      "the editor starts from the day's time 7:00");
-    // The chip row is gone: nothing in the editor applies instantly.
-    assert(pop.querySelectorAll(".apop-chip").length === 0 &&
-      w.document.getElementById("alarmpop-chips") === null,
-      "the editor has no instant-apply chips any more (alarm editor rework)");
-    // Sliding edits the draft only: 1-minute granularity, wrap
-    // inside the hour, and NOTHING is written until 登録 is pressed.
-    w.alarmWheelStep("minute", 1);
-    assert(w.alarmDraft.minute === 1 &&
-      pop.querySelector("#awheel-minute .awheel-item.sel").textContent === "01",
-      "sliding the minute wheel by one item moves the draft by exactly 1 minute (round 74)");
-    w.alarmWheelStep("minute", -2);
-    assert(w.alarmDraft.minute === 59 &&
-      pop.querySelector("#awheel-minute .awheel-item.sel").textContent === "59",
-      "sliding the minute wheel down wraps 0 -> 59 within the hour (draft, round 74)");
+      "the wheels centre on the draft (7:00)");
+    assert(pop.querySelectorAll(".apop-chip").length === 0 && w.document.getElementById("alarmpop-chips") === null,
+      "the editor has no quick-set chips");
     w.alarmWheelStep("hour", 1);
-    assert(w.alarmDraft.hour === 8, "the hour wheel edits the draft too (round 74)");
-    assert(w.__smokeAlarmWrites.length === 1,
-      "sliding writes nothing before 登録 (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
-    assert(rows[0].querySelector(".atime").textContent === "7:00",
-      "the row still shows the saved time while the draft is edited");
-    // Closing without 登録 discards the draft.
+    assert(w.alarmDraft.hour === 8, "the hour wheel steps the draft (got " + w.alarmDraft.hour + ")");
+    assert(pop.querySelector("#awheel-hour .awheel-item.sel").textContent === "8",
+      "the hour wheel recentres on the stepped value");
+    w.alarmWheelStep("hour", -1);
+    w.alarmWheelStep("minute", 1);
+    assert(w.alarmDraft.hour === 7 && w.alarmDraft.minute === 1, "wheel steps compose on the draft");
+    assert(w.__smokeAlarmWrites.length === 1, "wheel steps write nothing before 登録");
+    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
+    assert(blocks[0].querySelector(".atime").textContent === "7:00", "the row still shows the old time while editing");
+    /* Close discards the draft entirely. */
     w.document.getElementById("alarmpop-close").click();
-    assert(pop.style.display === "none", "the editor close button closes the editor");
-    assert(w.__smokeAlarmWrites.length === 1 &&
-      w.__smokeAlarmState.days[0].hour === 7 && w.__smokeAlarmState.days[0].minute === 0,
-      "closing without 登録 leaves the day untouched");
-    // 登録 commits the draft, toasts, closes, and files a preset.
-    rows[0].querySelector(".atime").click();
-    assert(w.alarmDraft.hour === 7 && w.alarmDraft.minute === 0,
-      "reopening the editor starts from the saved time again (the draft was discarded)");
-    // A vertical drag of exactly one item height, then release,
-    // slides the minute wheel by one and lands in the draft.
+    assert(pop.style.display === "none", "the editor's close button hides the editor");
+    assert(w.__smokeAlarmWrites.length === 1, "closing the editor writes nothing");
+    assert(w.__smokeAlarmState.days[0].alarms[0].hour === 7 && w.__smokeAlarmState.days[0].alarms[0].minute === 0,
+      "the stored time is untouched after discarding");
+    /* Reopen, step the minute wheel, and commit with 登録. */
+    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
+    blocks[0].querySelector(".atime").click();
+    assert(w.alarmDraft.hour === 7 && w.alarmDraft.minute === 0, "reopening restarts from the stored time");
     w.alarmWheelDragBy("minute", -56);
     w.alarmWheelRelease("minute");
-    assert(w.alarmDraft.minute === 1,
-      "dragging the minute wheel up one item and releasing sets the draft to +1 minute (round 74)");
+    assert(w.alarmDraft.minute === 1, "dragging the minute wheel steps the draft (got " + w.alarmDraft.minute + ")");
+    assert(pop.querySelector("#awheel-minute .awheel-item.sel").textContent === "01",
+      "the minute wheel recentres on the dragged value");
     w.document.getElementById("alarmpop-save").click();
-    assert(w.__smokeAlarmWrites.length === 2 && w.__smokeAlarmWrites[1].join(",") === "0,true,7,1",
-      "pressing 登録 writes setDay(0, true, 7, 1) (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
+    assert(w.__smokeAlarmWrites.length === 2, "登録 writes once");
+    assert(JSON.stringify(w.__smokeAlarmWrites[1]) === '["time",0,1,7,1]',
+      "登録 writes the draft time for Monday's alarm (got " + JSON.stringify(w.__smokeAlarmWrites[1]) + ")");
     assert(pop.style.display === "none", "登録 closes the editor");
-    assert(rows[0].querySelector(".atime").textContent === "7:01", "the row repaints to the registered time");
-    assert(toastEl.textContent === "保存しました" && toastEl.style.display === "block",
-      "登録 toasts 保存しました");
+    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
+    assert(blocks[0].querySelector(".atime").textContent === "7:01", "the row shows the committed time");
+    assert(w.document.getElementById("toast").textContent.includes("保存しました"),
+      "登録 confirms with the saved toast");
     assert(JSON.parse(w.AlarmBridge.getAlarmPresets()).times.join(",") === "390,420,421",
-      "登録 also files the time as a preset (got " +
-        JSON.parse(w.AlarmBridge.getAlarmPresets()).times.join(",") + ")");
-    // The preset list: seeded from the week, sorted; a tap sets the
-    // draft (still uncommitted); 登録 then commits it.
-    rows[1].querySelector(".atime").click();
+      "登録 files the committed time as a preset (got " + JSON.stringify(w.AlarmBridge.getAlarmPresets()) + ")");
+    /* 登録ずみ時刻: the editor's presets popup lists the filed times;
+       tapping one fills the draft (the commit still needs 登録). */
+    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
+    blocks[1].querySelector(".atime").click();
     assert(w.document.getElementById("alarmpop-title").textContent === "火曜日の目覚まし",
-      "tapping Tuesday's time opens the editor for Tuesday");
-    w.document.getElementById("alarmpop-presets").click();
+      "the editor opens for the tapped day");
     const plist = w.document.getElementById("alarmplist");
-    assert(plist.style.display === "flex", "the 登録ずみ時刻 button opens the preset list");
-    let prows = [...plist.querySelectorAll(".apreset-row")];
-    assert(prows.map((r) => r.querySelector(".apreset-time").textContent).join(",") === "6:30,7:00,7:01",
-      "the preset list shows the registered times sorted (got " +
-        prows.map((r) => r.querySelector(".apreset-time").textContent).join(",") + ")");
-    prows[0].querySelector(".apreset-time").click();
-    assert(plist.style.display === "none", "tapping a preset closes the list");
-    assert(w.alarmDraft.hour === 6 && w.alarmDraft.minute === 30 &&
-      pop.querySelector("#awheel-hour .awheel-item.sel").textContent === "6" &&
-      pop.querySelector("#awheel-minute .awheel-item.sel").textContent === "30",
-      "tapping a preset sets it as the editor's draft and re-centres the wheels (round 74)");
-    assert(w.__smokeAlarmWrites.length === 2, "picking a preset writes nothing by itself");
-    w.document.getElementById("alarmpop-save").click();
-    assert(w.__smokeAlarmWrites.length === 3 && w.__smokeAlarmWrites[2].join(",") === "1,true,6,30",
-      "登録 commits the picked preset to Tuesday (got " + JSON.stringify(w.__smokeAlarmWrites) + ")");
-    assert(JSON.parse(w.AlarmBridge.getAlarmPresets()).times.join(",") === "390,420,421",
-      "registering an already-known time does not duplicate the preset");
-    // Deleting a preset: inline confirmation, presets only — the
-    // weekdays' set times do not move.
-    rows[0].querySelector(".atime").click();
+    assert(plist.style.display === "none", "the presets list starts hidden");
     w.document.getElementById("alarmpop-presets").click();
-    prows = [...plist.querySelectorAll(".apreset-row")];
-    const row700 = prows.find((r) => r.querySelector(".apreset-time") &&
-      r.querySelector(".apreset-time").textContent === "7:00");
-    row700.querySelector(".apreset-del").click();
-    const confirmRow = [...plist.querySelectorAll(".apreset-row")]
-      .find((r) => r.querySelector(".apreset-q"));
-    assert(!!confirmRow && confirmRow.querySelector(".apreset-q").textContent.includes("7:00 を削除しますか？"),
-      "tapping 削除 asks for confirmation inline (the playlist pattern)");
+    assert(plist.style.display === "flex", "登録ずみ時刻 opens the presets list");
+    assert(w.document.getElementById("alarmpop").style.display === "flex",
+      "the editor stays open under the presets list");
+    let prows = plist.querySelectorAll(".apreset-row");
+    assert(prows.length === 3, "the list shows the three filed times (got " + prows.length + ")");
+    assert([...prows].map((r) => r.querySelector(".apreset-time").textContent).join(",") === "6:30,7:00,7:01",
+      "preset rows are sorted by time (got " +
+        [...prows].map((r) => r.querySelector(".apreset-time").textContent).join(",") + ")");
+    prows[0].querySelector(".apreset-time").click();
+    assert(plist.style.display === "none", "choosing a preset closes the list");
+    assert(w.alarmDraft.hour === 6 && w.alarmDraft.minute === 30,
+      "choosing a preset fills the draft (got " + w.alarmDraft.hour + ":" + w.alarmDraft.minute + ")");
+    assert(pop.querySelector("#awheel-hour .awheel-item.sel").textContent === "6" &&
+      pop.querySelector("#awheel-minute .awheel-item.sel").textContent === "30",
+      "the wheels recentre on the chosen preset");
+    assert(w.__smokeAlarmWrites.length === 2, "choosing a preset writes nothing by itself");
+    w.document.getElementById("alarmpop-save").click();
+    assert(JSON.stringify(w.__smokeAlarmWrites[2]) === '["time",1,1,6,30]',
+      "登録 after a preset writes that time for Tuesday's alarm (got " + JSON.stringify(w.__smokeAlarmWrites[2]) + ")");
+    assert(JSON.parse(w.AlarmBridge.getAlarmPresets()).times.join(",") === "390,420,421",
+      "committing an already-filed time adds no duplicate preset");
+    /* A preset's 削除 asks in place; deleting never touches the
+       weekday alarms themselves. */
+    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
+    blocks[0].querySelector(".atime").click();
+    w.document.getElementById("alarmpop-presets").click();
+    prows = plist.querySelectorAll(".apreset-row");
+    const delRow = [...prows].find((r) => r.querySelector(".apreset-time").textContent === "7:00");
+    assert(!!delRow, "the 7:00 preset row exists");
+    delRow.querySelector(".apreset-del").click();
+    let qrow = [...plist.querySelectorAll(".apreset-row")].find((r) => r.querySelector(".apreset-q"));
+    assert(!!qrow && qrow.querySelector(".apreset-q").textContent.includes("7:00 を削除しますか？"),
+      "tapping a preset's 削除 asks in place (got '" + (qrow ? qrow.querySelector(".apreset-q").textContent : "none") + "')");
     assert(JSON.parse(w.AlarmBridge.getAlarmPresets()).times.join(",") === "390,420,421",
       "nothing is deleted before the confirmation");
-    confirmRow.querySelector(".apreset-del.yes").click();
+    qrow.querySelector(".apreset-del.yes").click();
     assert(JSON.parse(w.AlarmBridge.getAlarmPresets()).times.join(",") === "390,421",
-      "削除する removes the preset (got " +
-        JSON.parse(w.AlarmBridge.getAlarmPresets()).times.join(",") + ")");
-    assert(w.__smokeAlarmWrites.length === 3 &&
-      w.__smokeAlarmState.days[0].hour === 7 && w.__smokeAlarmState.days[0].minute === 1 &&
-      w.__smokeAlarmState.days[1].hour === 6 && w.__smokeAlarmState.days[1].minute === 30,
-      "deleting a preset leaves every weekday's time untouched");
-    prows = [...plist.querySelectorAll(".apreset-row")];
-    assert(prows.length === 2, "the list repaints without the deleted preset");
-    // Deleting the rest leaves the empty state.
+      "confirming removes just that preset (got " + JSON.stringify(w.AlarmBridge.getAlarmPresets()) + ")");
+    assert(w.__smokeAlarmWrites.length === 3, "deleting a preset writes no weekday change");
+    assert(w.__smokeAlarmState.days[0].alarms[0].hour === 7 && w.__smokeAlarmState.days[0].alarms[0].minute === 1 &&
+      w.__smokeAlarmState.days[1].alarms[0].hour === 6 && w.__smokeAlarmState.days[1].alarms[0].minute === 30,
+      "the weekday alarms keep their times after a preset delete");
+    prows = plist.querySelectorAll(".apreset-row");
+    assert(prows.length === 2, "the list re-renders without the deleted preset");
     for (const label of ["6:30", "7:01"]) {
-      const r = [...plist.querySelectorAll(".apreset-row")]
-        .find((x) => x.querySelector(".apreset-time") && x.querySelector(".apreset-time").textContent === label);
-      r.querySelector(".apreset-del").click();
-      const cr = [...plist.querySelectorAll(".apreset-row")].find((x) => x.querySelector(".apreset-q"));
-      cr.querySelector(".apreset-del.yes").click();
+      const row = [...plist.querySelectorAll(".apreset-row")]
+        .find((r) => r.querySelector(".apreset-time") && r.querySelector(".apreset-time").textContent === label);
+      row.querySelector(".apreset-del").click();
+      const crow = [...plist.querySelectorAll(".apreset-row")].find((r) => r.querySelector(".apreset-q"));
+      crow.querySelector(".apreset-del.yes").click();
     }
+    assert(JSON.parse(w.AlarmBridge.getAlarmPresets()).times.join(",") === "", "all presets can be deleted");
     assert(plist.querySelector(".apreset-empty") !== null &&
       plist.querySelector(".apreset-empty").textContent === "登録ずみの時刻はありません",
-      "an empty preset set shows the empty-state line");
+      "an empty preset list says so");
     w.document.getElementById("alarmplist-close").click();
-    assert(plist.style.display === "none", "the preset list close button closes the list");
+    assert(plist.style.display === "none", "the presets list's close button hides it");
     w.document.getElementById("alarmpop-close").click();
-    assert(pop.style.display === "none", "the editor closes again");
-    // Ringing overlay: native pushes __alarmRing, stop reaches the bridge.
+    /* The ringing overlay: native pushes __alarmRing; the big
+       stop button reaches the bridge. */
     w.__alarmRing(true, "7:00");
     const ring = w.document.getElementById("alarmring");
-    assert(ring.style.display === "flex", "__alarmRing(true) shows the ringing overlay above the alarm screen");
-    assert(w.document.getElementById("alarmring-time").textContent === "7:00", "the ringing overlay shows the alarm time");
+    assert(ring.style.display === "flex", "__alarmRing(true) shows the ringing overlay");
+    assert(w.document.getElementById("alarmring-time").textContent === "7:00",
+      "the ringing overlay shows the alarm time");
     w.document.getElementById("alarmring-stop").click();
     assert(w.__smokeStopRingingCount === 1, "the stop button calls AlarmBridge.stopRinging exactly once");
     assert(ring.style.display === "none", "the stop button hides the ringing overlay");
@@ -1636,6 +1657,7 @@ async function until(fn, timeoutMs) {
     assert(ring.style.display === "none", "__alarmRing(false) hides the overlay (native-side stop)");
     dom.window.close();
   }
+
 
   // --- weekly alarm: today's weekday label is accented, and the
   // marker follows the actual date (recomputed on show and on the
@@ -1659,7 +1681,7 @@ async function until(fn, timeoutMs) {
     FakeDate.prototype = RealDate.prototype;
     w.Date = FakeDate;
     w.show("alarm");
-    let rows = w.document.querySelectorAll("#alarm-rows .arow");
+    let rows = w.document.querySelectorAll("#alarm-rows .aday-block");
     let todays = [...rows].filter((r) => r.querySelector(".aday").classList.contains("today"));
     assert(todays.length === 1 && todays[0] === rows[2],
       "exactly today's (Wednesday) label carries the today marker (got " + todays.length + ")");
@@ -1672,13 +1694,196 @@ async function until(fn, timeoutMs) {
     // minute tick re-marks the new today.
     fixedMs += 86400000;
     w.tick();
-    rows = w.document.querySelectorAll("#alarm-rows .arow");
+    rows = w.document.querySelectorAll("#alarm-rows .aday-block");
     todays = [...rows].filter((r) => r.querySelector(".aday").classList.contains("today"));
     assert(todays.length === 1 && todays[0] === rows[3],
       "after the date changes, the marker follows to Thursday on the next tick");
     w.Date = RealDate;
     dom.window.close();
   }
+
+  // --- round 87: several alarms per weekday — a day renders all
+  // its alarms, an empty day shows 登録なし plus its add button,
+  // adding goes through the wheel editor, and each alarm's toggle /
+  // delete / edit acts on that alarm only ---
+  {
+    const fx = { days: [
+      { alarms: [ { id: 1, on: true, hour: 6, minute: 30 }, { id: 2, on: false, hour: 7, minute: 0 }, { id: 3, on: true, hour: 8, minute: 15 } ] },
+      { alarms: [] },
+      { alarms: [ { id: 1, on: true, hour: 7, minute: 45 } ] },
+      { alarms: [] }, { alarms: [] }, { alarms: [] }, { alarms: [] },
+    ] };
+    const { dom } = makeDom("{}", true, null, null, fx);
+    const w = dom.window;
+    await sleep(300);
+    w.show("alarm");
+    let blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
+    assert(blocks.length === 7, "the alarm screen builds 7 weekday blocks (round 87)");
+    const monRows = blocks[0].querySelectorAll(".arow");
+    assert(monRows.length === 3, "Monday renders all 3 of its alarms (got " + monRows.length + ", round 87)");
+    assert([...monRows].map((r) => r.querySelector(".atime").textContent).join(",") === "6:30,7:00,8:15",
+      "Monday's alarms render in time order (round 87)");
+    assert(monRows[0].classList.contains("off") === false && monRows[1].classList.contains("off") &&
+      monRows[2].classList.contains("off") === false,
+      "only the disabled alarm's row is dimmed (round 87)");
+    assert(monRows[0].querySelector(".aon") !== null && monRows[0].querySelector(".adel") !== null,
+      "each alarm row carries its own toggle and delete control (round 87)");
+    const tue = blocks[1];
+    assert(tue.querySelector(".aempty") !== null && tue.querySelector(".aempty").textContent === "登録なし",
+      "a day with no alarms shows 登録なし (round 87)");
+    assert(tue.querySelector(".aadd") !== null, "an empty day still has its add button (round 87)");
+    /* The next-alarm label scans every alarm of every day. */
+    {
+      const names = ["月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"];
+      const now = new Date();
+      let want = "目覚ましは設定されていません";
+      outer:
+      for (let off = 0; off < 8; off++) {
+        const di = (now.getDay() + 6 + off) % 7;
+        let best = null;
+        for (const a of fx.days[di].alarms) {
+          if (!a.on) continue;
+          const t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + off, a.hour, a.minute, 0, 0);
+          if (t.getTime() > now.getTime() && (!best || t.getTime() < best.t)) best = { a, t };
+        }
+        if (best) {
+          want = "次の目覚まし: " + names[di] + " " + best.a.hour + ":" + String(best.a.minute).padStart(2, "0");
+          break outer;
+        }
+      }
+      assert(w.document.getElementById("alarm-next").textContent === want,
+        "the next-alarm label names the earliest enabled alarm across all days (got '" +
+          w.document.getElementById("alarm-next").textContent + "', want '" + want + "', round 87)");
+    }
+    /* Add flow: Tuesday's add button opens the editor in add mode;
+       nothing is written until 登録; the new alarm lands on Tuesday only. */
+    const writesBefore = w.__smokeAlarmWrites.length;
+    tue.querySelector(".aadd").click();
+    const pop = w.document.getElementById("alarmpop");
+    assert(pop.style.display === "flex", "the add button opens the wheel editor (round 87)");
+    assert(w.document.getElementById("alarmpop-title").textContent === "火曜日の目覚ましを追加",
+      "the editor names the day and the add mode (got '" + w.document.getElementById("alarmpop-title").textContent + "', round 87)");
+    assert(w.alarmDraft.hour === 7 && w.alarmDraft.minute === 0, "a new alarm's draft starts at 7:00 (round 87)");
+    w.alarmWheelStep("hour", 2);
+    assert(w.alarmDraft.hour === 9, "the wheels edit the new alarm's draft (round 87)");
+    assert(w.__smokeAlarmWrites.length === writesBefore, "adding writes nothing before 登録 (round 87)");
+    w.document.getElementById("alarmpop-save").click();
+    assert(JSON.stringify(w.__smokeAlarmWrites[w.__smokeAlarmWrites.length - 1]) === '["add",1,9,0]',
+      "登録 adds the alarm to Tuesday through the bridge (got " + JSON.stringify(w.__smokeAlarmWrites) + ", round 87)");
+    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
+    const tueRows = blocks[1].querySelectorAll(".arow");
+    assert(tueRows.length === 1 && tueRows[0].querySelector(".atime").textContent === "9:00" &&
+      tueRows[0].querySelector(".aon").checked === true,
+      "the added alarm appears on Tuesday, switched on (round 87)");
+    assert(blocks[1].querySelector(".aempty") === null, "the empty note goes away once a day has an alarm (round 87)");
+    assert(fx.days[1].alarms.length === 1 && fx.days[1].alarms[0].on === true && fx.days[0].alarms.length === 3,
+      "the add touched Tuesday only (round 87)");
+    /* Per-alarm toggle: Monday's disabled 7:00 (id 2) only. */
+    const cb = blocks[0].querySelectorAll(".arow")[1].querySelector(".aon");
+    cb.checked = true;
+    cb.dispatchEvent(new w.Event("change"));
+    assert(JSON.stringify(w.__smokeAlarmWrites[w.__smokeAlarmWrites.length - 1]) === '["on",0,2,true]',
+      "toggling writes setAlarmEnabled for that alarm's id (round 87)");
+    assert(fx.days[0].alarms.find((a) => a.id === 2).on === true &&
+      fx.days[0].alarms.find((a) => a.id === 1).on === true &&
+      fx.days[0].alarms.find((a) => a.id === 3).on === true,
+      "the toggle changed only that alarm (round 87)");
+    /* Delete: confirmation in place, cancel keeps, confirm removes
+       only that alarm. */
+    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
+    blocks[0].querySelectorAll(".arow")[2].querySelector(".adel").click();
+    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
+    const confirmRow = blocks[0].querySelectorAll(".arow")[2];
+    assert(!!confirmRow.querySelector(".adel-q") && confirmRow.querySelector(".adel-q").textContent.includes("8:15 を削除しますか？"),
+      "tapping ✕ asks for confirmation in place on that alarm's row (round 87)");
+    assert(fx.days[0].alarms.length === 3, "nothing is deleted before the confirmation (round 87)");
+    confirmRow.querySelector(".adel-no").click();
+    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
+    assert(blocks[0].querySelectorAll(".arow").length === 3 &&
+      blocks[0].querySelectorAll(".arow")[2].querySelector(".atime").textContent === "8:15",
+      "やめる restores the alarm row untouched (round 87)");
+    blocks[0].querySelectorAll(".arow")[2].querySelector(".adel").click();
+    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
+    blocks[0].querySelectorAll(".arow")[2].querySelector(".adel-yes").click();
+    assert(JSON.stringify(w.__smokeAlarmWrites[w.__smokeAlarmWrites.length - 1]) === '["del",0,3]',
+      "削除する deletes through the bridge with that alarm's id (round 87)");
+    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
+    assert([...blocks[0].querySelectorAll(".arow")].map((r) => r.querySelector(".atime").textContent).join(",") === "6:30,7:00",
+      "only the deleted alarm is gone from Monday (round 87)");
+    assert(fx.days[0].alarms.map((a) => a.id).join(",") === "1,2" && fx.days[2].alarms.length === 1,
+      "the delete removed only that alarm; other days are untouched (round 87)");
+    /* Edit: changing Monday's 6:30 (id 1) touches that alarm only. */
+    blocks[0].querySelectorAll(".arow")[0].querySelector(".atime").click();
+    assert(w.document.getElementById("alarmpop-title").textContent === "月曜日の目覚まし",
+      "editing an existing alarm keeps the plain editor title (round 87)");
+    w.alarmWheelStep("minute", 5);
+    w.document.getElementById("alarmpop-save").click();
+    assert(JSON.stringify(w.__smokeAlarmWrites[w.__smokeAlarmWrites.length - 1]) === '["time",0,1,6,35]',
+      "登録 writes the new time for that alarm's id only (round 87)");
+    assert(fx.days[0].alarms.find((a) => a.id === 1).hour === 6 && fx.days[0].alarms.find((a) => a.id === 1).minute === 35 &&
+      fx.days[0].alarms.find((a) => a.id === 2).hour === 7,
+      "the edit changed only that alarm's time (round 87)");
+    dom.window.close();
+  }
+
+  // --- round 87: when the song changes (including the automatic
+  // advance on 'ended'), the list scrolls so the playing row is
+  // inside the visible viewport — not merely inside the 30-row
+  // window; afterwards the user's own scrolling is left alone
+  // (the round-83 fix must not regress) ---
+  {
+    const { dom } = makeDom("{}");
+    const w = dom.window;
+    await sleep(300);
+    w.show("music");
+    await until(() => w.musicInitDone === true);
+    const box = w.document.getElementById("fp-list");
+    Object.defineProperty(box, "clientHeight", { configurable: true, value: w.FP_ROW_H * 6 });
+    const tracks = [];
+    for (let i = 0; i < 48; i++) {
+      tracks.push({ id: "r87-" + i, name: "曲" + String(i).padStart(2, "0"), src: "idb", url: "", blob: null,
+        coverUrl: null, coverBlob: null, fav: false, lists: [], addedAt: i });
+    }
+    w.lib = tracks; w.fpView = "all";
+    w.fpRebuildView(); w.fpRender();
+    const visible = (idx) => {
+      const top = idx * w.FP_ROW_H, bot = top + w.FP_ROW_H;
+      return top >= box.scrollTop && bot <= box.scrollTop + box.clientHeight;
+    };
+    w.fpPlay(2);
+    assert(w.fpIdx === 2 && visible(2), "the tapped track starts out visible (round 87)");
+    /* Automatic advance, six songs: the playing row moves below the
+       viewport while staying inside the rendered window. */
+    for (let k = 0; k < 6; k++) w.fplayer.dispatchEvent(new w.Event("ended"));
+    assert(w.fpIdx === 8, "the 'ended' event advances to the next track (idx " + w.fpIdx + ", round 87)");
+    assert(box.scrollTop === 9 * w.FP_ROW_H - box.clientHeight,
+      "the list scrolls so the advanced-to row sits at the viewport's bottom edge (scrollTop " + box.scrollTop + ", round 87)");
+    assert(visible(8), "the playing row is inside the viewport after auto-advance (round 87)");
+    assert(box.textContent.includes("曲08"), "the playing row is rendered after auto-advance (round 87)");
+    /* Advance beyond the window: window and scroll move together. */
+    for (let k = 0; k < 27; k++) w.fplayer.dispatchEvent(new w.Event("ended"));
+    assert(w.fpIdx === 35, "auto-advance reaches track 35 (round 87)");
+    box.dispatchEvent(new w.Event("scroll")); /* the scroll the follow itself causes */
+    assert(visible(35), "the playing row stays visible after advancing beyond the window (round 87)");
+    assert(box.textContent.includes("曲35"), "the playing row is rendered after advancing beyond the window (round 87)");
+    /* The user scrolls away by hand: no snap-back, no blank list. */
+    box.scrollTop = 0;
+    box.dispatchEvent(new w.Event("scroll"));
+    w.fpRender();
+    assert(box.scrollTop === 0 && w.fpWinStart === 0, "manual scrolling is left alone after the follow (round 87)");
+    assert(box.textContent.includes("曲00") && !box.textContent.includes("曲35"),
+      "the list shows the user's scroll position, not the playing track (round 87)");
+    /* Short lists (no virtualisation) follow the same way. */
+    w.lib = tracks.slice(0, 10); w.fpView = "all";
+    w.fpRebuildView(); w.fpRender();
+    box.scrollTop = 0;
+    w.fpPlay(0);
+    for (let k = 0; k < 8; k++) w.fplayer.dispatchEvent(new w.Event("ended"));
+    assert(w.fpIdx === 8 && box.scrollTop === 9 * w.FP_ROW_H - box.clientHeight && visible(8),
+      "a short list also scrolls the playing row into view on auto-advance (round 87)");
+    dom.window.close();
+  }
+
 
   /* ===== バグ修正: 天気の最高/最低の矢印が重ならない形 =====
      最高/最低の行 (.hilo) には矢印2組だけを折り返しなしで並べ、

@@ -1,29 +1,82 @@
 package com.rusty.museecho.alarm
 
 import android.content.Context
+import android.content.SharedPreferences
 
 /** Persists the weekly schedule to its own SharedPreferences file ("alarm"). */
 object AlarmStore {
     private const val FILE = "alarm"
 
+    /**
+     * Round 87: the week's alarm LISTS live under this one key (see
+     * [AlarmSchedule.encode]). The pre-round-87 per-day keys
+     * (day_<i>_on/_h/_m) are read only when this key is absent, and
+     * the migrated form is written immediately, so the old keys are
+     * never consulted again afterwards.
+     */
+    private const val LISTS_KEY = "alarm_lists"
+
     fun load(context: Context): AlarmSchedule {
         val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        return AlarmSchedule(List(7) { i ->
-            AlarmDay(
+        if (p.contains(LISTS_KEY)) {
+            return AlarmSchedule.decode(p.getString(LISTS_KEY, null))
+                ?: AlarmSchedule.default()
+        }
+        if (!hasLegacy(p)) return AlarmSchedule.default()
+        val migrated = AlarmSchedule.fromLegacy(List(7) { i ->
+            AlarmSchedule.LegacyDay(
                 enabled = p.getBoolean("day_${i}_on", false),
                 hour = p.getInt("day_${i}_h", 7).coerceIn(0, 23),
                 minute = p.getInt("day_${i}_m", 0).coerceIn(0, 59),
             )
         })
+        save(context, migrated)
+        return migrated
     }
 
-    fun saveDay(context: Context, index: Int, day: AlarmDay) {
-        if (index !in 0..6) return
+    private fun hasLegacy(p: SharedPreferences): Boolean =
+        (0..6).any { i ->
+            p.contains("day_${i}_on") || p.contains("day_${i}_h") || p.contains("day_${i}_m")
+        }
+
+    fun save(context: Context, schedule: AlarmSchedule) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putBoolean("day_${index}_on", day.enabled)
-            .putInt("day_${index}_h", day.hour.coerceIn(0, 23))
-            .putInt("day_${index}_m", day.minute.coerceIn(0, 59))
+            .putString(LISTS_KEY, AlarmSchedule.encode(schedule))
             .apply()
+    }
+
+    /**
+     * Adds a new ENABLED alarm to one weekday and returns the
+     * created entry (its id is how the page addresses it from now
+     * on). Null on a bad weekday index.
+     */
+    fun addAlarm(context: Context, dayIndex: Int, hour: Int, minute: Int): AlarmEntry? {
+        if (dayIndex !in 0..6) return null
+        val s = load(context)
+        val (day, entry) = s.days[dayIndex].added(hour, minute)
+        save(context, s.withDay(dayIndex, day))
+        return entry
+    }
+
+    /** Deletes exactly the one alarm [id] on one weekday. */
+    fun deleteAlarm(context: Context, dayIndex: Int, id: Int) {
+        if (dayIndex !in 0..6) return
+        val s = load(context)
+        save(context, s.withDay(dayIndex, s.days[dayIndex].removed(id)))
+    }
+
+    /** Sets exactly one alarm's on/off. */
+    fun setAlarmEnabled(context: Context, dayIndex: Int, id: Int, enabled: Boolean) {
+        if (dayIndex !in 0..6) return
+        val s = load(context)
+        save(context, s.withDay(dayIndex, s.days[dayIndex].withEnabled(id, enabled)))
+    }
+
+    /** Sets exactly one alarm's time (its on/off is kept). */
+    fun setAlarmTime(context: Context, dayIndex: Int, id: Int, hour: Int, minute: Int) {
+        if (dayIndex !in 0..6) return
+        val s = load(context)
+        save(context, s.withDay(dayIndex, s.days[dayIndex].withTime(id, hour, minute)))
     }
 
     private const val PRESET_KEY = "preset_times"

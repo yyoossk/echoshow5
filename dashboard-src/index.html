@@ -369,10 +369,20 @@ button{font-family:inherit;cursor:pointer}
 #scr-alarm .ascroll{position:absolute;inset:0;overflow-y:auto;padding:16px 24px 76px;z-index:2;text-shadow:0 1px 5px rgba(0,0,0,.85)}
 #scr-alarm .atitle{font-size:24px;font-weight:700}
 #scr-alarm .asub{font-size:13px;color:#c6d2ee;margin:2px 0 10px}
+.aday-block{margin-bottom:14px}
+.aday-head{display:flex;align-items:center;gap:12px;margin:0 2px 6px}
+.aday-head .aday{font-size:18px;font-weight:700}
+.aday-head .aday.today{color:#57e6a3}
+.aday-head .aadd{margin-left:auto;background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:7px 16px;font-size:14px;cursor:pointer;font-family:inherit;flex:none}
+.aday-head .aadd:active{transform:scale(.96)}
+.aempty{font-size:14px;color:#c6d2ee;padding:2px 4px}
 .arow{display:flex;align-items:center;gap:16px;background:transparent;border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:7px 16px;margin-bottom:8px;cursor:pointer}
-.arow .aday{font-size:18px;font-weight:700;width:76px;flex:none}
-.arow.off .aday,.arow.off .atime{opacity:.45}
-.arow .aday.today{color:#57e6a3}
+.arow.off .atime{opacity:.45}
+.arow .adel{background:none;border:none;color:#c6d2ee;font-size:16px;line-height:1;cursor:pointer;padding:8px 6px;flex:none;font-family:inherit}
+.arow .adel:active{transform:scale(.92)}
+.arow .adel-q{flex:1;font-size:15px}
+.arow .adel-yes{background:#a03d3d;color:#fff;border:1px solid #c05a5a;border-radius:999px;padding:8px 16px;font-size:13.5px;font-weight:700;cursor:pointer;font-family:inherit;flex:none}
+.arow .adel-no{background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:8px 16px;font-size:13.5px;cursor:pointer;font-family:inherit;flex:none}
 .aswitch{display:flex;align-items:center;gap:8px;font-size:15px;cursor:pointer;flex:none}
 .aswitch input{width:24px;height:24px;accent-color:#2e7d68}
 .arow .atime{margin-left:auto;font-size:23px;font-weight:700;font-variant-numeric:tabular-nums;background:#22336b;border:1px solid #4662a8;color:#fff;border-radius:12px;padding:7px 16px;cursor:pointer;font-family:inherit}
@@ -610,7 +620,7 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
     <div class="shade"></div>
     <div class="ascroll">
       <div class="atitle">目覚まし</div>
-      <div class="asub">曜日ごとに、鳴らすかどうかと時刻を設定できます。行をタップすると時刻を変えられます。設定はすぐに本体へ保存されます。</div>
+      <div class="asub">曜日ごとに目覚ましを複数設定できます。時刻をタップすると変更でき、「＋ 追加」で増やせます。設定はすぐに本体へ保存されます。</div>
       <div id="alarm-rows"></div>
       <div class="anext" id="alarm-next"></div>
       <div class="aset">
@@ -4068,6 +4078,20 @@ function fpSwap(box, frag){
   box.innerHTML = "";
   box.appendChild(frag);
 }
+/* 曲が変わった直後の1回だけ使う（ラウンド87）: 再生行がリストの
+   見える範囲（ビューポート）内に収まるスクロール位置を返す。
+   既に見えていればそのまま。窓（30行）の中に入っているだけでは
+   「見えている」とは言えず、自動送りで窓の中の下の方へ進むと
+   再生行が画面の外に残るのが、実測で確認した不具合。 */
+function fpFollowScroll(box, keepScroll){
+  if (fpIdx < 0) return keepScroll;
+  var vh = box.clientHeight || 0;
+  if (vh <= 0) return keepScroll;
+  var rowTop = fpIdx * FP_ROW_H, rowBot = rowTop + FP_ROW_H;
+  if (rowTop < keepScroll) return rowTop;
+  if (rowBot > keepScroll + vh) return rowBot - vh;
+  return keepScroll;
+}
 function fpRender(){
   fpRendering = true;
   fpRenderViews();
@@ -4083,7 +4107,10 @@ function fpRender(){
   }
   if (fpList.length <= FP_WIN_THRESHOLD) {
     fpWinStart = 0;
-    fpFollowCur = false;
+    if (fpFollowCur) {
+      fpFollowCur = false;
+      keepScroll = fpFollowScroll(box, keepScroll);
+    }
     fpList.forEach(function(it, i){ frag.appendChild(fpRenderRow(it, i)); });
     fpSwap(box, frag);
     box.scrollTop = keepScroll;
@@ -4104,6 +4131,11 @@ function fpRender(){
       start = Math.max(0, Math.min(fpIdx - 5, fpList.length - FP_WIN_SIZE));
       keepScroll = start * FP_ROW_H;
     }
+    /* 窓の中に入っただけでは見えていないことがある（ラウンド87）:
+       ビューポート内に再生行が見えるようスクロールも合わせる。
+       曲が変わった直後のこの1回だけで、その後の手動スクロール
+       には干渉しない（ラウンド83の不具合の再発防止は維持）。 */
+    keepScroll = fpFollowScroll(box, keepScroll);
   }
   start = Math.max(0, Math.min(start, fpList.length - FP_WIN_SIZE));
   fpWinStart = start;
@@ -4729,14 +4761,17 @@ function pauseAllPlayers(){
   try { if (typeof fplayer !== "undefined" && fplayer && !fplayer.paused) fplayer.pause(); } catch(e){}
   try { if (typeof player !== "undefined" && player && !player.paused) player.pause(); } catch(e){}
 }
-/* ===== 目覚まし（曜日ごと） =====
+/* ===== 目覚まし（曜日ごとに複数） =====
    正はネイティブ（window.AlarmBridge）。この画面は読み取りと
    書き込みだけを行い、次の鳴動の計算と AlarmManager への予約は
    ネイティブ側が担う。ブリッジが無い環境（PCブラウザでの確認
-   など）ではメモリ上の初期値で表示だけする。 */
+   など）ではメモリ上の初期値で表示だけする。
+   ラウンド87: 曜日ごとに目覚ましを複数持てるようにした。1件は
+   {id, on, hour, minute} で、id はその曜日の中で安定した番号。
+   追加・削除・オンオフ・時刻変更は、すべてその1件だけに効く。 */
 var ALARM_DAY_NAMES = ["月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"];
 var alarmDays = null;
-var alarmBuilt = false;
+var alarmDelKey = null; /* 削除の確認を出している対象 "曜日index:id" */
 function alarmLoad(){
   if (alarmDays) return alarmDays;
   alarmDays = [];
@@ -4744,75 +4779,167 @@ function alarmLoad(){
   try { if (window.AlarmBridge && AlarmBridge.getAlarmState) raw = JSON.parse(AlarmBridge.getAlarmState()); } catch(e){}
   for (var i = 0; i < 7; i++) {
     var d = (raw && raw.days && raw.days[i]) || {};
-    alarmDays.push({
-      on: !!d.on,
-      hour: (typeof d.hour === "number") ? d.hour : 7,
-      minute: (typeof d.minute === "number") ? d.minute : 0
-    });
+    var list = [];
+    if (d.alarms && d.alarms.length !== undefined) {
+      d.alarms.forEach(function(a){
+        list.push({
+          id: (typeof a.id === "number") ? a.id : (list.length + 1),
+          on: !!a.on,
+          hour: (typeof a.hour === "number") ? a.hour : 7,
+          minute: (typeof a.minute === "number") ? a.minute : 0
+        });
+      });
+    } else if (typeof d.hour === "number") {
+      /* 旧形式（曜日ごとに1件）の状態が来た場合の読み替え */
+      list.push({ id: 1, on: !!d.on, hour: d.hour, minute: (typeof d.minute === "number") ? d.minute : 0 });
+    }
+    alarmDays.push({ alarms: list });
   }
   return alarmDays;
 }
-function alarmSaveDay(i){
-  var d = alarmDays[i];
-  try { if (window.AlarmBridge && AlarmBridge.setDay) AlarmBridge.setDay(i, d.on, d.hour, d.minute); } catch(e){}
-  alarmPaintNext();
-  toast("保存しました");
+function alarmNextLocalId(i){
+  var mx = 0;
+  alarmDays[i].alarms.forEach(function(a){ if (a.id > mx) mx = a.id; });
+  return mx + 1;
 }
-function alarmFmt(d){ return d.hour + ":" + (d.minute < 10 ? "0" : "") + d.minute; }
+function alarmSortDay(i){
+  alarmDays[i].alarms.sort(function(a, b){
+    return (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute) || (a.id - b.id);
+  });
+}
+/* 追加: 本体が採番した id を返す（ブリッジが無い環境では手元で採番） */
+function alarmAddRemote(i, hour, minute){
+  try { if (window.AlarmBridge && AlarmBridge.addAlarm) {
+    var id = AlarmBridge.addAlarm(i, hour, minute);
+    if (typeof id === "number" && id > 0) return id;
+  } } catch(e){}
+  return alarmNextLocalId(i);
+}
+function alarmDeleteRemote(i, id){
+  try { if (window.AlarmBridge && AlarmBridge.deleteAlarm) AlarmBridge.deleteAlarm(i, id); } catch(e){}
+}
+function alarmEnabledRemote(i, id, on){
+  try { if (window.AlarmBridge && AlarmBridge.setAlarmEnabled) AlarmBridge.setAlarmEnabled(i, id, on); } catch(e){}
+}
+function alarmTimeRemote(i, id, hour, minute){
+  try { if (window.AlarmBridge && AlarmBridge.setAlarmTime) AlarmBridge.setAlarmTime(i, id, hour, minute); } catch(e){}
+}
+function alarmFmt(a){ return a.hour + ":" + (a.minute < 10 ? "0" : "") + a.minute; }
 function alarmPaintNext(){
   var el = document.getElementById("alarm-next");
   if (!el || !alarmDays) return;
   var now = new Date();
-  var bestDay = -1;
-  for (var off = 0; off < 8; off++) {
+  var bestDay = -1, bestAlarm = null, bestTime = 0;
+  for (var off = 0; off < 8 && bestDay < 0; off++) {
     var dayIdx = (now.getDay() + 6 + off) % 7; /* 月曜=0 */
-    var d = alarmDays[dayIdx];
-    if (!d.on) continue;
-    var t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + off, d.hour, d.minute, 0, 0);
-    if (t.getTime() <= now.getTime()) continue;
-    bestDay = dayIdx;
-    break;
+    alarmDays[dayIdx].alarms.forEach(function(a){
+      if (!a.on) return;
+      var t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + off, a.hour, a.minute, 0, 0);
+      if (t.getTime() <= now.getTime()) return;
+      if (!bestAlarm || t.getTime() < bestTime) { bestAlarm = a; bestTime = t.getTime(); }
+    });
+    if (bestAlarm) bestDay = dayIdx;
   }
   el.textContent = bestDay >= 0
-    ? ("次の目覚まし: " + ALARM_DAY_NAMES[bestDay] + " " + alarmFmt(alarmDays[bestDay]))
+    ? ("次の目覚まし: " + ALARM_DAY_NAMES[bestDay] + " " + alarmFmt(bestAlarm))
     : "目覚ましは設定されていません";
 }
-function alarmPaintRow(row, d){
-  row.classList.toggle("off", !d.on);
-  row.querySelector(".aon").checked = d.on;
-  row.querySelector(".atime").textContent = alarmFmt(d);
+function alarmBuildRow(i, a){
+  var row = document.createElement("div");
+  row.className = "arow" + (a.on ? "" : " off");
+  row.setAttribute("data-alarm-id", String(a.id));
+  if (alarmDelKey === i + ":" + a.id) {
+    /* 削除の確認は、登録ずみ時刻の削除と同じ行内方式 */
+    var q = document.createElement("span");
+    q.className = "adel-q";
+    q.textContent = alarmFmt(a) + " を削除しますか？";
+    var yes = document.createElement("button");
+    yes.type = "button";
+    yes.className = "adel-yes";
+    yes.textContent = "削除する";
+    yes.addEventListener("click", function(){ alarmDelete(i, a.id); });
+    var no = document.createElement("button");
+    no.type = "button";
+    no.className = "adel-no";
+    no.textContent = "やめる";
+    no.addEventListener("click", function(){ alarmDelKey = null; alarmPaintDay(i); });
+    row.appendChild(q); row.appendChild(yes); row.appendChild(no);
+    return row;
+  }
+  var sw = document.createElement("label");
+  sw.className = "aswitch";
+  sw.innerHTML = "<input type=\"checkbox\" class=\"aon\"" + (a.on ? " checked" : "") + "> オン";
+  var on = sw.querySelector(".aon");
+  on.addEventListener("change", function(){
+    a.on = on.checked;
+    row.classList.toggle("off", !on.checked);
+    alarmEnabledRemote(i, a.id, a.on);
+    alarmPaintNext();
+    toast("保存しました");
+  });
+  var time = document.createElement("button");
+  time.type = "button";
+  time.className = "atime";
+  time.textContent = alarmFmt(a);
+  time.addEventListener("click", function(){ alarmOpenEditor(i, a); });
+  var del = document.createElement("button");
+  del.type = "button";
+  del.className = "adel";
+  del.textContent = "✕";
+  del.setAttribute("aria-label", "削除");
+  del.addEventListener("click", function(){ alarmDelKey = i + ":" + a.id; alarmPaintDay(i); });
+  row.appendChild(sw); row.appendChild(time); row.appendChild(del);
+  /* スイッチ・時刻・✕以外の場所（行）のタップでもエディタを開く */
+  row.addEventListener("click", function(e){
+    if (e.target && e.target.closest && e.target.closest(".aswitch,.atime,.adel")) return;
+    alarmOpenEditor(i, a);
+  });
+  return row;
+}
+function alarmBuildDay(i){
+  var d = alarmDays[i];
+  var block = document.createElement("div");
+  block.className = "aday-block";
+  var head = document.createElement("div");
+  head.className = "aday-head";
+  var lab = document.createElement("span");
+  lab.className = "aday";
+  lab.textContent = ALARM_DAY_NAMES[i];
+  var add = document.createElement("button");
+  add.type = "button";
+  add.className = "aadd";
+  add.textContent = "＋ 追加";
+  add.addEventListener("click", function(){ alarmOpenEditor(i, null); });
+  head.appendChild(lab); head.appendChild(add);
+  block.appendChild(head);
+  if (!d.alarms.length) {
+    var em = document.createElement("div");
+    em.className = "aempty";
+    em.textContent = "登録なし";
+    block.appendChild(em);
+  }
+  d.alarms.forEach(function(a){ block.appendChild(alarmBuildRow(i, a)); });
+  return block;
+}
+function alarmPaintDay(i){
+  var box = document.getElementById("alarm-rows");
+  if (!box || !box.children[i]) return;
+  box.replaceChild(alarmBuildDay(i), box.children[i]);
+  alarmPaintToday();
+}
+function alarmDelete(i, id){
+  alarmDelKey = null;
+  alarmDays[i].alarms = alarmDays[i].alarms.filter(function(a){ return a.id !== id; });
+  alarmDeleteRemote(i, id);
+  alarmPaintDay(i);
+  alarmPaintNext();
 }
 function alarmRender(){
   var days = alarmLoad();
   var box = document.getElementById("alarm-rows");
   if (!box) return;
-  if (!alarmBuilt) {
-    alarmBuilt = true;
-    box.innerHTML = "";
-    days.forEach(function(d, i){
-      var row = document.createElement("div");
-      row.className = "arow";
-      row.innerHTML =
-        "<span class=\"aday\">" + ALARM_DAY_NAMES[i] + "</span>" +
-        "<label class=\"aswitch\"><input type=\"checkbox\" class=\"aon\"> オン</label>" +
-        "<button type=\"button\" class=\"atime\">7:00</button>";
-      box.appendChild(row);
-      var on = row.querySelector(".aon");
-      on.addEventListener("change", function(){
-        days[i].on = on.checked;
-        row.classList.toggle("off", !on.checked);
-        alarmSaveDay(i);
-      });
-      /* スイッチ以外の場所（行・時刻ボタン）のタップでエディタを開く */
-      row.addEventListener("click", function(e){
-        if (e.target && e.target.closest && e.target.closest(".aswitch")) return;
-        alarmOpenEditor(i);
-      });
-    });
-  }
-  for (var i = 0; i < 7; i++) {
-    if (box.children[i]) alarmPaintRow(box.children[i], days[i]);
-  }
+  box.innerHTML = "";
+  for (var i = 0; i < 7; i++) box.appendChild(alarmBuildDay(i));
   alarmPaintNext();
   alarmPaintToday();
   alarmPaintExtras();
@@ -4870,33 +4997,35 @@ function alarmPaintExtras(){
    付け直すので、開いたまま日付が変わっても追従する。 */
 function alarmPaintToday(){
   var box = document.getElementById("alarm-rows");
-  if (!box || !alarmBuilt) return;
+  if (!box || !box.children.length) return;
   var today = (new Date().getDay() + 6) % 7; /* 月曜=0 */
   for (var i = 0; i < box.children.length; i++) {
     var lab = box.children[i].querySelector(".aday");
     if (lab) lab.classList.toggle("today", i === today);
   }
 }
-/* 時刻エディタ: 曜日行をタップして開く。時・分とも縦スライド
-   式のホイールで選ぶ（ラウンド74・ユーザー指示。−/＋の
-   ステッパーは廃止）。ホイールは下書き（alarmDraft）を変える
-   だけで、保存は「登録」ボタンを押したときだけ行う
-   （ユーザー指定: 登録を押さないと登録しない）。
-   登録すると下書きがその曜日へ書き込まれ、その時刻は登録ずみ
-   時刻（プリセット）にも追加される。登録ずみ時刻は「登録ずみ
-   時刻」ボタンからリストで開き、タップで下書きへ入れられ
-   （確定はやはり「登録」）、行ごとに削除もできる。削除の対象は
+/* 時刻エディタ: 時刻ボタンのタップ（変更）か、曜日の「＋ 追加」
+   （新規）で開く。時・分とも縦スライド式のホイールで選ぶ
+   （ラウンド74・ユーザー指示。−/＋のステッパーは廃止）。
+   ホイールは下書き（alarmDraft）を変えるだけで、保存は「登録」
+   ボタンを押したときだけ行う（ユーザー指定: 登録を押さないと
+   登録しない）。登録すると、編集中の1件だけが書き換わるか、
+   新規ならその曜日へ1件追加され、その時刻は登録ずみ時刻
+   （プリセット）にも追加される。登録ずみ時刻は「登録ずみ時刻」
+   ボタンからリストで開き、タップで下書きへ入れられ（確定は
+   やはり「登録」）、行ごとに削除もできる。削除の対象は
    プリセットだけで、曜日に設定済みの時刻は変わらない。
    プリセットの正はネイティブ（AlarmBridge の getAlarmPresets /
    addAlarmPreset / removeAlarmPreset）で、曜日の予定とは別の
    集合としてアラーム側の保存に残る。 */
 var alarmEditDay = -1;
+var alarmEditId = null; /* null = 新規追加、それ以外は編集中の目覚ましの id */
 var alarmDraft = null;
-function alarmOpenEditor(i){
+function alarmOpenEditor(i, entry){
   alarmLoad();
   alarmEditDay = i;
-  var d = alarmDays[i];
-  alarmDraft = { hour: d.hour, minute: d.minute };
+  alarmEditId = entry ? entry.id : null;
+  alarmDraft = entry ? { hour: entry.hour, minute: entry.minute } : { hour: 7, minute: 0 };
   alarmPaintEditor();
   document.getElementById("alarmpop").style.display = "flex";
 }
@@ -4905,11 +5034,13 @@ function alarmCloseEditor(){
   alarmWheelStop("minute");
   document.getElementById("alarmpop").style.display = "none";
   alarmEditDay = -1;
+  alarmEditId = null;
   alarmDraft = null;
 }
 function alarmPaintEditor(){
   if (alarmEditDay < 0 || !alarmDraft) return;
-  document.getElementById("alarmpop-title").textContent = ALARM_DAY_NAMES[alarmEditDay] + "の目覚まし";
+  document.getElementById("alarmpop-title").textContent =
+    ALARM_DAY_NAMES[alarmEditDay] + "の目覚まし" + (alarmEditId === null ? "を追加" : "");
   alarmWheelSync();
 }
 /* ===== 時刻ホイール（縦スライド式） =====
@@ -5107,22 +5238,32 @@ function alarmWheelAttach(field){
   }, { passive: false });
   el.addEventListener("touchend", function(){ up(); });
 }
-/* 「登録」: 下書きをその曜日へ書き込み（保存表示つき）、登録ずみ
-   時刻へも追加して、エディタを閉じる。 */
+/* 「登録」: 新規ならその曜日へ1件追加、変更なら編集中の1件だけ
+   書き換え（どちらも保存表示つき）、登録ずみ時刻へも追加して、
+   エディタを閉じる。 */
 function alarmRegister(){
   if (alarmEditDay < 0 || !alarmDraft || !alarmDays) return;
   var i = alarmEditDay;
-  var d = alarmDays[i];
-  d.hour = alarmDraft.hour;
-  d.minute = alarmDraft.minute;
-  alarmSaveDay(i);
-  try { if (window.AlarmBridge && AlarmBridge.addAlarmPreset) AlarmBridge.addAlarmPreset(d.hour, d.minute); } catch(e){}
+  var h = alarmDraft.hour, m = alarmDraft.minute;
+  if (alarmEditId === null) {
+    /* 新規: その曜日へ1件追加する（追加した目覚ましはオン） */
+    var id = alarmAddRemote(i, h, m);
+    alarmDays[i].alarms.push({ id: id, on: true, hour: h, minute: m });
+    alarmSortDay(i);
+  } else {
+    /* 変更: 編集中の1件だけ時刻が変わる（オンオフはそのまま） */
+    alarmDays[i].alarms.forEach(function(a){ if (a.id === alarmEditId) { a.hour = h; a.minute = m; } });
+    alarmTimeRemote(i, alarmEditId, h, m);
+    alarmSortDay(i);
+  }
+  try { if (window.AlarmBridge && AlarmBridge.addAlarmPreset) AlarmBridge.addAlarmPreset(h, m); } catch(e){}
   if (alarmPresets) {
-    var t = d.hour * 60 + d.minute;
+    var t = h * 60 + m;
     if (alarmPresets.indexOf(t) < 0) { alarmPresets.push(t); alarmPresets.sort(function(a, b){ return a - b; }); }
   }
-  var rows = document.getElementById("alarm-rows");
-  if (rows.children[i]) alarmPaintRow(rows.children[i], d);
+  toast("保存しました");
+  alarmPaintDay(i);
+  alarmPaintNext();
   alarmCloseEditor();
 }
 /* ===== 登録ずみ時刻（プリセット） ===== */
@@ -5144,8 +5285,10 @@ function alarmPresetsLoad(){
        distinct な時刻をその場のプリセットとして表示だけする。 */
     var seen = {};
     alarmDays.forEach(function(x){
-      var t = x.hour * 60 + x.minute;
-      if (!seen[t]) { seen[t] = 1; alarmPresets.push(t); }
+      x.alarms.forEach(function(a){
+        var t = a.hour * 60 + a.minute;
+        if (!seen[t]) { seen[t] = 1; alarmPresets.push(t); }
+      });
     });
     alarmPresets.sort(function(a, b){ return a - b; });
   }

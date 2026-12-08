@@ -12,8 +12,9 @@ import org.junit.Test
 class AlarmPresetsTest {
 
     private fun schedule(vararg times: Pair<Int, Int>): AlarmSchedule {
-        val days = MutableList(7) { AlarmDay(false, 7, 0) }
-        times.forEachIndexed { i, (h, m) -> days[i] = AlarmDay(false, h, m) }
+        // One (disabled) alarm per day at the given time, round 87 model.
+        val days = MutableList(7) { AlarmDay(listOf(AlarmEntry(1, false, 7, 0))) }
+        times.forEachIndexed { i, (h, m) -> days[i] = AlarmDay(listOf(AlarmEntry(1, false, h, m))) }
         return AlarmSchedule(days)
     }
 
@@ -25,8 +26,25 @@ class AlarmPresetsTest {
     }
 
     @Test
-    fun seedFromDefaultWeekIsTheDefaultTime() {
-        assertEquals(listOf(420), AlarmPresets.seedFrom(AlarmSchedule.default()))
+    fun seedFromDefaultWeekIsEmpty() {
+        // A fresh week (round 87) holds no alarms, so there is
+        // nothing to seed. (A migrated week holds one alarm per
+        // day and seeds from those, as the test above shows.)
+        assertEquals(emptyList<Int>(), AlarmPresets.seedFrom(AlarmSchedule.default()))
+    }
+
+    @Test
+    fun seedFromDayWithSeveralAlarmsIncludesEveryTime() {
+        val days = MutableList(7) { AlarmDay() }
+        days[0] = AlarmDay(
+            listOf(
+                AlarmEntry(1, true, 7, 0),
+                AlarmEntry(2, false, 7, 0), // same time again: deduped
+                AlarmEntry(3, true, 21, 15),
+            ),
+        )
+        days[3] = AlarmDay(listOf(AlarmEntry(1, true, 6, 30)))
+        assertEquals(listOf(390, 420, 1275), AlarmPresets.seedFrom(AlarmSchedule(days)))
     }
 
     @Test

@@ -8,32 +8,38 @@ import org.junit.Test
 /**
  * The weekly alarm's next-occurrence computation. 2026-01-05 is a
  * Monday, so the week below runs Mon 2026-01-05 .. Sun 2026-01-11.
+ * Round 87: each weekday holds a LIST of alarms; the single-alarm
+ * scenarios are the old suite re-expressed, plus multi-alarm ones.
  */
 class AlarmScheduleTest {
 
-    private fun schedule(vararg enabled: Pair<Int, AlarmDay>): AlarmSchedule {
-        val days = MutableList(7) { AlarmDay(false, 7, 0) }
-        enabled.forEach { (i, d) -> days[i] = d }
-        return AlarmSchedule(days)
+    private fun on(hour: Int, minute: Int, id: Int = 1) = AlarmEntry(id, true, hour, minute)
+    private fun off(hour: Int, minute: Int, id: Int = 1) = AlarmEntry(id, false, hour, minute)
+    private fun day(vararg entries: AlarmEntry) = AlarmDay(entries.toList())
+
+    private fun schedule(vararg days: Pair<Int, AlarmDay>): AlarmSchedule {
+        val list = MutableList(7) { AlarmDay() }
+        days.forEach { (i, d) -> list[i] = d }
+        return AlarmSchedule(list)
     }
 
     @Test
     fun sameDayLaterTimeFiresToday() {
-        val s = schedule(0 to AlarmDay(true, 7, 0)) // Monday 07:00
+        val s = schedule(0 to day(on(7, 0))) // Monday 07:00
         val now = LocalDateTime.of(2026, 1, 5, 6, 0) // Monday 06:00
         assertEquals(LocalDateTime.of(2026, 1, 5, 7, 0), s.nextOccurrence(now))
     }
 
     @Test
     fun sameDayEarlierTimeWrapsAFullWeek() {
-        val s = schedule(0 to AlarmDay(true, 7, 0)) // Monday 07:00 only
+        val s = schedule(0 to day(on(7, 0))) // Monday 07:00 only
         val now = LocalDateTime.of(2026, 1, 5, 8, 0) // Monday 08:00 — today's slot has passed
         assertEquals(LocalDateTime.of(2026, 1, 12, 7, 0), s.nextOccurrence(now))
     }
 
     @Test
     fun exactlyAtTheMinuteIsAlreadyPast() {
-        val s = schedule(0 to AlarmDay(true, 7, 0))
+        val s = schedule(0 to day(on(7, 0)))
         val now = LocalDateTime.of(2026, 1, 5, 7, 0) // exactly the slot: strictly-after means next week
         assertEquals(LocalDateTime.of(2026, 1, 12, 7, 0), s.nextOccurrence(now))
     }
@@ -41,9 +47,9 @@ class AlarmScheduleTest {
     @Test
     fun multipleEnabledDaysPickTheEarliest() {
         val s = schedule(
-            0 to AlarmDay(true, 7, 0), // Monday
-            2 to AlarmDay(true, 7, 0), // Wednesday
-            4 to AlarmDay(true, 9, 30), // Friday
+            0 to day(on(7, 0)), // Monday
+            2 to day(on(7, 0)), // Wednesday
+            4 to day(on(9, 30)), // Friday
         )
         val now = LocalDateTime.of(2026, 1, 5, 8, 0) // Monday 08:00
         assertEquals(LocalDateTime.of(2026, 1, 7, 7, 0), s.nextOccurrence(now)) // Wednesday
@@ -57,14 +63,14 @@ class AlarmScheduleTest {
 
     @Test
     fun weekWrapFromSundayToMonday() {
-        val s = schedule(0 to AlarmDay(true, 6, 45)) // Monday 06:45 only
+        val s = schedule(0 to day(on(6, 45))) // Monday 06:45 only
         val now = LocalDateTime.of(2026, 1, 11, 22, 0) // Sunday 22:00
         assertEquals(LocalDateTime.of(2026, 1, 12, 6, 45), s.nextOccurrence(now))
     }
 
     @Test
     fun disabledDaysAreSkipped() {
-        val s = schedule(4 to AlarmDay(true, 9, 30)) // Friday only
+        val s = schedule(4 to day(on(9, 30))) // Friday only
         val now = LocalDateTime.of(2026, 1, 7, 12, 0) // Wednesday 12:00
         assertEquals(LocalDateTime.of(2026, 1, 9, 9, 30), s.nextOccurrence(now))
     }
@@ -72,10 +78,79 @@ class AlarmScheduleTest {
     @Test
     fun laterTodayOnAnotherDayDoesNotBeatEarlierEnabledDay() {
         val s = schedule(
-            1 to AlarmDay(true, 23, 0), // Tuesday 23:00
-            3 to AlarmDay(true, 5, 0), // Thursday 05:00
+            1 to day(on(23, 0)), // Tuesday 23:00
+            3 to day(on(5, 0)), // Thursday 05:00
         )
         val now = LocalDateTime.of(2026, 1, 5, 12, 0) // Monday 12:00
         assertEquals(LocalDateTime.of(2026, 1, 6, 23, 0), s.nextOccurrence(now))
+    }
+
+    // ---- Round 87: several alarms on one day ----
+
+    @Test
+    fun multipleAlarmsSameDayAllConsideredEarliestWins() {
+        // Monday holds 09:00 (added first) and 07:00; both count.
+        val s = schedule(0 to day(on(9, 0, id = 1), on(7, 0, id = 2)))
+        val now = LocalDateTime.of(2026, 1, 5, 6, 0) // Monday 06:00
+        assertEquals(LocalDateTime.of(2026, 1, 5, 7, 0), s.nextOccurrence(now))
+    }
+
+    @Test
+    fun multipleAlarmsSameDayLaterOneStillFiresToday() {
+        val s = schedule(0 to day(on(7, 0, id = 1), on(9, 0, id = 2)))
+        val now = LocalDateTime.of(2026, 1, 5, 8, 0) // Monday 08:00 — 07:00 has passed
+        assertEquals(LocalDateTime.of(2026, 1, 5, 9, 0), s.nextOccurrence(now))
+    }
+
+    @Test
+    fun multipleAlarmsSameDayAllPassedWrapsToEarliestNextWeek() {
+        val s = schedule(0 to day(on(7, 0, id = 1), on(9, 0, id = 2)))
+        val now = LocalDateTime.of(2026, 1, 5, 10, 0) // Monday 10:00 — both passed
+        assertEquals(LocalDateTime.of(2026, 1, 12, 7, 0), s.nextOccurrence(now))
+    }
+
+    @Test
+    fun nearestAcrossDaysWinsWithMultipleAlarms() {
+        val s = schedule(
+            0 to day(on(23, 0, id = 1), on(23, 30, id = 2)), // Monday late pair
+            1 to day(on(5, 0)), // Tuesday 05:00
+        )
+        // Monday noon: Monday's own 23:00 is nearer than Tuesday 05:00.
+        assertEquals(
+            LocalDateTime.of(2026, 1, 5, 23, 0),
+            s.nextOccurrence(LocalDateTime.of(2026, 1, 5, 12, 0)),
+        )
+        // Monday 23:15: the 23:30 alarm is next, still today.
+        assertEquals(
+            LocalDateTime.of(2026, 1, 5, 23, 30),
+            s.nextOccurrence(LocalDateTime.of(2026, 1, 5, 23, 15)),
+        )
+        // Monday 23:45: both of Monday's passed — Tuesday 05:00 wins.
+        assertEquals(
+            LocalDateTime.of(2026, 1, 6, 5, 0),
+            s.nextOccurrence(LocalDateTime.of(2026, 1, 5, 23, 45)),
+        )
+    }
+
+    @Test
+    fun disabledAlarmsInAListAreSkipped() {
+        // Monday: 07:00 OFF and 09:00 ON — the off one never fires.
+        val s = schedule(0 to day(off(7, 0, id = 1), on(9, 0, id = 2)))
+        val now = LocalDateTime.of(2026, 1, 5, 6, 0)
+        assertEquals(LocalDateTime.of(2026, 1, 5, 9, 0), s.nextOccurrence(now))
+    }
+
+    @Test
+    fun dayWithOnlyDisabledAlarmsNeverFires() {
+        val s = schedule(0 to day(off(7, 0, id = 1), off(8, 0, id = 2)))
+        assertNull(s.nextOccurrence(LocalDateTime.of(2026, 1, 5, 6, 0)))
+    }
+
+    @Test
+    fun emptyDaysAndMixedDaysScanTheWholeWeek() {
+        // Only Sunday has alarms; from Monday the scan must reach it.
+        val s = schedule(6 to day(on(6, 15, id = 1), on(22, 0, id = 2)))
+        val now = LocalDateTime.of(2026, 1, 5, 12, 0) // Monday 12:00
+        assertEquals(LocalDateTime.of(2026, 1, 11, 6, 15), s.nextOccurrence(now))
     }
 }

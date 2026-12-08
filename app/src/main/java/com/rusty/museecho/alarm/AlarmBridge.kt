@@ -9,33 +9,69 @@ import org.json.JSONObject
 /**
  * The dashboard page's alarm bridge (`window.AlarmBridge`): the
  * native side owns the weekly schedule — the page reads it whole
- * ([getAlarmState]) and writes one weekday at a time ([setDay]).
- * Every write persists and reschedules immediately. A named public
- * class — an anonymous @JavascriptInterface class is invisible to JS.
+ * ([getAlarmState]) and writes one alarm at a time (round 87: each
+ * weekday holds a LIST of alarms, addressed by day index + the
+ * alarm's id within that day). Every write persists and
+ * reschedules immediately. A named public class — an anonymous
+ * @JavascriptInterface class is invisible to JS.
  */
 class AlarmBridge(context: Context) {
     private val appContext: Context = context.applicationContext
 
-    /** The whole week as JSON: {"days":[{"on":bool,"hour":int,"minute":int} ×7]}, index 0 = Monday. */
+    /**
+     * The whole week as JSON: {"days":[{"alarms":[{"id":int,
+     * "on":bool,"hour":int,"minute":int}, …]} ×7]}, index 0 =
+     * Monday. A day's alarms are in time order.
+     */
     @JavascriptInterface
     fun getAlarmState(): String {
         val days = JSONArray()
         AlarmStore.load(appContext).days.forEach { d ->
-            days.put(
-                JSONObject()
-                    .put("on", d.enabled)
-                    .put("hour", d.hour)
-                    .put("minute", d.minute),
-            )
+            val alarms = JSONArray()
+            d.alarms.forEach { e ->
+                alarms.put(
+                    JSONObject()
+                        .put("id", e.id)
+                        .put("on", e.enabled)
+                        .put("hour", e.hour)
+                        .put("minute", e.minute),
+                )
+            }
+            days.put(JSONObject().put("alarms", alarms))
         }
         return JSONObject().put("days", days).toString()
     }
 
-    /** One weekday edited in the page: persist it and rebook the next occurrence. */
+    /**
+     * Adds a new ENABLED alarm to one weekday and returns its id
+     * (the page addresses the alarm by it from now on), or -1 on a
+     * bad weekday index.
+     */
     @JavascriptInterface
-    fun setDay(index: Int, enabled: Boolean, hour: Int, minute: Int) {
-        if (index !in 0..6) return
-        AlarmStore.saveDay(appContext, index, AlarmDay(enabled, hour, minute))
+    fun addAlarm(dayIndex: Int, hour: Int, minute: Int): Int {
+        val e = AlarmStore.addAlarm(appContext, dayIndex, hour, minute) ?: return -1
+        AlarmScheduler.reschedule(appContext)
+        return e.id
+    }
+
+    /** Deletes exactly the one alarm [id] on one weekday. */
+    @JavascriptInterface
+    fun deleteAlarm(dayIndex: Int, id: Int) {
+        AlarmStore.deleteAlarm(appContext, dayIndex, id)
+        AlarmScheduler.reschedule(appContext)
+    }
+
+    /** Sets exactly one alarm's on/off. */
+    @JavascriptInterface
+    fun setAlarmEnabled(dayIndex: Int, id: Int, enabled: Boolean) {
+        AlarmStore.setAlarmEnabled(appContext, dayIndex, id, enabled)
+        AlarmScheduler.reschedule(appContext)
+    }
+
+    /** Sets exactly one alarm's time (its on/off is kept). */
+    @JavascriptInterface
+    fun setAlarmTime(dayIndex: Int, id: Int, hour: Int, minute: Int) {
+        AlarmStore.setAlarmTime(appContext, dayIndex, id, hour, minute)
         AlarmScheduler.reschedule(appContext)
     }
 

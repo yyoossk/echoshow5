@@ -18,11 +18,13 @@ object AlarmPresets {
 
     /**
      * The first-use seed: the distinct times currently on the
-     * week's schedule, so a user upgrading from the chip editor
+     * week's schedule (round 87: across every alarm in every
+     * day's list), so a user upgrading from the chip editor
      * keeps exactly the times that editor offered.
      */
     fun seedFrom(schedule: AlarmSchedule): List<Int> =
-        schedule.days.map { of(it.hour, it.minute) }.distinct().sorted()
+        schedule.days.flatMap { d -> d.alarms.map { of(it.hour, it.minute) } }
+            .distinct().sorted()
 
     /** [times] plus the given time (a no-op when already present). */
     fun add(times: List<Int>, hour: Int, minute: Int): List<Int> =
