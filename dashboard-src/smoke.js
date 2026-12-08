@@ -87,6 +87,19 @@
  *     playing row is inside the visible viewport, not merely inside
  *     the 30-row window; the user's own scrolling afterwards is left
  *     alone (no round-83 regression).
+ *   - round 88: the alarm screen shows ONE row per weekday — the
+ *     weekday label, an オン state (lit while any of the day's
+ *     alarms is on, dimmed when all are off or the day is empty)
+ *     and the day's alarm times lined up left-to-right in time
+ *     order (an empty day shows 登録なし in the row). Tapping a
+ *     weekday row opens that day's popup, which holds the round-87
+ *     per-alarm rows (toggle / wheel edit / inline-confirm delete)
+ *     and the day's add button. The alarm sound choice is two
+ *     items only — いつものアラーム音 (tap selects at once) and
+ *     追加したファイル, which shows the selected file's display
+ *     name (未選択 when none) and opens a list popup of the music
+ *     files; picking one selects it and closes the popup, and an
+ *     empty library shows ファイルがありません.
  *   - round 8: radar reloads reuse the same tile elements (19), the
  *     equalizer starts fully stopped while silent (20), the only
  *     keyframes animate transform and no transition moves layout
@@ -1480,26 +1493,25 @@ async function until(fn, timeoutMs) {
     dom.window.close();
   }
 
-  // --- weekly alarm: screen, bridge writes, ringing overlay ---
+  // --- weekly alarm: one row per weekday (round 88); tapping a
+  // row opens that day's popup, where each alarm is toggled /
+  // edited / deleted as before; bridge writes, ringing overlay ---
   {
     const { dom } = makeDom("{}", true);
     const w = dom.window;
     await sleep(300);
     w.show("alarm");
-    let blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
-    assert(blocks.length === 7, "the alarm screen builds 7 weekday blocks (got " + blocks.length + ")");
-    assert(blocks[0].querySelector(".aday").textContent === "月曜日" &&
-      blocks[6].querySelector(".aday").textContent === "日曜日", "weekday labels run Monday..Sunday");
-    const monRow = blocks[0].querySelector(".arow");
-    assert(!!monRow && monRow.querySelector(".aon").checked === true,
-      "Monday's alarm renders switched on (bridge state)");
-    assert(monRow.querySelector(".atime").textContent === "7:00",
-      "Monday's alarm shows 7:00 (got '" + monRow.querySelector(".atime").textContent + "')");
-    const tueRow = blocks[1].querySelector(".arow");
-    assert(!!tueRow && tueRow.classList.contains("off") && tueRow.querySelector(".aon").checked === false,
-      "an off alarm renders dimmed with its toggle off");
-    assert([...blocks].every((b) => !!b.querySelector(".aadd")),
-      "every weekday block carries its add button");
+    let lines = w.document.querySelectorAll("#alarm-rows .aday-line");
+    assert(lines.length === 7, "the alarm screen builds 7 weekday rows (got " + lines.length + ")");
+    assert(lines[0].querySelector(".aday").textContent === "月曜日" &&
+      lines[6].querySelector(".aday").textContent === "日曜日", "weekday labels run Monday..Sunday");
+    assert([...lines[0].querySelectorAll(".atime-chip")].map((c) => c.textContent).join(",") === "7:00",
+      "Monday's row lines up its alarm time (got '" +
+        [...lines[0].querySelectorAll(".atime-chip")].map((c) => c.textContent).join(",") + "')");
+    assert(lines[0].querySelector(".aon-state").classList.contains("off") === false,
+      "Monday's row shows オン lit because its alarm is on");
+    assert(lines[1].querySelector(".aon-state").classList.contains("off"),
+      "a day whose alarms are all off shows the dimmed オン state");
     /* Wallpaper: the alarm screen carries the same bgimg + shade
        mechanism as the other screens, lazy-loaded by show() from
        data-bg — with its OWN wallpaper (wp-alarm.webp). */
@@ -1513,20 +1525,34 @@ async function until(fn, timeoutMs) {
     const anext = w.document.getElementById("alarm-next");
     assert(anext.textContent.includes("次の目覚まし: 月曜日 7:00"),
       "next-alarm label names Monday 7:00 (got '" + anext.textContent + "')");
-    /* Toggling writes straight through the bridge for that alarm. */
-    const tueBox = blocks[1].querySelector(".aon");
+    /* The day popup: tapping Tuesday's row opens it; the toggle
+       inside writes straight through the bridge for that alarm. */
+    const daypop = w.document.getElementById("alarmdaypop");
+    lines[1].click();
+    assert(daypop.style.display === "flex", "tapping a weekday row opens its popup");
+    assert(w.document.getElementById("alarmdaypop-title").textContent === "火曜日",
+      "the popup names the weekday (got '" + w.document.getElementById("alarmdaypop-title").textContent + "')");
+    const tueRow0 = daypop.querySelector(".arow");
+    assert(!!tueRow0 && tueRow0.classList.contains("off") && tueRow0.querySelector(".aon").checked === false,
+      "an off alarm renders dimmed with its toggle off (in the day popup)");
+    const tueBox = tueRow0.querySelector(".aon");
     tueBox.checked = true;
     tueBox.dispatchEvent(new w.Event("change"));
     assert(w.__smokeAlarmWrites.length === 1, "one bridge write after the toggle");
     assert(JSON.stringify(w.__smokeAlarmWrites[0]) === '["on",1,1,true]',
       "the toggle writes setAlarmEnabled for Tuesday's alarm (got " + JSON.stringify(w.__smokeAlarmWrites[0]) + ")");
-    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
-    assert(blocks[1].querySelector(".arow").classList.contains("off") === false,
+    assert(daypop.querySelector(".arow").classList.contains("off") === false,
       "the toggled alarm's row is no longer dimmed");
+    lines = w.document.querySelectorAll("#alarm-rows .aday-line");
+    assert(lines[1].querySelector(".aon-state").classList.contains("off") === false,
+      "the weekday row's オン lights up once one of its alarms is on");
     assert(w.document.getElementById("toast").textContent.includes("保存しました"),
       "the toggle confirms with the saved toast (got '" + w.document.getElementById("toast").textContent + "')");
+    w.document.getElementById("alarmdaypop-close").click();
+    assert(daypop.style.display === "none", "the popup's close button hides it");
     /* The editor: wheels move a draft; nothing is written until 登録. */
-    blocks[0].querySelector(".atime").click();
+    lines[0].click();
+    daypop.querySelector(".atime").click();
     const pop = w.document.getElementById("alarmpop");
     assert(pop.style.display === "flex", "tapping the time opens the editor");
     assert(w.document.getElementById("alarmpop-title").textContent === "月曜日の目覚まし",
@@ -1545,8 +1571,7 @@ async function until(fn, timeoutMs) {
     w.alarmWheelStep("minute", 1);
     assert(w.alarmDraft.hour === 7 && w.alarmDraft.minute === 1, "wheel steps compose on the draft");
     assert(w.__smokeAlarmWrites.length === 1, "wheel steps write nothing before 登録");
-    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
-    assert(blocks[0].querySelector(".atime").textContent === "7:00", "the row still shows the old time while editing");
+    assert(daypop.querySelector(".atime").textContent === "7:00", "the row still shows the old time while editing");
     /* Close discards the draft entirely. */
     w.document.getElementById("alarmpop-close").click();
     assert(pop.style.display === "none", "the editor's close button hides the editor");
@@ -1554,8 +1579,7 @@ async function until(fn, timeoutMs) {
     assert(w.__smokeAlarmState.days[0].alarms[0].hour === 7 && w.__smokeAlarmState.days[0].alarms[0].minute === 0,
       "the stored time is untouched after discarding");
     /* Reopen, step the minute wheel, and commit with 登録. */
-    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
-    blocks[0].querySelector(".atime").click();
+    daypop.querySelector(".atime").click();
     assert(w.alarmDraft.hour === 7 && w.alarmDraft.minute === 0, "reopening restarts from the stored time");
     w.alarmWheelDragBy("minute", -56);
     w.alarmWheelRelease("minute");
@@ -1567,16 +1591,19 @@ async function until(fn, timeoutMs) {
     assert(JSON.stringify(w.__smokeAlarmWrites[1]) === '["time",0,1,7,1]',
       "登録 writes the draft time for Monday's alarm (got " + JSON.stringify(w.__smokeAlarmWrites[1]) + ")");
     assert(pop.style.display === "none", "登録 closes the editor");
-    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
-    assert(blocks[0].querySelector(".atime").textContent === "7:01", "the row shows the committed time");
+    assert(daypop.querySelector(".atime").textContent === "7:01", "the popup row shows the committed time");
+    lines = w.document.querySelectorAll("#alarm-rows .aday-line");
+    assert(lines[0].querySelector(".atime-chip").textContent === "7:01",
+      "the weekday row's time chip shows the committed time");
     assert(w.document.getElementById("toast").textContent.includes("保存しました"),
       "登録 confirms with the saved toast");
     assert(JSON.parse(w.AlarmBridge.getAlarmPresets()).times.join(",") === "390,420,421",
       "登録 files the committed time as a preset (got " + JSON.stringify(w.AlarmBridge.getAlarmPresets()) + ")");
     /* 登録ずみ時刻: the editor's presets popup lists the filed times;
        tapping one fills the draft (the commit still needs 登録). */
-    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
-    blocks[1].querySelector(".atime").click();
+    w.document.getElementById("alarmdaypop-close").click();
+    lines[1].click();
+    daypop.querySelector(".atime").click();
     assert(w.document.getElementById("alarmpop-title").textContent === "火曜日の目覚まし",
       "the editor opens for the tapped day");
     const plist = w.document.getElementById("alarmplist");
@@ -1605,8 +1632,10 @@ async function until(fn, timeoutMs) {
       "committing an already-filed time adds no duplicate preset");
     /* A preset's 削除 asks in place; deleting never touches the
        weekday alarms themselves. */
-    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
-    blocks[0].querySelector(".atime").click();
+    w.document.getElementById("alarmdaypop-close").click();
+    lines = w.document.querySelectorAll("#alarm-rows .aday-line");
+    lines[0].click();
+    daypop.querySelector(".atime").click();
     w.document.getElementById("alarmpop-presets").click();
     prows = plist.querySelectorAll(".apreset-row");
     const delRow = [...prows].find((r) => r.querySelector(".apreset-time").textContent === "7:00");
@@ -1640,6 +1669,7 @@ async function until(fn, timeoutMs) {
     w.document.getElementById("alarmplist-close").click();
     assert(plist.style.display === "none", "the presets list's close button hides it");
     w.document.getElementById("alarmpop-close").click();
+    w.document.getElementById("alarmdaypop-close").click();
     /* The ringing overlay: native pushes __alarmRing; the big
        stop button reaches the bridge. */
     w.__alarmRing(true, "7:00");
@@ -1681,7 +1711,7 @@ async function until(fn, timeoutMs) {
     FakeDate.prototype = RealDate.prototype;
     w.Date = FakeDate;
     w.show("alarm");
-    let rows = w.document.querySelectorAll("#alarm-rows .aday-block");
+    let rows = w.document.querySelectorAll("#alarm-rows .aday-line");
     let todays = [...rows].filter((r) => r.querySelector(".aday").classList.contains("today"));
     assert(todays.length === 1 && todays[0] === rows[2],
       "exactly today's (Wednesday) label carries the today marker (got " + todays.length + ")");
@@ -1694,7 +1724,7 @@ async function until(fn, timeoutMs) {
     // minute tick re-marks the new today.
     fixedMs += 86400000;
     w.tick();
-    rows = w.document.querySelectorAll("#alarm-rows .aday-block");
+    rows = w.document.querySelectorAll("#alarm-rows .aday-line");
     todays = [...rows].filter((r) => r.querySelector(".aday").classList.contains("today"));
     assert(todays.length === 1 && todays[0] === rows[3],
       "after the date changes, the marker follows to Thursday on the next tick");
@@ -1702,10 +1732,12 @@ async function until(fn, timeoutMs) {
     dom.window.close();
   }
 
-  // --- round 87: several alarms per weekday — a day renders all
-  // its alarms, an empty day shows 登録なし plus its add button,
-  // adding goes through the wheel editor, and each alarm's toggle /
-  // delete / edit acts on that alarm only ---
+  // --- round 87/88: several alarms per weekday — the weekday row
+  // lines the day's times up in time order (round 88), the day
+  // popup renders every alarm, an empty day shows 登録なし plus
+  // its add button (in the popup), adding goes through the wheel
+  // editor, and each alarm's toggle / delete (inline
+  // confirmation) / edit acts on that alarm only ---
   {
     const fx = { days: [
       { alarms: [ { id: 1, on: true, hour: 6, minute: 30 }, { id: 2, on: false, hour: 7, minute: 0 }, { id: 3, on: true, hour: 8, minute: 15 } ] },
@@ -1717,21 +1749,20 @@ async function until(fn, timeoutMs) {
     const w = dom.window;
     await sleep(300);
     w.show("alarm");
-    let blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
-    assert(blocks.length === 7, "the alarm screen builds 7 weekday blocks (round 87)");
-    const monRows = blocks[0].querySelectorAll(".arow");
-    assert(monRows.length === 3, "Monday renders all 3 of its alarms (got " + monRows.length + ", round 87)");
-    assert([...monRows].map((r) => r.querySelector(".atime").textContent).join(",") === "6:30,7:00,8:15",
-      "Monday's alarms render in time order (round 87)");
-    assert(monRows[0].classList.contains("off") === false && monRows[1].classList.contains("off") &&
-      monRows[2].classList.contains("off") === false,
-      "only the disabled alarm's row is dimmed (round 87)");
-    assert(monRows[0].querySelector(".aon") !== null && monRows[0].querySelector(".adel") !== null,
-      "each alarm row carries its own toggle and delete control (round 87)");
-    const tue = blocks[1];
+    let lines = w.document.querySelectorAll("#alarm-rows .aday-line");
+    assert(lines.length === 7, "the alarm screen builds 7 weekday rows (round 87)");
+    const monChips = lines[0].querySelectorAll(".atime-chip");
+    assert(monChips.length === 3, "Monday's row lines up all 3 of its alarm times (got " + monChips.length + ", round 88)");
+    assert([...monChips].map((c) => c.textContent).join(",") === "6:30,7:00,8:15",
+      "Monday's times render in time order in the row (round 88)");
+    assert(monChips[0].classList.contains("off") === false && monChips[1].classList.contains("off") &&
+      monChips[2].classList.contains("off") === false,
+      "only the disabled alarm's time is dimmed in the row (round 88)");
+    assert(lines[0].querySelector(".aon-state").classList.contains("off") === false,
+      "Monday's オン is lit because at least one of its alarms is on (round 88)");
+    const tue = lines[1];
     assert(tue.querySelector(".aempty") !== null && tue.querySelector(".aempty").textContent === "登録なし",
-      "a day with no alarms shows 登録なし (round 87)");
-    assert(tue.querySelector(".aadd") !== null, "an empty day still has its add button (round 87)");
+      "a day with no alarms shows 登録なし in its row (round 88)");
     /* The next-alarm label scans every alarm of every day. */
     {
       const names = ["月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"];
@@ -1755,10 +1786,20 @@ async function until(fn, timeoutMs) {
         "the next-alarm label names the earliest enabled alarm across all days (got '" +
           w.document.getElementById("alarm-next").textContent + "', want '" + want + "', round 87)");
     }
-    /* Add flow: Tuesday's add button opens the editor in add mode;
-       nothing is written until 登録; the new alarm lands on Tuesday only. */
+    /* Add flow: Tuesday's row opens its popup; the popup's add
+       button opens the editor in add mode; nothing is written
+       until 登録; the new alarm lands on Tuesday only. */
+    tue.click();
+    const daypop = w.document.getElementById("alarmdaypop");
+    assert(daypop.style.display === "flex", "tapping the empty day's row opens its popup (round 88)");
+    assert(w.document.getElementById("alarmdaypop-title").textContent === "火曜日",
+      "the popup names the tapped day (round 88)");
+    assert(daypop.querySelector(".aempty") !== null && daypop.querySelector(".aempty").textContent === "登録なし",
+      "the popup also shows 登録なし for the empty day (round 88)");
+    assert(daypop.querySelector("#alarmdaypop-add") !== null,
+      "the popup carries its add button (round 88)");
     const writesBefore = w.__smokeAlarmWrites.length;
-    tue.querySelector(".aadd").click();
+    w.document.getElementById("alarmdaypop-add").click();
     const pop = w.document.getElementById("alarmpop");
     assert(pop.style.display === "flex", "the add button opens the wheel editor (round 87)");
     assert(w.document.getElementById("alarmpop-title").textContent === "火曜日の目覚ましを追加",
@@ -1770,16 +1811,21 @@ async function until(fn, timeoutMs) {
     w.document.getElementById("alarmpop-save").click();
     assert(JSON.stringify(w.__smokeAlarmWrites[w.__smokeAlarmWrites.length - 1]) === '["add",1,9,0]',
       "登録 adds the alarm to Tuesday through the bridge (got " + JSON.stringify(w.__smokeAlarmWrites) + ", round 87)");
-    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
-    const tueRows = blocks[1].querySelectorAll(".arow");
+    const tueRows = daypop.querySelectorAll(".arow");
     assert(tueRows.length === 1 && tueRows[0].querySelector(".atime").textContent === "9:00" &&
       tueRows[0].querySelector(".aon").checked === true,
       "the added alarm appears on Tuesday, switched on (round 87)");
-    assert(blocks[1].querySelector(".aempty") === null, "the empty note goes away once a day has an alarm (round 87)");
+    assert(daypop.querySelector(".aempty") === null, "the popup's empty note goes away once a day has an alarm (round 87)");
+    lines = w.document.querySelectorAll("#alarm-rows .aday-line");
+    assert([...lines[1].querySelectorAll(".atime-chip")].map((c) => c.textContent).join(",") === "9:00" &&
+      lines[1].querySelector(".aempty") === null,
+      "the added alarm's time appears in Tuesday's row (round 88)");
     assert(fx.days[1].alarms.length === 1 && fx.days[1].alarms[0].on === true && fx.days[0].alarms.length === 3,
       "the add touched Tuesday only (round 87)");
+    w.document.getElementById("alarmdaypop-close").click();
     /* Per-alarm toggle: Monday's disabled 7:00 (id 2) only. */
-    const cb = blocks[0].querySelectorAll(".arow")[1].querySelector(".aon");
+    lines[0].click();
+    const cb = daypop.querySelectorAll(".arow")[1].querySelector(".aon");
     cb.checked = true;
     cb.dispatchEvent(new w.Event("change"));
     assert(JSON.stringify(w.__smokeAlarmWrites[w.__smokeAlarmWrites.length - 1]) === '["on",0,2,true]',
@@ -1790,30 +1836,28 @@ async function until(fn, timeoutMs) {
       "the toggle changed only that alarm (round 87)");
     /* Delete: confirmation in place, cancel keeps, confirm removes
        only that alarm. */
-    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
-    blocks[0].querySelectorAll(".arow")[2].querySelector(".adel").click();
-    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
-    const confirmRow = blocks[0].querySelectorAll(".arow")[2];
+    daypop.querySelectorAll(".arow")[2].querySelector(".adel").click();
+    const confirmRow = daypop.querySelectorAll(".arow")[2];
     assert(!!confirmRow.querySelector(".adel-q") && confirmRow.querySelector(".adel-q").textContent.includes("8:15 を削除しますか？"),
       "tapping ✕ asks for confirmation in place on that alarm's row (round 87)");
     assert(fx.days[0].alarms.length === 3, "nothing is deleted before the confirmation (round 87)");
     confirmRow.querySelector(".adel-no").click();
-    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
-    assert(blocks[0].querySelectorAll(".arow").length === 3 &&
-      blocks[0].querySelectorAll(".arow")[2].querySelector(".atime").textContent === "8:15",
+    assert(daypop.querySelectorAll(".arow").length === 3 &&
+      daypop.querySelectorAll(".arow")[2].querySelector(".atime").textContent === "8:15",
       "やめる restores the alarm row untouched (round 87)");
-    blocks[0].querySelectorAll(".arow")[2].querySelector(".adel").click();
-    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
-    blocks[0].querySelectorAll(".arow")[2].querySelector(".adel-yes").click();
+    daypop.querySelectorAll(".arow")[2].querySelector(".adel").click();
+    daypop.querySelectorAll(".arow")[2].querySelector(".adel-yes").click();
     assert(JSON.stringify(w.__smokeAlarmWrites[w.__smokeAlarmWrites.length - 1]) === '["del",0,3]',
       "削除する deletes through the bridge with that alarm's id (round 87)");
-    blocks = w.document.querySelectorAll("#alarm-rows .aday-block");
-    assert([...blocks[0].querySelectorAll(".arow")].map((r) => r.querySelector(".atime").textContent).join(",") === "6:30,7:00",
+    assert([...daypop.querySelectorAll(".arow")].map((r) => r.querySelector(".atime").textContent).join(",") === "6:30,7:00",
       "only the deleted alarm is gone from Monday (round 87)");
+    lines = w.document.querySelectorAll("#alarm-rows .aday-line");
+    assert([...lines[0].querySelectorAll(".atime-chip")].map((c) => c.textContent).join(",") === "6:30,7:00",
+      "Monday's row loses only the deleted alarm's time (round 88)");
     assert(fx.days[0].alarms.map((a) => a.id).join(",") === "1,2" && fx.days[2].alarms.length === 1,
       "the delete removed only that alarm; other days are untouched (round 87)");
     /* Edit: changing Monday's 6:30 (id 1) touches that alarm only. */
-    blocks[0].querySelectorAll(".arow")[0].querySelector(".atime").click();
+    daypop.querySelectorAll(".arow")[0].querySelector(".atime").click();
     assert(w.document.getElementById("alarmpop-title").textContent === "月曜日の目覚まし",
       "editing an existing alarm keeps the plain editor title (round 87)");
     w.alarmWheelStep("minute", 5);
@@ -1823,6 +1867,64 @@ async function until(fn, timeoutMs) {
     assert(fx.days[0].alarms.find((a) => a.id === 1).hour === 6 && fx.days[0].alarms.find((a) => a.id === 1).minute === 35 &&
       fx.days[0].alarms.find((a) => a.id === 2).hour === 7,
       "the edit changed only that alarm's time (round 87)");
+    lines = w.document.querySelectorAll("#alarm-rows .aday-line");
+    assert(lines[0].querySelector(".atime-chip").textContent === "6:35",
+      "Monday's row shows the edited time (round 88)");
+    dom.window.close();
+  }
+
+  // --- round 88: the day popup's individual toggles drive the
+  // weekday row's オン state (lit while any of the day's alarms is
+  // on, dimmed when all are off), and an empty music library shows
+  // ファイルがありません in the sound list popup ---
+  {
+    const fx = { days: [
+      { alarms: [ { id: 1, on: true, hour: 6, minute: 30 }, { id: 2, on: false, hour: 7, minute: 0 } ] },
+      { alarms: [ { id: 1, on: false, hour: 7, minute: 0 } ] },
+      { alarms: [] },
+      { alarms: [ { id: 1, on: true, hour: 5, minute: 45 } ] },
+      { alarms: [] }, { alarms: [] }, { alarms: [] },
+    ] };
+    const { dom } = makeDom("{}", true, null, null, fx);
+    const w = dom.window;
+    await sleep(300);
+    w.show("alarm");
+    let lines = w.document.querySelectorAll("#alarm-rows .aday-line");
+    assert(lines[1].querySelector(".aon-state").classList.contains("off"),
+      "a day with every alarm off shows the dimmed オン (round 88)");
+    assert(lines[3].querySelector(".aon-state").classList.contains("off") === false,
+      "a day with an alarm on shows the lit オン (round 88)");
+    assert(lines[2].querySelector(".aon-state").classList.contains("off"),
+      "an empty day also shows the dimmed オン (round 88)");
+    lines[0].click();
+    const daypop = w.document.getElementById("alarmdaypop");
+    assert(daypop.querySelectorAll(".arow").length === 2, "the popup lists Monday's two alarms (round 88)");
+    let cb = daypop.querySelectorAll(".arow")[0].querySelector(".aon");
+    cb.checked = false;
+    cb.dispatchEvent(new w.Event("change"));
+    lines = w.document.querySelectorAll("#alarm-rows .aday-line");
+    assert(lines[0].querySelector(".aon-state").classList.contains("off"),
+      "with every Monday alarm off, the row's オン dims (round 88)");
+    cb = daypop.querySelectorAll(".arow")[1].querySelector(".aon");
+    cb.checked = true;
+    cb.dispatchEvent(new w.Event("change"));
+    lines = w.document.querySelectorAll("#alarm-rows .aday-line");
+    assert(lines[0].querySelector(".aon-state").classList.contains("off") === false,
+      "turning one alarm back on lights the row's オン again (round 88)");
+    w.document.getElementById("alarmdaypop-close").click();
+    /* Empty library: the sound list popup says so. */
+    w.__smokeAlarmSounds = [];
+    w.show("dash");
+    w.show("alarm");
+    const frow = w.document.querySelectorAll("#alarm-sound-list .sndrow")[1];
+    assert(!!frow, "the file item is present even with an empty library (round 88)");
+    frow.click();
+    const sndpop = w.document.getElementById("alarmsndpop");
+    assert(sndpop.style.display === "flex", "the file item opens the list popup even with an empty library (round 88)");
+    assert(sndpop.querySelector(".asnd-empty") !== null &&
+      sndpop.querySelector(".asnd-empty").textContent === "ファイルがありません",
+      "an empty library shows ファイルがありません (round 88)");
+    assert(sndpop.querySelectorAll(".asnd-row").length === 0, "no file rows are offered for an empty library (round 88)");
     dom.window.close();
   }
 
@@ -2603,10 +2705,10 @@ async function until(fn, timeoutMs) {
     assert(newsShade.includes("rgba(7, 13, 30, 0.55)") && alarmShade === newsShade,
       "the alarm shade matches the news shade (.55 -> .30 -> .18) (round 74 item D, got '" + alarmShade + "')");
     w.show("alarm");
-    const rowReady = await until(() => w.document.querySelector("#scr-alarm .arow") !== null);
+    const rowReady = await until(() => w.document.querySelector("#scr-alarm .aday-line") !== null);
     assert(rowReady, "the alarm rows render for the transparency check (round 74 item D)");
     const newsItemBg = w.getComputedStyle(w.document.querySelector("#scr-news .nlist .nitem")).backgroundColor;
-    const alarmRowBg = w.getComputedStyle(w.document.querySelector("#scr-alarm .arow")).backgroundColor;
+    const alarmRowBg = w.getComputedStyle(w.document.querySelector("#scr-alarm .aday-line")).backgroundColor;
     assert(newsItemBg === "rgba(0, 0, 0, 0)" && alarmRowBg === newsItemBg,
       "the alarm rows carry no background, like the news list items (round 74 item D, got '" + alarmRowBg + "')");
     dom.window.close();
@@ -2618,9 +2720,10 @@ async function until(fn, timeoutMs) {
     const w = dom.window;
     await sleep(300);
     w.show("alarm");
-    const rowsReady = await until(() => w.document.querySelector("#alarm-rows .arow .atime") !== null);
+    const rowsReady = await until(() => w.document.querySelector("#alarm-rows .aday-line") !== null);
     assert(rowsReady, "the alarm rows render for the wheel smoothness check (round 75)");
-    w.document.querySelector("#alarm-rows .arow .atime").click();
+    w.document.querySelector("#alarm-rows .aday-line").click();
+    w.document.querySelector("#alarmdaypop .arow .atime").click();
     const pop = w.document.getElementById("alarmpop");
     assert(pop.style.display === "flex", "the editor opens for the wheel smoothness check (round 75)");
     const list = pop.querySelector("#awheel-minute .awheel-list");
@@ -2813,26 +2916,51 @@ async function until(fn, timeoutMs) {
     dom.window.close();
   }
 
-  /* ===== round 76: アラームの音は音楽ファイルから選べ、スヌーズ間隔は5分単位 ===== */
+  /* ===== round 76/88: アラームの音は2項目から選び、ファイルは一覧ポップアップから。スヌーズ間隔は5分単位 ===== */
   {
     const { dom } = makeDom(JSON.stringify({ setupDone: "1" }), true);
     const w = dom.window;
     await sleep(300);
     w.show("alarm");
     const rowsReady = await until(() =>
-      w.document.querySelectorAll("#alarm-sound-list .sndrow").length === 3);
-    assert(rowsReady, "the alarm page lists the ringtone choice plus the loaded music files (round 76 alarm sound)");
+      w.document.querySelectorAll("#alarm-sound-list .sndrow").length === 2);
+    assert(rowsReady, "the alarm page shows exactly two sound choices (round 88 alarm sound)");
     const rows = w.document.querySelectorAll("#alarm-sound-list .sndrow");
     assert(rows[0].textContent.includes("いつものアラーム音") && rows[0].classList.contains("sel"),
       "the ringtone is the default selection (round 76 alarm sound)");
-    assert(rows[1].textContent.includes("A Song.mp3"),
-      "the music files are listed by their display names (round 76 alarm sound)");
+    assert(rows[1].textContent.includes("追加したファイル") &&
+      rows[1].querySelector(".snd-name").textContent === "未選択",
+      "the file item shows 未選択 before any file is picked (round 88 alarm sound)");
     rows[1].click();
+    const sndpop = w.document.getElementById("alarmsndpop");
+    assert(sndpop.style.display === "flex", "tapping the file item opens the file list popup (round 88 alarm sound)");
+    const srows = sndpop.querySelectorAll(".asnd-row");
+    assert(srows.length === 2 && srows[0].textContent.includes("A Song.mp3") && srows[1].textContent.includes("B Song.mp3"),
+      "the popup lists the music files by their display names (round 88 alarm sound)");
+    srows[0].click();
     assert(JSON.stringify(w.__smokeAlarmSoundOps) === JSON.stringify([["file", "1700000000000_A Song.mp3"]]),
-      "picking a file writes the selection to the native side (round 76 alarm sound, got " +
+      "picking a file in the popup writes the selection to the native side (round 88 alarm sound, got " +
         JSON.stringify(w.__smokeAlarmSoundOps) + ")");
-    assert(w.document.querySelectorAll("#alarm-sound-list .sndrow")[1].classList.contains("sel"),
-      "the picked file shows as selected (round 76 alarm sound)");
+    assert(sndpop.style.display === "none", "picking a file closes the popup (round 88 alarm sound)");
+    const rows2 = w.document.querySelectorAll("#alarm-sound-list .sndrow");
+    assert(rows2[1].classList.contains("sel") && rows2[1].querySelector(".snd-name").textContent === "A Song.mp3",
+      "the file item shows the picked file's name as selected (round 88 alarm sound)");
+    assert(rows2[0].classList.contains("sel") === false,
+      "the ringtone item is no longer selected once a file is picked (round 88 alarm sound)");
+    rows2[1].click();
+    assert(sndpop.style.display === "flex" && sndpop.querySelectorAll(".asnd-row")[0].classList.contains("sel"),
+      "reopening the popup marks the currently selected file (round 88 alarm sound)");
+    w.document.getElementById("alarmsndpop-close").click();
+    assert(sndpop.style.display === "none", "the popup's close button hides it without changing the selection (round 88 alarm sound)");
+    assert(JSON.stringify(w.__smokeAlarmSoundOps) === JSON.stringify([["file", "1700000000000_A Song.mp3"]]),
+      "closing the popup writes nothing (round 88 alarm sound)");
+    rows2[0].click();
+    assert(JSON.stringify(w.__smokeAlarmSoundOps[w.__smokeAlarmSoundOps.length - 1]) === JSON.stringify(["ring", ""]),
+      "tapping the ringtone item selects it at once (round 88 alarm sound, got " +
+        JSON.stringify(w.__smokeAlarmSoundOps) + ")");
+    const rows3 = w.document.querySelectorAll("#alarm-sound-list .sndrow");
+    assert(rows3[0].classList.contains("sel") && rows3[1].querySelector(".snd-name").textContent === "未選択",
+      "back on the ringtone, the file item shows 未選択 again (round 88 alarm sound)");
     assert(w.document.getElementById("snz-val").textContent === "10分",
       "the snooze interval starts at the 10-minute default (round 76 snooze)");
     w.document.getElementById("snz-plus").click();

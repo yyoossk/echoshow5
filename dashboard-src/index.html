@@ -205,9 +205,9 @@ button{font-family:inherit;cursor:pointer}
 #fplistpop .fpp-new input{flex:1;background:#1a2a55;border:1px solid #4662a8;color:#fff;border-radius:10px;padding:10px 12px;font-size:14.5px}
 #fplistpop .fpp-new button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-size:14px;cursor:pointer}
 #daypop{position:absolute;inset:0;z-index:40;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
-#daypop .dp-card, #fplistpop .dp-card, #prefpop .dp-card, #alarmpop .dp-card, #alarmplist .dp-card{width:520px;max-height:400px;overflow:auto;background:rgba(14,18,36,.94);border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:16px 20px;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,.5)}
-#daypop .dp-head, #fplistpop .dp-head, #prefpop .dp-head, #alarmpop .dp-head, #alarmplist .dp-head{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:800;margin-bottom:10px}
-#daypop .dp-head button, #fplistpop .dp-head button, #prefpop .dp-head button, #alarmpop .dp-head button, #alarmplist .dp-head button{background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:8px 18px;font-size:13.5px;cursor:pointer}
+#daypop .dp-card, #fplistpop .dp-card, #prefpop .dp-card, #alarmpop .dp-card, #alarmplist .dp-card, #alarmdaypop .dp-card, #alarmsndpop .dp-card{width:520px;max-height:400px;overflow:auto;background:rgba(14,18,36,.94);border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:16px 20px;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+#daypop .dp-head, #fplistpop .dp-head, #prefpop .dp-head, #alarmpop .dp-head, #alarmplist .dp-head, #alarmdaypop .dp-head, #alarmsndpop .dp-head{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:800;margin-bottom:10px}
+#daypop .dp-head button, #fplistpop .dp-head button, #prefpop .dp-head button, #alarmpop .dp-head button, #alarmplist .dp-head button, #alarmdaypop .dp-head button, #alarmsndpop .dp-head button{background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:8px 18px;font-size:13.5px;cursor:pointer}
 /* 端末内カレンダーの編集画面（ラウンド76 項目E）。ホームの
    カレンダーと同じ見た目（7列グリッド・予定ありの点）で、全面の
    ページとして設定パネルの上に出る。 */
@@ -369,12 +369,23 @@ button{font-family:inherit;cursor:pointer}
 #scr-alarm .ascroll{position:absolute;inset:0;overflow-y:auto;padding:16px 24px 76px;z-index:2;text-shadow:0 1px 5px rgba(0,0,0,.85)}
 #scr-alarm .atitle{font-size:24px;font-weight:700}
 #scr-alarm .asub{font-size:13px;color:#c6d2ee;margin:2px 0 10px}
-.aday-block{margin-bottom:14px}
-.aday-head{display:flex;align-items:center;gap:12px;margin:0 2px 6px}
-.aday-head .aday{font-size:18px;font-weight:700}
-.aday-head .aday.today{color:#57e6a3}
-.aday-head .aadd{margin-left:auto;background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:7px 16px;font-size:14px;cursor:pointer;font-family:inherit;flex:none}
-.aday-head .aadd:active{transform:scale(.96)}
+/* ラウンド88（ユーザー指示）: 目覚まし画面は曜日ごとに一行。
+   曜日ラベル→オン表示→その曜日の時刻が左から時刻順に並ぶ。
+   オン表示は、その曜日の目覚ましが1つでもオンなら点灯し、
+   全部オフ（と空の曜日）では減光する。行をタップすると
+   その曜日のポップアップ（#alarmdaypop）が開き、中で従来
+   どおり1件ずつ設定する。 */
+.aday-line{display:flex;align-items:center;gap:14px;background:transparent;border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:10px 16px;margin-bottom:8px;cursor:pointer}
+.aday-line .aday{font-size:18px;font-weight:700;flex:none;min-width:64px}
+.aday-line .aday.today{color:#57e6a3}
+.aday-line .aon-state{font-size:15px;font-weight:700;color:#57e6a3;flex:none}
+.aday-line .aon-state.off{color:#c6d2ee;opacity:.45}
+.aday-line .atimes{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.aday-line .atime-chip{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;background:#22336b;border:1px solid #4662a8;color:#fff;border-radius:10px;padding:4px 12px}
+.aday-line .atime-chip.off{opacity:.45}
+#alarmdaypop{position:absolute;inset:0;z-index:54;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
+#alarmdaypop .aadd{display:block;margin:12px auto 2px;background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:8px 20px;font-size:14.5px;cursor:pointer;font-family:inherit}
+#alarmdaypop .aadd:active{transform:scale(.96)}
 .aempty{font-size:14px;color:#c6d2ee;padding:2px 4px}
 .arow{display:flex;align-items:center;gap:16px;background:transparent;border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:7px 16px;margin-bottom:8px;cursor:pointer}
 .arow.off .atime{opacity:.45}
@@ -415,6 +426,14 @@ button{font-family:inherit;cursor:pointer}
 #alarmplist .apreset-del.yes{background:#a03d3d;border-color:#c05a5a;font-weight:700}
 #alarmplist .apreset-q{flex:1;font-size:15px}
 #alarmplist .apreset-empty{font-size:14.5px;color:#c6d2ee;padding:8px 2px}
+/* ラウンド88（ユーザー指示）: アラーム音のファイル選択ポップアップ。
+   行の流儀は登録ずみ時刻リストにそろえる。 */
+#alarmsndpop{position:absolute;inset:0;z-index:56;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
+#alarmsndpop .asnd-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid rgba(255,255,255,.09);color:#fff;font-size:17px;cursor:pointer;font-family:inherit;padding:11px 4px}
+#alarmsndpop .asnd-row:last-child{border-bottom:none}
+#alarmsndpop .asnd-row .smark{width:20px;text-align:center;color:#57e6a3;font-weight:800;visibility:hidden;flex:none}
+#alarmsndpop .asnd-row.sel .smark{visibility:visible}
+#alarmsndpop .asnd-empty{font-size:14.5px;color:#c6d2ee;padding:8px 2px}
 /* 目覚ましの鳴動オーバーレイ（ステージ全体・どの画面より上） */
 #alarmring{position:absolute;inset:0;background:#0b1530;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px}
 #alarmring .ar-time{font-size:92px;font-weight:800;color:#fff;line-height:1;font-variant-numeric:tabular-nums}
@@ -432,6 +451,7 @@ button{font-family:inherit;cursor:pointer}
 #scr-alarm .sndrow .smark{width:20px;text-align:center;color:#57e6a3;font-weight:800;visibility:hidden}
 #scr-alarm .sndrow.sel{border-color:#57e6a3}
 #scr-alarm .sndrow.sel .smark{visibility:visible}
+#scr-alarm .sndrow .snd-name{margin-left:auto;font-size:14.5px;color:#c6d2ee;text-align:right}
 #scr-alarm .aset .note{font-size:13px;color:#c6d2ee;margin:2px 0 6px}
 #scr-alarm .snz-row{display:flex;align-items:center;gap:12px;margin:2px 0 6px}
 #scr-alarm .snz-row button{width:42px;height:42px;border-radius:50%;background:#22336b;border:1px solid #4662a8;color:#fff;font-size:20px;font-family:inherit;cursor:pointer;padding:0;line-height:1}
@@ -620,7 +640,7 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
     <div class="shade"></div>
     <div class="ascroll">
       <div class="atitle">目覚まし</div>
-      <div class="asub">曜日ごとに目覚ましを複数設定できます。時刻をタップすると変更でき、「＋ 追加」で増やせます。設定はすぐに本体へ保存されます。</div>
+      <div class="asub">曜日ごとに目覚ましを複数設定できます。曜日をタップすると、その曜日の目覚ましを1つずつ設定できます。設定はすぐに本体へ保存されます。</div>
       <div id="alarm-rows"></div>
       <div class="anext" id="alarm-next"></div>
       <div class="aset">
@@ -824,6 +844,19 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
     <div class="dp-card">
       <div class="dp-head"><span>登録ずみ時刻</span><button id="alarmplist-close" type="button">とじる</button></div>
       <div id="alarmplist-rows"></div>
+    </div>
+  </div>
+  <div id="alarmdaypop" style="display:none">
+    <div class="dp-card">
+      <div class="dp-head"><span id="alarmdaypop-title">曜日</span><button id="alarmdaypop-close" type="button">とじる</button></div>
+      <div id="alarmdaypop-rows"></div>
+      <button type="button" class="aadd" id="alarmdaypop-add">＋ 追加</button>
+    </div>
+  </div>
+  <div id="alarmsndpop" style="display:none">
+    <div class="dp-card">
+      <div class="dp-head"><span>ファイルを選ぶ</span><button id="alarmsndpop-close" type="button">とじる</button></div>
+      <div id="alarmsndpop-rows"></div>
     </div>
   </div>
   <!-- 目覚ましの鳴動オーバーレイ（ステージ全体） -->
@@ -4874,6 +4907,7 @@ function alarmBuildRow(i, a){
     a.on = on.checked;
     row.classList.toggle("off", !on.checked);
     alarmEnabledRemote(i, a.id, a.on);
+    alarmPaintLine(i);
     alarmPaintNext();
     toast("保存しました");
   });
@@ -4896,36 +4930,85 @@ function alarmBuildRow(i, a){
   });
   return row;
 }
+/* ラウンド88（ユーザー指示）: 曜日ごとに一行の表示。
+   曜日ラベル→オン表示→その曜日の時刻が左から時刻順に並ぶ。
+   オン表示は、その曜日の目覚ましが1つでもオンなら点灯し、
+   全部オフ（と空の曜日）では減光する。オフの目覚ましの時刻は
+   従来の流儀で減光する。空の曜日は時刻の位置に「登録なし」。
+   行をタップすると、その曜日のポップアップが開く。 */
 function alarmBuildDay(i){
   var d = alarmDays[i];
-  var block = document.createElement("div");
-  block.className = "aday-block";
-  var head = document.createElement("div");
-  head.className = "aday-head";
+  var row = document.createElement("div");
+  row.className = "aday-line";
   var lab = document.createElement("span");
   lab.className = "aday";
   lab.textContent = ALARM_DAY_NAMES[i];
-  var add = document.createElement("button");
-  add.type = "button";
-  add.className = "aadd";
-  add.textContent = "＋ 追加";
-  add.addEventListener("click", function(){ alarmOpenEditor(i, null); });
-  head.appendChild(lab); head.appendChild(add);
-  block.appendChild(head);
+  row.appendChild(lab);
+  var anyOn = false;
+  d.alarms.forEach(function(a){ if (a.on) anyOn = true; });
+  var st = document.createElement("span");
+  st.className = "aon-state" + (anyOn ? "" : " off");
+  st.textContent = "オン";
+  row.appendChild(st);
+  var times = document.createElement("span");
+  times.className = "atimes";
+  if (!d.alarms.length) {
+    var em = document.createElement("span");
+    em.className = "aempty";
+    em.textContent = "登録なし";
+    times.appendChild(em);
+  }
+  d.alarms.forEach(function(a){
+    var chip = document.createElement("span");
+    chip.className = "atime-chip" + (a.on ? "" : " off");
+    chip.setAttribute("data-alarm-id", String(a.id));
+    chip.textContent = alarmFmt(a);
+    times.appendChild(chip);
+  });
+  row.appendChild(times);
+  row.addEventListener("click", function(){ alarmOpenDay(i); });
+  return row;
+}
+/* 曜日のポップアップ: 中身は従来の曜日ブロックそのまま
+   （目覚ましごとの行＋その曜日の「＋ 追加」）。時刻エディタと
+   登録ずみ時刻リストは、このポップアップの上に従来どおり開く。 */
+var alarmDayPopDay = -1;
+function alarmOpenDay(i){
+  alarmLoad();
+  alarmDayPopDay = i;
+  alarmPaintDayPop();
+  document.getElementById("alarmdaypop").style.display = "flex";
+}
+function alarmCloseDay(){
+  document.getElementById("alarmdaypop").style.display = "none";
+  alarmDayPopDay = -1;
+  alarmDelKey = null;
+}
+function alarmPaintDayPop(){
+  if (alarmDayPopDay < 0 || !alarmDays) return;
+  var i = alarmDayPopDay;
+  document.getElementById("alarmdaypop-title").textContent = ALARM_DAY_NAMES[i];
+  var box = document.getElementById("alarmdaypop-rows");
+  if (!box) return;
+  box.innerHTML = "";
+  var d = alarmDays[i];
   if (!d.alarms.length) {
     var em = document.createElement("div");
     em.className = "aempty";
     em.textContent = "登録なし";
-    block.appendChild(em);
+    box.appendChild(em);
   }
-  d.alarms.forEach(function(a){ block.appendChild(alarmBuildRow(i, a)); });
-  return block;
+  d.alarms.forEach(function(a){ box.appendChild(alarmBuildRow(i, a)); });
 }
-function alarmPaintDay(i){
+function alarmPaintLine(i){
   var box = document.getElementById("alarm-rows");
   if (!box || !box.children[i]) return;
   box.replaceChild(alarmBuildDay(i), box.children[i]);
   alarmPaintToday();
+}
+function alarmPaintDay(i){
+  alarmPaintLine(i);
+  if (alarmDayPopDay === i) alarmPaintDayPop();
 }
 function alarmDelete(i, id){
   alarmDelKey = null;
@@ -4940,36 +5023,93 @@ function alarmRender(){
   if (!box) return;
   box.innerHTML = "";
   for (var i = 0; i < 7; i++) box.appendChild(alarmBuildDay(i));
+  if (alarmDayPopDay >= 0) alarmPaintDayPop();
   alarmPaintNext();
   alarmPaintToday();
   alarmPaintExtras();
 }
 /* アラームの音の選択とスヌーズ間隔（ラウンド76）。どちらも本体側
    （AlarmBridge）が持ち、画面を開くたびに読み直して出す。音の
-   候補は音楽画面が読み込んでいるファイルそのもの（同じ一覧）。 */
+   候補は音楽画面が読み込んでいるファイルそのもの（同じ一覧）。
+   ラウンド88（ユーザー指示）: 選択は2項目だけにする。
+   「いつものアラーム音」はタップで即選択。「追加したファイル」
+   は選択中のファイルの表示名（未選択なら「未選択」）を出し、
+   タップするとファイルの一覧ポップアップが開いて、そこから
+   1つタップして選ぶ（選んだらポップアップは閉じる）。 */
+function alarmSoundRead(){
+  var sounds = [], sel = { kind: "ring", id: "", name: "", exists: false };
+  try { if (window.AlarmBridge && AlarmBridge.getAlarmSounds) sounds = JSON.parse(AlarmBridge.getAlarmSounds()).sounds || []; } catch(e){}
+  try { if (window.AlarmBridge && AlarmBridge.getAlarmSoundSel) sel = JSON.parse(AlarmBridge.getAlarmSoundSel()) || sel; } catch(e){}
+  return { sounds: sounds, sel: sel };
+}
+function alarmSoundSelName(st){
+  if (st.sel.kind !== "file") return "未選択";
+  if (st.sel.name) return st.sel.name;
+  var hit = null;
+  st.sounds.forEach(function(s){ if (s.id === st.sel.id) hit = s; });
+  return hit ? hit.name : "未選択";
+}
+function alarmOpenSoundList(){
+  var st = alarmSoundRead();
+  var box = document.getElementById("alarmsndpop-rows");
+  if (!box) return;
+  box.innerHTML = "";
+  if (!st.sounds.length) {
+    var em = document.createElement("div");
+    em.className = "asnd-empty";
+    em.textContent = "ファイルがありません";
+    box.appendChild(em);
+  }
+  st.sounds.forEach(function(s){
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "asnd-row" + (st.sel.kind === "file" && st.sel.id === s.id ? " sel" : "");
+    var mk = document.createElement("span");
+    mk.className = "smark";
+    mk.textContent = "✓";
+    var nm = document.createElement("span");
+    nm.textContent = s.name;
+    b.appendChild(mk); b.appendChild(nm);
+    b.addEventListener("click", function(){
+      try { if (window.AlarmBridge && AlarmBridge.setAlarmSound) AlarmBridge.setAlarmSound("file", s.id); } catch(e){}
+      alarmCloseSoundList();
+      alarmPaintExtras();
+    });
+    box.appendChild(b);
+  });
+  document.getElementById("alarmsndpop").style.display = "flex";
+}
+function alarmCloseSoundList(){
+  document.getElementById("alarmsndpop").style.display = "none";
+}
 function alarmPaintExtras(){
   var listEl = document.getElementById("alarm-sound-list");
   if (listEl) {
-    var sounds = [], sel = { kind: "ring", id: "", name: "", exists: false };
-    try { if (window.AlarmBridge && AlarmBridge.getAlarmSounds) sounds = JSON.parse(AlarmBridge.getAlarmSounds()).sounds || []; } catch(e){}
-    try { if (window.AlarmBridge && AlarmBridge.getAlarmSoundSel) sel = JSON.parse(AlarmBridge.getAlarmSoundSel()) || sel; } catch(e){}
+    var st = alarmSoundRead();
     listEl.innerHTML = "";
-    var mkRow = function(kind, id, name, selected){
-      var b = document.createElement("button");
-      b.type = "button";
-      b.className = "sndrow" + (selected ? " sel" : "");
-      b.innerHTML = "<span class=\"smark\">✓</span><span></span>";
-      b.querySelector("span:last-child").textContent = name;
-      b.addEventListener("click", function(){
-        try { if (window.AlarmBridge && AlarmBridge.setAlarmSound) AlarmBridge.setAlarmSound(kind, id); } catch(e){}
-        alarmPaintExtras();
-      });
-      listEl.appendChild(b);
-    };
-    mkRow("ring", "", "いつものアラーム音", sel.kind !== "file");
-    sounds.forEach(function(s){ mkRow("file", s.id, s.name, sel.kind === "file" && sel.id === s.id); });
+    var ring = document.createElement("button");
+    ring.type = "button";
+    ring.className = "sndrow" + (st.sel.kind !== "file" ? " sel" : "");
+    ring.innerHTML = "<span class=\"smark\">✓</span><span>いつものアラーム音</span>";
+    ring.addEventListener("click", function(){
+      try { if (window.AlarmBridge && AlarmBridge.setAlarmSound) AlarmBridge.setAlarmSound("ring", ""); } catch(e){}
+      alarmPaintExtras();
+    });
+    listEl.appendChild(ring);
+    var frow = document.createElement("button");
+    frow.type = "button";
+    frow.className = "sndrow" + (st.sel.kind === "file" ? " sel" : "");
+    frow.innerHTML = "<span class=\"smark\">✓</span>";
+    var flab = document.createElement("span");
+    flab.textContent = "追加したファイル";
+    var fname = document.createElement("span");
+    fname.className = "snd-name";
+    fname.textContent = alarmSoundSelName(st);
+    frow.appendChild(flab); frow.appendChild(fname);
+    frow.addEventListener("click", function(){ alarmOpenSoundList(); });
+    listEl.appendChild(frow);
     var note = document.getElementById("alarm-sound-note");
-    if (note) note.textContent = (sel.kind === "file" && !sel.exists)
+    if (note) note.textContent = (st.sel.kind === "file" && !st.sel.exists)
       ? "選んだファイルが見つからないため、いつものアラーム音が鳴ります" : "";
   }
   var sv = document.getElementById("snz-val");
@@ -5375,6 +5515,15 @@ function alarmDeletePreset(t){
   var pl = document.getElementById("alarmplist");
   document.getElementById("alarmplist-close").addEventListener("click", alarmClosePresets);
   pl.addEventListener("click", function(e){ if (e.target === pl) alarmClosePresets(); });
+  var dp = document.getElementById("alarmdaypop");
+  document.getElementById("alarmdaypop-close").addEventListener("click", alarmCloseDay);
+  document.getElementById("alarmdaypop-add").addEventListener("click", function(){
+    if (alarmDayPopDay >= 0) alarmOpenEditor(alarmDayPopDay, null);
+  });
+  dp.addEventListener("click", function(e){ if (e.target === dp) alarmCloseDay(); });
+  var sp = document.getElementById("alarmsndpop");
+  document.getElementById("alarmsndpop-close").addEventListener("click", alarmCloseSoundList);
+  sp.addEventListener("click", function(e){ if (e.target === sp) alarmCloseSoundList(); });
 })();
 /* 鳴動オーバーレイの入口（ネイティブから呼ばれる）。オーバーレイは
    ステージ直下にあり、ホーム・音楽・ラジオ・目覚ましのどの画面の
