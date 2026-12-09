@@ -100,6 +100,21 @@
  *     name (未選択 when none) and opens a list popup of the music
  *     files; picking one selects it and closes the popup, and an
  *     empty library shows ファイルがありません.
+ *   - round 89: a sideways swipe switches pages in pager order
+ *     (dash → music → radio → news → alarm → settings panel),
+ *     left for next and right for previous, stopping at the ends
+ *     with no wraparound, one page per gesture however long the
+ *     slide. It fires only on a clear horizontal slide (at least
+ *     12% of the window width, at least 72px, and at least 2.5x
+ *     the vertical movement, judged once at touchend), and never
+ *     for: vertical or steep diagonal drags, short slides,
+ *     gestures starting on a button / input / slider / time
+ *     wheel / horizontally scrollable strip (the news tag strip
+ *     when it actually overflows), multi-touch gestures, or
+ *     while a panel / popup / editor is open. The click that a
+ *     real browser would fire after a switching swipe is
+ *     swallowed once, so the element under the finger does not
+ *     also trigger.
  *   - round 8: radar reloads reuse the same tile elements (19), the
  *     equalizer starts fully stopped while silent (20), the only
  *     keyframes animate transform and no transition moves layout
@@ -3334,6 +3349,146 @@ async function until(fn, timeoutMs) {
       w.npMarqueeSync();
       assert(inner.dataset.mq === "off" && inner.classList.contains("mq-off") && !inner.style.transform,
         "with reduced motion the title is ellipsized, not scrolled (round 77 marquee)");
+      dom.window.close();
+    }
+  }
+
+  /* ===== round 89: 横スライドでの画面切替（誤爆防止つき） ===== */
+  {
+    const seedSw = JSON.stringify({ setupDone: "1" });
+    function touchEv(w, type, target, x, y, touches) {
+      const e = new w.Event(type, { bubbles: true, cancelable: true });
+      const t = { identifier: 7, clientX: x, clientY: y, target: target };
+      e.touches = touches || ((type === "touchend" || type === "touchcancel") ? [] : [t]);
+      e.changedTouches = [t];
+      target.dispatchEvent(e);
+      return e;
+    }
+    function swipe(w, target, x1, y1, x2, y2) {
+      touchEv(w, "touchstart", target, x1, y1);
+      touchEv(w, "touchmove", target, Math.round((x1 + x2) / 2), Math.round((y1 + y2) / 2));
+      touchEv(w, "touchend", target, x2, y2);
+    }
+    function onId(w, id) { return w.document.getElementById(id).classList.contains("on"); }
+
+    /* 順方向: ページャーの並び順どおりに全ページを進む */
+    {
+      const { dom } = makeDom(seedSw, true);
+      const w = dom.window;
+      await sleep(300);
+      const scr = (id) => w.document.getElementById(id);
+      assert(onId(w, "scr-dash"), "swipe tour starts on home (round 89)");
+      /* 特大のスライドでも1ジェスチャでは1ページだけ進む */
+      swipe(w, scr("scr-dash"), 700, 240, 100, 240);
+      assert(onId(w, "scr-music") && !onId(w, "scr-radio"),
+        "a long left swipe on home moves exactly one page to music (round 89)");
+      swipe(w, scr("scr-music"), 700, 240, 300, 250);
+      assert(onId(w, "scr-radio"), "left swipe on music goes to radio (round 89)");
+      swipe(w, scr("scr-radio"), 700, 240, 300, 230);
+      assert(onId(w, "scr-news"), "left swipe on radio goes to news (round 89)");
+      swipe(w, scr("scr-news"), 700, 240, 300, 240);
+      assert(onId(w, "scr-alarm"), "left swipe on news goes to alarm (round 89)");
+      /* 設定の位置では、ページャーのタップと同じく設定パネルが開く */
+      swipe(w, scr("scr-alarm"), 700, 240, 300, 240);
+      const panelOpened = await until(() => w.document.getElementById("panel").classList.contains("on"));
+      assert(panelOpened, "left swipe on alarm opens the settings panel, like the pager tap (round 89)");
+      assert(onId(w, "scr-alarm"), "opening the panel leaves the alarm screen underneath (round 89)");
+      /* パネル表示中はスライドしても切り替わらない */
+      swipe(w, scr("scr-alarm"), 300, 240, 700, 240);
+      await sleep(150);
+      assert(w.document.getElementById("panel").classList.contains("on") && onId(w, "scr-alarm"),
+        "a swipe while the settings panel is open changes nothing (round 89)");
+      w.document.getElementById("btn-close").click();
+      await until(() => !w.document.getElementById("panel").classList.contains("on"));
+      dom.window.close();
+    }
+
+    /* 逆方向と端: 前のページへ戻り、両端では止まる */
+    {
+      const { dom } = makeDom(seedSw, true);
+      const w = dom.window;
+      await sleep(300);
+      const scr = (id) => w.document.getElementById(id);
+      swipe(w, scr("scr-dash"), 200, 240, 600, 240);
+      assert(onId(w, "scr-dash"), "right swipe on home (the first page) goes nowhere (round 89)");
+      w.show("alarm");
+      swipe(w, scr("scr-alarm"), 200, 240, 600, 240);
+      assert(onId(w, "scr-news"), "right swipe on alarm goes back to news (round 89)");
+      swipe(w, scr("scr-news"), 200, 240, 600, 250);
+      assert(onId(w, "scr-radio"), "right swipe on news goes back to radio (round 89)");
+      dom.window.close();
+    }
+
+    /* 誤爆防止: 縦・斜め・短い・操作要素の上・複数指では切り替わらない */
+    {
+      const { dom } = makeDom(seedSw, true);
+      const w = dom.window;
+      await sleep(300);
+      const scr = (id) => w.document.getElementById(id);
+      w.show("music");
+      await until(() => w.musicInitDone === true);
+      const list = w.document.getElementById("fp-list");
+      /* 縦ドラッグ（リストのスクロール相当） */
+      swipe(w, list, 500, 200, 520, 430);
+      assert(onId(w, "scr-music"), "a vertical drag on the music list does not switch pages (round 89)");
+      /* 急な斜めドラッグ（横が縦の2.5倍未満） */
+      swipe(w, list, 300, 100, 460, 300);
+      assert(onId(w, "scr-music"), "a steep diagonal drag does not switch pages (round 89)");
+      /* 短い横移動（しきい値未満） */
+      swipe(w, list, 400, 240, 340, 240);
+      assert(onId(w, "scr-music"), "a short slide below the threshold does not switch pages (round 89)");
+      /* シークバー・音量スライダーの上の横ドラッグ */
+      swipe(w, w.document.getElementById("fp-seek"), 300, 100, 700, 100);
+      assert(onId(w, "scr-music"), "a horizontal drag on the seek slider does not switch pages (round 89)");
+      swipe(w, w.document.getElementById("fp-vol"), 300, 100, 700, 100);
+      assert(onId(w, "scr-music"), "a horizontal drag on the volume slider does not switch pages (round 89)");
+      /* ページャーボタンの上で始まったジェスチャ */
+      swipe(w, w.document.querySelector('#pager button[data-go="radio"]'), 300, 450, 700, 450);
+      assert(onId(w, "scr-music"), "a slide starting on a pager button does not switch pages (round 89)");
+      /* 複数指のタッチ */
+      {
+        const t1 = { identifier: 1, clientX: 700, clientY: 240, target: list };
+        const t2 = { identifier: 2, clientX: 720, clientY: 260, target: list };
+        touchEv(w, "touchstart", list, 700, 240, [t1, t2]);
+        touchEv(w, "touchend", list, 300, 240);
+        assert(onId(w, "scr-music"), "a two-finger touch does not switch pages (round 89)");
+      }
+      /* 時刻ホイールの上のドラッグ（ホイール自体の除外。ポップアップ
+         が閉じていても効くことを単体で確かめる） */
+      w.show("alarm");
+      swipe(w, w.document.getElementById("awheel-hour"), 400, 200, 700, 200);
+      assert(onId(w, "scr-alarm"), "a drag on the time wheel does not switch pages (round 89)");
+      /* 曜日ポップアップ表示中は切り替わらない */
+      w.document.getElementById("alarmdaypop").style.display = "flex";
+      swipe(w, scr("scr-alarm"), 700, 240, 300, 240);
+      assert(onId(w, "scr-alarm") && !w.document.getElementById("panel").classList.contains("on"),
+        "a swipe while the weekday popup is open changes nothing (round 89)");
+      w.document.getElementById("alarmdaypop").style.display = "none";
+      /* ニュースのタグ帯（実際に横へあふれているとき）の上の横ドラッグ */
+      w.show("news");
+      const tags = w.document.getElementById("news-tags");
+      Object.defineProperty(tags, "scrollWidth", { configurable: true, get: () => 900 });
+      Object.defineProperty(tags, "clientWidth", { configurable: true, get: () => 320 });
+      swipe(w, tags, 700, 100, 300, 100);
+      assert(onId(w, "scr-news"), "a horizontal drag on the overflowing news tag strip does not switch pages (round 89)");
+      dom.window.close();
+    }
+
+    /* 切り替え直後の click は1回だけ飲み込まれる（開始点の要素が
+       続けて発火しないための保険） */
+    {
+      const { dom } = makeDom(seedSw, true);
+      const w = dom.window;
+      await sleep(300);
+      const home = w.document.getElementById("scr-dash");
+      let clicks = 0;
+      home.addEventListener("click", () => { clicks++; });
+      swipe(w, home, 700, 240, 300, 240);
+      assert(onId(w, "scr-music"), "the swipe itself switched to music (round 89 click swallow)");
+      home.dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true }));
+      assert(clicks === 0, "the click right after a switching swipe is swallowed once (round 89)");
+      home.dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true }));
+      assert(clicks === 1, "only the first click after a swipe is swallowed (round 89)");
       dom.window.close();
     }
   }

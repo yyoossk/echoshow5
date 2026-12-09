@@ -517,6 +517,114 @@ var g=b.getAttribute("data-go");
 if(!g)return;
 b.addEventListener("click",function(){show(g);});
 });
+var SWIPE_ORDER=["dash","music","radio","news","alarm","settings"];
+var SWIPE_MIN_RATIO=0.12;
+var SWIPE_MIN_PX=72;
+var SWIPE_AXIS_RATIO=2.5;
+var SWIPE_LATCH_PX=24;
+var SWIPE_OVERLAY_IDS=["panel","wizard","radar","alarmring","setupcover",
+"fplistpop","daypop","caledit","prefpop","alarmpop","alarmplist",
+"alarmdaypop","alarmsndpop","rempage","addpage"];
+function swipeOverlayOpen(){
+for(var i=0;i<SWIPE_OVERLAY_IDS.length;i++){
+var el=document.getElementById(SWIPE_OVERLAY_IDS[i]);
+if(!el)continue;
+if(el.classList.contains("on"))return true;
+var d=el.style.display;
+if(d&&d!=="none")return true;
+if(SWIPE_OVERLAY_IDS[i]==="setupcover"&&!d)return true;
+}
+return false;
+}
+function swipeStartOnControl(t){
+var el=t;
+while(el&&el!==stage){
+if(el.nodeType===1){
+var tag=el.tagName;
+if(tag==="BUTTON"||tag==="INPUT"||tag==="TEXTAREA"||
+tag==="SELECT"||tag==="A"||el.isContentEditable)return true;
+if(el.classList&&(el.classList.contains("awheel")||el.classList.contains("awheel-list")))return true;
+if(el.scrollWidth>el.clientWidth+2){
+var cs=null;
+try{cs=window.getComputedStyle(el);}catch(e){}
+if(cs&&(cs.overflowX==="auto"||cs.overflowX==="scroll")&&
+!(el.scrollHeight>el.clientHeight+2&&(cs.overflowY==="auto"||cs.overflowY==="scroll")))return true;
+}
+}
+el=el.parentNode;
+}
+return false;
+}
+function swipeGo(dir){
+var cur=SWIPE_ORDER.indexOf(store.mode);
+if(cur<0)cur=0;
+var nx=cur+dir;
+if(nx<0||nx>=SWIPE_ORDER.length)return false;
+var target=SWIPE_ORDER[nx];
+if(target==="settings"){
+var b=document.getElementById("pager-settings");
+if(!b)return false;
+b.click();
+}else{
+show(target);
+}
+return true;
+}
+var swipeTrack=null;
+var swipeFiredAt=0;
+stage.addEventListener("touchstart",function(e){
+if(e.touches.length!==1){swipeTrack=null;return;}
+var t=e.touches[0];
+swipeTrack={
+id:t.identifier,x:t.clientX,y:t.clientY,axis:"",
+ok:!swipeOverlayOpen()&&!swipeStartOnControl(e.target)
+};
+},{passive:true});
+stage.addEventListener("touchmove",function(e){
+var tr=swipeTrack;
+if(!tr||!tr.ok)return;
+var t=null;
+for(var i=0;i<e.touches.length;i++){
+if(e.touches[i].identifier===tr.id){t=e.touches[i];break;}
+}
+if(!t)return;
+var dx=t.clientX-tr.x,dy=t.clientY-tr.y;
+if(!tr.axis){
+if(Math.abs(dx)>=SWIPE_LATCH_PX&&Math.abs(dx)>=Math.abs(dy)*SWIPE_AXIS_RATIO)tr.axis="h";
+else if(Math.abs(dy)>=SWIPE_LATCH_PX&&Math.abs(dy)>Math.abs(dx))tr.axis="v";
+}
+if(tr.axis==="h"&&e.cancelable)e.preventDefault();
+},{passive:false});
+stage.addEventListener("touchend",function(e){
+var tr=swipeTrack;swipeTrack=null;
+if(!tr||!tr.ok)return;
+var t=null;
+for(var i=0;i<e.changedTouches.length;i++){
+if(e.changedTouches[i].identifier===tr.id){t=e.changedTouches[i];break;}
+}
+if(!t)return;
+if(swipeOverlayOpen())return;
+var dx=t.clientX-tr.x,dy=t.clientY-tr.y;
+var need=Math.max(SWIPE_MIN_PX,Math.round(window.innerWidth*SWIPE_MIN_RATIO));
+if(Math.abs(dx)<need)return;
+if(Math.abs(dx)<Math.abs(dy)*SWIPE_AXIS_RATIO)return;
+if(swipeGo(dx<0?1:-1))swipeFiredAt=Date.now();
+},{passive:true});
+stage.addEventListener("touchcancel",function(){swipeTrack=null;},{passive:true});
+stage.addEventListener("click",function(e){
+if(!swipeFiredAt)return;
+if(Date.now()-swipeFiredAt>=400){swipeFiredAt=0;return;}
+var el=e.target;
+while(el&&el!==stage){
+if(el.id&&el.id.indexOf("scr-")===0){
+swipeFiredAt=0;
+e.stopPropagation();
+e.preventDefault();
+return;
+}
+el=el.parentNode;
+}
+},true);
 var setTabBuilt={};
 var setTabCurrent="home";
 function buildSetTab(name){

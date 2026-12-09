@@ -1195,6 +1195,149 @@ document.querySelectorAll("#pager button").forEach(function(b){
   if (!g) return;
   b.addEventListener("click", function(){ show(g); });
 });
+/* ===== 横スライドでの画面切替（第89弾） =====
+   ページャーの並び順（ホーム→音楽→ラジオ→ニュース→目覚まし→
+   設定）のまま、横スライドで前後の画面へ移る。左スライドで次、
+   右スライドで前。端では止まる（回り込まない）。設定はページャー
+   のタップと同じ経路（設定ボタンの click）でパネルを開く。
+   誤爆防止（ユーザーの明示指定）:
+   - 判定は指を離したとき（touchend）に1回だけ。1回のジェスチャ
+     で複数ページは飛ばない。
+   - 横移動が「画面幅の12%（最低72px）」以上で、かつ縦移動の
+     2.5倍以上のときだけ反応する。画面は 960px 幅の固定レイアウト
+     なので、12% は約115px = 指で画面の1/8をはっきり滑らせる距離。
+     2.5倍は角度にして水平から約22°以内。縦スクロールや斜めの
+     ふらつきでは絶対に切り替わらない。
+   - ボタン・入力・スライダー・時刻ホイール・横スクロール要素の
+     上で始まったジェスチャでは切り替えない。
+   - パネル/ポップアップ/エディタ/鳴動表示が出ている間は
+     切り替えない。
+   - 横方向と早めに確定したジェスチャは touchmove を打ち消して、
+     離した後の click（局カードの再生やカレンダーの日ポップ等）
+     が続いて発火しないようにする。保険として、切り替え直後の
+     click も1回だけ飲み込む。 */
+var SWIPE_ORDER = ["dash", "music", "radio", "news", "alarm", "settings"];
+var SWIPE_MIN_RATIO = 0.12;  /* 画面幅に対する最小の横移動の割合 */
+var SWIPE_MIN_PX = 72;       /* 最小の横移動（絶対値・px） */
+var SWIPE_AXIS_RATIO = 2.5;  /* 横移動が縦移動の何倍以上なら横とみなすか */
+var SWIPE_LATCH_PX = 24;     /* 方向を確定させるまでの移動（px） */
+var SWIPE_OVERLAY_IDS = ["panel", "wizard", "radar", "alarmring", "setupcover",
+  "fplistpop", "daypop", "caledit", "prefpop", "alarmpop", "alarmplist",
+  "alarmdaypop", "alarmsndpop", "rempage", "addpage"];
+function swipeOverlayOpen(){
+  for (var i = 0; i < SWIPE_OVERLAY_IDS.length; i++) {
+    var el = document.getElementById(SWIPE_OVERLAY_IDS[i]);
+    if (!el) continue;
+    if (el.classList.contains("on")) return true;
+    var d = el.style.display;
+    if (d && d !== "none") return true;
+    /* #setupcover は初期表示で inline の display を持たず、消す
+       ときに display:none が付く。付いていない間は出ている。 */
+    if (SWIPE_OVERLAY_IDS[i] === "setupcover" && !d) return true;
+  }
+  return false;
+}
+function swipeStartOnControl(t){
+  var el = t;
+  while (el && el !== stage) {
+    if (el.nodeType === 1) {
+      var tag = el.tagName;
+      if (tag === "BUTTON" || tag === "INPUT" || tag === "TEXTAREA" ||
+          tag === "SELECT" || tag === "A" || el.isContentEditable) return true;
+      if (el.classList && (el.classList.contains("awheel") || el.classList.contains("awheel-list"))) return true;
+      /* 横にスクロールできる要素（ニュースのタグ帯など）の上では、
+         その要素自身の横スクロールを優先して画面は切り替えない。
+         実際に横へあふれているときだけ対象にし、縦スクロールが
+         本来の役割の要素（曲リスト等）は対象にしない。 */
+      if (el.scrollWidth > el.clientWidth + 2) {
+        var cs = null;
+        try { cs = window.getComputedStyle(el); } catch (e) {}
+        if (cs && (cs.overflowX === "auto" || cs.overflowX === "scroll") &&
+            !(el.scrollHeight > el.clientHeight + 2 && (cs.overflowY === "auto" || cs.overflowY === "scroll"))) return true;
+      }
+    }
+    el = el.parentNode;
+  }
+  return false;
+}
+function swipeGo(dir){
+  var cur = SWIPE_ORDER.indexOf(store.mode);
+  if (cur < 0) cur = 0;
+  var nx = cur + dir;
+  if (nx < 0 || nx >= SWIPE_ORDER.length) return false;
+  var target = SWIPE_ORDER[nx];
+  if (target === "settings") {
+    var b = document.getElementById("pager-settings");
+    if (!b) return false;
+    b.click();
+  } else {
+    show(target);
+  }
+  return true;
+}
+var swipeTrack = null;
+var swipeFiredAt = 0;
+stage.addEventListener("touchstart", function(e){
+  if (e.touches.length !== 1) { swipeTrack = null; return; }
+  var t = e.touches[0];
+  swipeTrack = {
+    id: t.identifier, x: t.clientX, y: t.clientY, axis: "",
+    ok: !swipeOverlayOpen() && !swipeStartOnControl(e.target)
+  };
+}, { passive: true });
+stage.addEventListener("touchmove", function(e){
+  var tr = swipeTrack;
+  if (!tr || !tr.ok) return;
+  var t = null;
+  for (var i = 0; i < e.touches.length; i++) {
+    if (e.touches[i].identifier === tr.id) { t = e.touches[i]; break; }
+  }
+  if (!t) return;
+  var dx = t.clientX - tr.x, dy = t.clientY - tr.y;
+  if (!tr.axis) {
+    if (Math.abs(dx) >= SWIPE_LATCH_PX && Math.abs(dx) >= Math.abs(dy) * SWIPE_AXIS_RATIO) tr.axis = "h";
+    else if (Math.abs(dy) >= SWIPE_LATCH_PX && Math.abs(dy) > Math.abs(dx)) tr.axis = "v";
+  }
+  /* 横と確定したジェスチャはスクロールと click を打ち消す。
+     縦と確定したもの・未確定のものには一切触らない。 */
+  if (tr.axis === "h" && e.cancelable) e.preventDefault();
+}, { passive: false });
+stage.addEventListener("touchend", function(e){
+  var tr = swipeTrack; swipeTrack = null;
+  if (!tr || !tr.ok) return;
+  var t = null;
+  for (var i = 0; i < e.changedTouches.length; i++) {
+    if (e.changedTouches[i].identifier === tr.id) { t = e.changedTouches[i]; break; }
+  }
+  if (!t) return;
+  if (swipeOverlayOpen()) return; /* ジェスチャの途中で開いた場合も切り替えない */
+  var dx = t.clientX - tr.x, dy = t.clientY - tr.y;
+  var need = Math.max(SWIPE_MIN_PX, Math.round(window.innerWidth * SWIPE_MIN_RATIO));
+  if (Math.abs(dx) < need) return;
+  if (Math.abs(dx) < Math.abs(dy) * SWIPE_AXIS_RATIO) return;
+  if (swipeGo(dx < 0 ? 1 : -1)) swipeFiredAt = Date.now();
+}, { passive: true });
+stage.addEventListener("touchcancel", function(){ swipeTrack = null; }, { passive: true });
+/* 切り替えが起きた直後の click（タッチの開始点に残る要素への
+   互換 click）を1回だけ飲み込む。touchmove の打ち消しが効く
+   環境ではそもそも飛んでこない。対象は画面セクション内の要素
+   への click だけにする: 設定ボタンの click は、パート読み込み
+   後にボタン自身を再 click して開く流れ（コアのスタブ）を含む
+   正規の操作なので、飲み込むとパネルが開かなくなる。 */
+stage.addEventListener("click", function(e){
+  if (!swipeFiredAt) return;
+  if (Date.now() - swipeFiredAt >= 400) { swipeFiredAt = 0; return; }
+  var el = e.target;
+  while (el && el !== stage) {
+    if (el.id && el.id.indexOf("scr-") === 0) {
+      swipeFiredAt = 0;
+      e.stopPropagation();
+      e.preventDefault();
+      return;
+    }
+    el = el.parentNode;
+  }
+}, true);
 /* ===== 設定タブの遅延構築（軽量化第9弾5） =====
    タブの中身のうち JS が組み立てる部分（ホームの曜日メモ行と
    ニュース設定、ラジオのURL入力欄）は、パネルを開いた時点では
