@@ -58,6 +58,34 @@ object AlarmStore {
         return entry
     }
 
+    /**
+     * Round 90: creates a new time set on one weekday holding one
+     * ENABLED time, and returns the created entry (its setId names
+     * the set from now on). Null on a bad weekday index.
+     */
+    fun createSet(context: Context, dayIndex: Int, hour: Int, minute: Int): AlarmEntry? {
+        if (dayIndex !in 0..6) return null
+        val s = load(context)
+        val (day, _, entry) = s.days[dayIndex].newSet(hour, minute)
+        save(context, s.withDay(dayIndex, day))
+        return entry
+    }
+
+    /**
+     * Round 90: adds a new ENABLED time to the existing set
+     * [setId] on one weekday and returns the created entry. Null
+     * when the weekday is bad or the set does not exist there.
+     * Deleting a set's times one by one needs no set operation:
+     * once the last member is gone the set is gone with it.
+     */
+    fun addToSet(context: Context, dayIndex: Int, setId: Int, hour: Int, minute: Int): AlarmEntry? {
+        if (dayIndex !in 0..6) return null
+        val s = load(context)
+        val (day, entry) = s.days[dayIndex].addedToSet(setId, hour, minute) ?: return null
+        save(context, s.withDay(dayIndex, day))
+        return entry
+    }
+
     /** Deletes exactly the one alarm [id] on one weekday. */
     fun deleteAlarm(context: Context, dayIndex: Int, id: Int) {
         if (dayIndex !in 0..6) return

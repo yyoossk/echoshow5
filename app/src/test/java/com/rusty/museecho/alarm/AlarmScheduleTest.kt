@@ -153,4 +153,67 @@ class AlarmScheduleTest {
         val now = LocalDateTime.of(2026, 1, 5, 12, 0) // Monday 12:00
         assertEquals(LocalDateTime.of(2026, 1, 11, 6, 15), s.nextOccurrence(now))
     }
+
+    // ---- Round 90: a time set's members are ordinary alarms ----
+
+    private fun inSet(hour: Int, minute: Int, id: Int, setId: Int, enabled: Boolean = true) =
+        AlarmEntry(id, enabled, hour, minute, setId)
+
+    @Test
+    fun everySetMemberIsASchedulingCandidate() {
+        // Monday holds one set: 8:00 / 8:10 / 8:20, all on.
+        val s = schedule(
+            0 to day(inSet(8, 0, id = 1, setId = 1), inSet(8, 10, id = 2, setId = 1), inSet(8, 20, id = 3, setId = 1)),
+        )
+        // Before the set: the earliest member wins.
+        assertEquals(
+            LocalDateTime.of(2026, 1, 5, 8, 0),
+            s.nextOccurrence(LocalDateTime.of(2026, 1, 5, 7, 55)),
+        )
+        // Between members: the NEXT member fires, not next week's first.
+        assertEquals(
+            LocalDateTime.of(2026, 1, 5, 8, 10),
+            s.nextOccurrence(LocalDateTime.of(2026, 1, 5, 8, 5)),
+        )
+        assertEquals(
+            LocalDateTime.of(2026, 1, 5, 8, 20),
+            s.nextOccurrence(LocalDateTime.of(2026, 1, 5, 8, 15)),
+        )
+        // After the last member: the set wraps to next week's earliest.
+        assertEquals(
+            LocalDateTime.of(2026, 1, 12, 8, 0),
+            s.nextOccurrence(LocalDateTime.of(2026, 1, 5, 8, 25)),
+        )
+    }
+
+    @Test
+    fun disabledSetMembersAreSkippedLikeAnyAlarm() {
+        // 8:00 off, 8:10 on, 8:20 off: only 8:10 can fire.
+        val s = schedule(
+            0 to day(
+                inSet(8, 0, id = 1, setId = 1, enabled = false),
+                inSet(8, 10, id = 2, setId = 1),
+                inSet(8, 20, id = 3, setId = 1, enabled = false),
+            ),
+        )
+        assertEquals(
+            LocalDateTime.of(2026, 1, 5, 8, 10),
+            s.nextOccurrence(LocalDateTime.of(2026, 1, 5, 7, 0)),
+        )
+    }
+
+    @Test
+    fun setMemberCompetesWithOtherDaysByTimeAlone() {
+        // Monday has a standalone 9:00; Tuesday's set starts 8:00.
+        val s = schedule(
+            0 to day(on(9, 0)),
+            1 to day(inSet(8, 0, id = 1, setId = 1), inSet(8, 30, id = 2, setId = 1)),
+        )
+        // Monday 09:30: Monday's own slot has passed, so Tuesday's
+        // set representative is the next firing.
+        assertEquals(
+            LocalDateTime.of(2026, 1, 6, 8, 0),
+            s.nextOccurrence(LocalDateTime.of(2026, 1, 5, 9, 30)),
+        )
+    }
 }

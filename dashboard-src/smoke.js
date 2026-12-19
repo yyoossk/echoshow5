@@ -318,6 +318,24 @@ function makeDom(storeJson, withBridge, extraStore, bridgeExtra, alarmFixture) {
             d.alarms.sort((a, b) => (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute) || (a.id - b.id));
             window.__smokeAlarmWrites.push(["time", day, id, hour, minute]);
           },
+          createAlarmSet: (day, hour, minute) => {
+            const d = window.__smokeAlarmState.days[day];
+            const id = d.alarms.reduce((m, a) => Math.max(m, a.id), 0) + 1;
+            const setId = d.alarms.reduce((m, a) => Math.max(m, a.set || 0), 0) + 1;
+            d.alarms.push({ id, on: true, hour, minute, set: setId });
+            d.alarms.sort((a, b) => (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute) || (a.id - b.id));
+            window.__smokeAlarmWrites.push(["setnew", day, hour, minute]);
+            return JSON.stringify({ id, setId });
+          },
+          addAlarmToSet: (day, setId, hour, minute) => {
+            const d = window.__smokeAlarmState.days[day];
+            if (!d.alarms.some((a) => a.set === setId)) return -1;
+            const id = d.alarms.reduce((m, a) => Math.max(m, a.id), 0) + 1;
+            d.alarms.push({ id, on: true, hour, minute, set: setId });
+            d.alarms.sort((a, b) => (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute) || (a.id - b.id));
+            window.__smokeAlarmWrites.push(["setadd", day, setId, hour, minute]);
+            return id;
+          },
           stopRinging: () => { window.__smokeStopRingingCount++; },
           getAlarmSounds: () => JSON.stringify({ sounds: window.__smokeAlarmSounds }),
           getAlarmSoundSel: () => JSON.stringify(window.__smokeAlarmSoundSel),
@@ -1940,6 +1958,220 @@ async function until(fn, timeoutMs) {
       sndpop.querySelector(".asnd-empty").textContent === "ファイルがありません",
       "an empty library shows ファイルがありません (round 88)");
     assert(sndpop.querySelectorAll(".asnd-row").length === 0, "no file rows are offered for an empty library (round 88)");
+    dom.window.close();
+  }
+
+  // --- round 90: time sets. A set groups several times on one
+  // weekday; the weekday row shows it as ONE chip (its earliest
+  // time), the day popup as one row (badge + count), and tapping
+  // that row opens the set's own popup, where each time keeps the
+  // ordinary per-alarm toggle / edit / delete. Creating a set and
+  // adding to it go through the wheel editor like any add. ---
+  {
+    const fx = { days: [
+      { alarms: [ { id: 1, on: true, hour: 6, minute: 30 },
+                  { id: 2, on: true, hour: 8, minute: 0, set: 1 },
+                  { id: 3, on: false, hour: 8, minute: 10, set: 1 },
+                  { id: 4, on: true, hour: 8, minute: 20, set: 1 } ] },
+      { alarms: [ { id: 1, on: false, hour: 7, minute: 0, set: 1 },
+                  { id: 2, on: false, hour: 7, minute: 10, set: 1 } ] },
+      { alarms: [] },
+      { alarms: [ { id: 1, on: true, hour: 5, minute: 45 } ] },
+      { alarms: [] }, { alarms: [] }, { alarms: [] },
+    ] };
+    const { dom } = makeDom("{}", true, null, null, fx);
+    const w = dom.window;
+    await sleep(300);
+    w.show("alarm");
+    let lines = w.document.querySelectorAll("#alarm-rows .aday-line");
+    /* The weekday row: the set is one chip with its earliest time. */
+    let monChips = lines[0].querySelectorAll(".atime-chip");
+    assert([...monChips].map((c) => c.textContent).join(",") === "6:30,8:00",
+      "Monday's row shows the solo time and the set's earliest time only (got '" +
+        [...monChips].map((c) => c.textContent).join(",") + "', round 90)");
+    assert(monChips[1].getAttribute("data-set-id") === "1" && !monChips[1].classList.contains("off"),
+      "the set chip is marked as a set and lit while a member is on (round 90)");
+    let tueChips = lines[1].querySelectorAll(".atime-chip");
+    assert(tueChips.length === 1 && tueChips[0].textContent === "7:00" && tueChips[0].classList.contains("off"),
+      "an all-off set shows one dimmed chip with its earliest time (round 90)");
+    assert(lines[1].querySelector(".aon-state").classList.contains("off"),
+      "a day whose only alarms are an all-off set shows the dimmed オン (round 90)");
+    assert(lines[0].querySelector(".aon-state").classList.contains("off") === false,
+      "set members count toward the weekday's オン (round 90)");
+    /* The next-alarm label scans set members like any alarm. */
+    {
+      const names = ["月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"];
+      const now = new Date();
+      let want = "目覚ましは設定されていません";
+      outer:
+      for (let off = 0; off < 8; off++) {
+        const di = (now.getDay() + 6 + off) % 7;
+        let best = null;
+        for (const a of fx.days[di].alarms) {
+          if (!a.on) continue;
+          const t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + off, a.hour, a.minute, 0, 0);
+          if (t.getTime() > now.getTime() && (!best || t.getTime() < best.t)) best = { a, t };
+        }
+        if (best) {
+          want = "次の目覚まし: " + names[di] + " " + best.a.hour + ":" + String(best.a.minute).padStart(2, "0");
+          break outer;
+        }
+      }
+      assert(w.document.getElementById("alarm-next").textContent === want,
+        "the next-alarm label considers set members (got '" +
+          w.document.getElementById("alarm-next").textContent + "', want '" + want + "', round 90)");
+    }
+    /* The day popup: the set is one row with badge + count. */
+    lines[0].click();
+    const daypop = w.document.getElementById("alarmdaypop");
+    const setpop = w.document.getElementById("alarmsetpop");
+    let popRows = daypop.querySelectorAll("#alarmdaypop-rows .arow");
+    assert(popRows.length === 2, "Monday's popup shows the solo row plus one set row (got " + popRows.length + ", round 90)");
+    const setRow = daypop.querySelector(".aset-row");
+    assert(!!setRow && setRow.querySelector(".aset-badge").textContent === "セット" &&
+      setRow.querySelector(".aset-count").textContent === "3件" &&
+      setRow.querySelector(".atime").textContent === "8:00",
+      "the set row carries the セット badge, the count and the earliest time (round 90)");
+    assert(setRow.classList.contains("off") === false, "the set row is lit while a member is on (round 90)");
+    /* Opening the set: members keep their ordinary rows. */
+    setRow.click();
+    assert(setpop.style.display === "flex", "tapping the set row opens the set popup (round 90)");
+    assert(w.document.getElementById("alarmsetpop-title").textContent.includes("月曜日のセット"),
+      "the set popup names the weekday and the set (got '" +
+        w.document.getElementById("alarmsetpop-title").textContent + "', round 90)");
+    let memberRows = setpop.querySelectorAll(".arow");
+    assert(memberRows.length === 3 &&
+      [...memberRows].map((r) => r.querySelector(".atime").textContent).join(",") === "8:00,8:10,8:20",
+      "the set popup lists the member times in order (round 90)");
+    assert(memberRows[0].querySelector(".aon").checked === true &&
+      memberRows[1].querySelector(".aon").checked === false &&
+      memberRows[2].querySelector(".aon").checked === true,
+      "each member keeps its own toggle state (round 90)");
+    /* Toggling members off one by one: the bridge writes are the
+       ordinary per-alarm ones; once every member is off, the set
+       row and the weekday chip dim (the day itself stays lit via
+       the solo 6:30). */
+    let cb = memberRows[0].querySelector(".aon");
+    cb.checked = false;
+    cb.dispatchEvent(new w.Event("change"));
+    assert(JSON.stringify(w.__smokeAlarmWrites[w.__smokeAlarmWrites.length - 1]) === '["on",0,2,false]',
+      "a member toggle writes setAlarmEnabled for that member's id (round 90)");
+    cb = setpop.querySelectorAll(".arow")[2].querySelector(".aon");
+    cb.checked = false;
+    cb.dispatchEvent(new w.Event("change"));
+    w.document.getElementById("alarmsetpop-close").click();
+    assert(setpop.style.display === "none", "the set popup's close button hides it (round 90)");
+    assert(daypop.querySelector(".aset-row").classList.contains("off"),
+      "with every member off, the set row in the day popup dims (round 90)");
+    lines = w.document.querySelectorAll("#alarm-rows .aday-line");
+    monChips = lines[0].querySelectorAll(".atime-chip");
+    assert(monChips[1].classList.contains("off") &&
+      lines[0].querySelector(".aon-state").classList.contains("off") === false,
+      "the set chip dims while the day's オン stays lit via the solo alarm (round 90)");
+    /* Turn one member back on: chip and set row light up again. */
+    daypop.querySelector(".aset-row").click();
+    cb = setpop.querySelectorAll(".arow")[0].querySelector(".aon");
+    cb.checked = true;
+    cb.dispatchEvent(new w.Event("change"));
+    w.document.getElementById("alarmsetpop-close").click();
+    lines = w.document.querySelectorAll("#alarm-rows .aday-line");
+    assert(lines[0].querySelectorAll(".atime-chip")[1].classList.contains("off") === false,
+      "one member back on lights the set chip again (round 90)");
+    /* Adding a time inside the set: the editor opens in add-to-set
+       mode; nothing is written until 登録; the member lands in the
+       set and the day popup's count follows. */
+    daypop.querySelector(".aset-row").click();
+    const writesBeforeAdd = w.__smokeAlarmWrites.length;
+    w.document.getElementById("alarmsetpop-add").click();
+    const pop = w.document.getElementById("alarmpop");
+    assert(pop.style.display === "flex", "the set popup's add button opens the wheel editor (round 90)");
+    assert(w.document.getElementById("alarmpop-title").textContent === "月曜日のセットに時刻を追加",
+      "the editor names the add-to-set mode (got '" +
+        w.document.getElementById("alarmpop-title").textContent + "', round 90)");
+    assert(w.alarmDraft.hour === 7 && w.alarmDraft.minute === 0, "the add-to-set draft starts at 7:00 (round 90)");
+    w.alarmWheelStep("hour", 2);
+    assert(w.__smokeAlarmWrites.length === writesBeforeAdd, "adding to a set writes nothing before 登録 (round 90)");
+    w.document.getElementById("alarmpop-save").click();
+    assert(JSON.stringify(w.__smokeAlarmWrites[w.__smokeAlarmWrites.length - 1]) === '["setadd",0,1,9,0]',
+      "登録 adds the time to the set through the bridge (got " +
+        JSON.stringify(w.__smokeAlarmWrites[w.__smokeAlarmWrites.length - 1]) + ", round 90)");
+    assert(pop.style.display === "none" && setpop.style.display === "flex",
+      "登録 closes the editor and returns to the still-open set popup (round 90)");
+    memberRows = setpop.querySelectorAll(".arow");
+    assert(memberRows.length === 4 &&
+      [...memberRows].map((r) => r.querySelector(".atime").textContent).join(",") === "8:00,8:10,8:20,9:00",
+      "the added time appears inside the set (round 90)");
+    assert(fx.days[0].alarms.filter((a) => a.set === 1).length === 4,
+      "the bridge state holds the new member in the same set (round 90)");
+    w.document.getElementById("alarmsetpop-close").click();
+    assert(daypop.querySelector(".aset-row .aset-count").textContent === "4件",
+      "the day popup's set row count follows the add (round 90)");
+    /* Editing a member's time uses the ordinary editor and write. */
+    daypop.querySelector(".aset-row").click();
+    setpop.querySelectorAll(".arow")[1].querySelector(".atime").click();
+    assert(w.document.getElementById("alarmpop-title").textContent === "月曜日の目覚まし",
+      "editing a member keeps the plain editor title (round 90)");
+    w.alarmWheelStep("minute", 5);
+    w.document.getElementById("alarmpop-save").click();
+    assert(JSON.stringify(w.__smokeAlarmWrites[w.__smokeAlarmWrites.length - 1]) === '["time",0,3,8,15]',
+      "登録 writes the member's new time by id (round 90)");
+    assert([...setpop.querySelectorAll(".arow")].map((r) => r.querySelector(".atime").textContent).join(",") === "8:00,8:15,8:20,9:00",
+      "the member list re-sorts after the edit (round 90)");
+    /* Deleting a member inside the set: in-place confirmation. */
+    const lastRow = setpop.querySelectorAll(".arow")[3];
+    lastRow.querySelector(".adel").click();
+    const confirmRow = setpop.querySelectorAll(".arow")[3];
+    assert(!!confirmRow.querySelector(".adel-q") && confirmRow.querySelector(".adel-q").textContent.includes("9:00 を削除しますか？"),
+      "a member's ✕ asks for confirmation in place (round 90)");
+    confirmRow.querySelector(".adel-yes").click();
+    assert(JSON.stringify(w.__smokeAlarmWrites[w.__smokeAlarmWrites.length - 1]) === '["del",0,5]',
+      "削除する deletes the member by id (round 90)");
+    assert(setpop.querySelectorAll(".arow").length === 3 &&
+      fx.days[0].alarms.filter((a) => a.set === 1).length === 3,
+      "only that member is gone from the set (round 90)");
+    w.document.getElementById("alarmsetpop-close").click();
+    w.document.getElementById("alarmdaypop-close").click();
+    /* Creating a set on an empty day: セットを追加 in the day
+       popup, first time via the editor, then it behaves like any
+       set. Deleting its only member dissolves it. */
+    lines = w.document.querySelectorAll("#alarm-rows .aday-line");
+    lines[2].click();
+    assert(daypop.querySelector(".aempty") !== null, "Wednesday starts empty in its popup (round 90)");
+    w.document.getElementById("alarmdaypop-setadd").click();
+    assert(pop.style.display === "flex" &&
+      w.document.getElementById("alarmpop-title").textContent === "水曜日のセットを追加",
+      "セットを追加 opens the editor in create-set mode (got '" +
+        w.document.getElementById("alarmpop-title").textContent + "', round 90)");
+    w.alarmWheelStep("hour", 1);
+    w.document.getElementById("alarmpop-save").click();
+    assert(JSON.stringify(w.__smokeAlarmWrites[w.__smokeAlarmWrites.length - 1]) === '["setnew",2,8,0]',
+      "登録 creates the set through the bridge (got " +
+        JSON.stringify(w.__smokeAlarmWrites[w.__smokeAlarmWrites.length - 1]) + ", round 90)");
+    const wedSetRow = daypop.querySelector(".aset-row");
+    assert(!!wedSetRow && wedSetRow.querySelector(".aset-count").textContent === "1件" &&
+      wedSetRow.querySelector(".atime").textContent === "8:00",
+      "the new set appears in Wednesday's popup as a one-time set row (round 90)");
+    assert(fx.days[2].alarms.length === 1 && fx.days[2].alarms[0].set === 1,
+      "the bridge state holds Wednesday's set with its first time (round 90)");
+    lines = w.document.querySelectorAll("#alarm-rows .aday-line");
+    const wedChips = lines[2].querySelectorAll(".atime-chip");
+    assert(wedChips.length === 1 && wedChips[0].textContent === "8:00" &&
+      wedChips[0].getAttribute("data-set-id") === "1",
+      "Wednesday's row shows the new set as one representative chip (round 90)");
+    wedSetRow.click();
+    assert(setpop.style.display === "flex" && setpop.querySelectorAll(".arow").length === 1,
+      "the new set opens with its single member (round 90)");
+    setpop.querySelector(".arow .adel").click();
+    setpop.querySelector(".arow .adel-yes").click();
+    assert(JSON.stringify(w.__smokeAlarmWrites[w.__smokeAlarmWrites.length - 1]) === '["del",2,1]',
+      "deleting the set's last member writes the ordinary delete (round 90)");
+    assert(setpop.style.display === "none", "the set popup closes itself once the set is gone (round 90)");
+    assert(daypop.querySelector(".aset-row") === null && daypop.querySelector(".aempty") !== null,
+      "the dissolved set leaves the day empty again (round 90)");
+    lines = w.document.querySelectorAll("#alarm-rows .aday-line");
+    assert(lines[2].querySelector(".aempty") !== null &&
+      lines[2].querySelector(".aon-state").classList.contains("off"),
+      "Wednesday's row is back to 登録なし with a dimmed オン (round 90)");
     dom.window.close();
   }
 

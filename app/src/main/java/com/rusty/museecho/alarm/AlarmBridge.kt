@@ -20,8 +20,10 @@ class AlarmBridge(context: Context) {
 
     /**
      * The whole week as JSON: {"days":[{"alarms":[{"id":int,
-     * "on":bool,"hour":int,"minute":int}, …]} ×7]}, index 0 =
-     * Monday. A day's alarms are in time order.
+     * "on":bool,"hour":int,"minute":int,"set":int}, …]} ×7]},
+     * index 0 = Monday. A day's alarms are in time order. "set"
+     * is the round-90 time-set id within the day, or 0 for a
+     * standalone alarm.
      */
     @JavascriptInterface
     fun getAlarmState(): String {
@@ -34,12 +36,38 @@ class AlarmBridge(context: Context) {
                         .put("id", e.id)
                         .put("on", e.enabled)
                         .put("hour", e.hour)
-                        .put("minute", e.minute),
+                        .put("minute", e.minute)
+                        .put("set", e.setId ?: 0),
                 )
             }
             days.put(JSONObject().put("alarms", alarms))
         }
         return JSONObject().put("days", days).toString()
+    }
+
+    /**
+     * Round 90: creates a new time set on one weekday holding one
+     * ENABLED time. Returns {"id":entry id,"setId":set id} as
+     * JSON, or {"id":-1} on a bad weekday index.
+     */
+    @JavascriptInterface
+    fun createAlarmSet(dayIndex: Int, hour: Int, minute: Int): String {
+        val e = AlarmStore.createSet(appContext, dayIndex, hour, minute)
+            ?: return JSONObject().put("id", -1).toString()
+        AlarmScheduler.reschedule(appContext)
+        return JSONObject().put("id", e.id).put("setId", e.setId ?: 0).toString()
+    }
+
+    /**
+     * Round 90: adds a new ENABLED time to the existing set
+     * [setId] on one weekday and returns the created entry's id,
+     * or -1 when the set does not exist there.
+     */
+    @JavascriptInterface
+    fun addAlarmToSet(dayIndex: Int, setId: Int, hour: Int, minute: Int): Int {
+        val e = AlarmStore.addToSet(appContext, dayIndex, setId, hour, minute) ?: return -1
+        AlarmScheduler.reschedule(appContext)
+        return e.id
     }
 
     /**

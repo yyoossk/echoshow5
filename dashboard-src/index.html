@@ -205,9 +205,9 @@ button{font-family:inherit;cursor:pointer}
 #fplistpop .fpp-new input{flex:1;background:#1a2a55;border:1px solid #4662a8;color:#fff;border-radius:10px;padding:10px 12px;font-size:14.5px}
 #fplistpop .fpp-new button{background:#22336b;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-size:14px;cursor:pointer}
 #daypop{position:absolute;inset:0;z-index:40;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
-#daypop .dp-card, #fplistpop .dp-card, #prefpop .dp-card, #alarmpop .dp-card, #alarmplist .dp-card, #alarmdaypop .dp-card, #alarmsndpop .dp-card{width:520px;max-height:400px;overflow:auto;background:rgba(14,18,36,.94);border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:16px 20px;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,.5)}
-#daypop .dp-head, #fplistpop .dp-head, #prefpop .dp-head, #alarmpop .dp-head, #alarmplist .dp-head, #alarmdaypop .dp-head, #alarmsndpop .dp-head{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:800;margin-bottom:10px}
-#daypop .dp-head button, #fplistpop .dp-head button, #prefpop .dp-head button, #alarmpop .dp-head button, #alarmplist .dp-head button, #alarmdaypop .dp-head button, #alarmsndpop .dp-head button{background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:8px 18px;font-size:13.5px;cursor:pointer}
+#daypop .dp-card, #fplistpop .dp-card, #prefpop .dp-card, #alarmpop .dp-card, #alarmplist .dp-card, #alarmdaypop .dp-card, #alarmsndpop .dp-card, #alarmsetpop .dp-card{width:520px;max-height:400px;overflow:auto;background:rgba(14,18,36,.94);border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:16px 20px;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+#daypop .dp-head, #fplistpop .dp-head, #prefpop .dp-head, #alarmpop .dp-head, #alarmplist .dp-head, #alarmdaypop .dp-head, #alarmsndpop .dp-head, #alarmsetpop .dp-head{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:800;margin-bottom:10px}
+#daypop .dp-head button, #fplistpop .dp-head button, #prefpop .dp-head button, #alarmpop .dp-head button, #alarmplist .dp-head button, #alarmdaypop .dp-head button, #alarmsndpop .dp-head button, #alarmsetpop .dp-head button{background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:8px 18px;font-size:13.5px;cursor:pointer}
 /* 端末内カレンダーの編集画面（ラウンド76 項目E）。ホームの
    カレンダーと同じ見た目（7列グリッド・予定ありの点）で、全面の
    ページとして設定パネルの上に出る。 */
@@ -384,8 +384,19 @@ button{font-family:inherit;cursor:pointer}
 .aday-line .atime-chip{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;background:#22336b;border:1px solid #4662a8;color:#fff;border-radius:10px;padding:4px 12px}
 .aday-line .atime-chip.off{opacity:.45}
 #alarmdaypop{position:absolute;inset:0;z-index:54;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
-#alarmdaypop .aadd{display:block;margin:12px auto 2px;background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:8px 20px;font-size:14.5px;cursor:pointer;font-family:inherit}
-#alarmdaypop .aadd:active{transform:scale(.96)}
+#alarmdaypop .aadd, #alarmsetpop .aadd{display:block;margin:12px auto 2px;background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:8px 20px;font-size:14.5px;cursor:pointer;font-family:inherit}
+#alarmdaypop .aadd:active, #alarmsetpop .aadd:active{transform:scale(.96)}
+/* ラウンド90: 曜日ポップアップの下部は「＋ 追加」と「セットを
+   追加」を横に並べる。 */
+#alarmdaypop .apop-btns{display:flex;gap:10px;justify-content:center}
+#alarmdaypop .apop-btns .aadd{display:inline-block;margin:12px 0 2px}
+/* ラウンド90: 時間セット。曜日ポップアップでは1行で表し
+   （代表時刻＋「セット」の印＋件数）、タップすると中身の
+   ポップアップ（#alarmsetpop）が曜日ポップアップの上に開く。
+   時刻エディタと登録ずみ時刻は、さらにその上に開く。 */
+#alarmsetpop{position:absolute;inset:0;z-index:55;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
+.arow .aset-badge{flex:none;font-size:12.5px;font-weight:700;color:#57e6a3;border:1px solid rgba(87,230,163,.55);border-radius:999px;padding:3px 10px;background:rgba(38,110,92,.16)}
+.arow .aset-count{flex:none;font-size:14px;color:#c6d2ee}
 .aempty{font-size:14px;color:#c6d2ee;padding:2px 4px}
 .arow{display:flex;align-items:center;gap:16px;background:transparent;border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:7px 16px;margin-bottom:8px;cursor:pointer}
 .arow.off .atime{opacity:.45}
@@ -399,8 +410,9 @@ button{font-family:inherit;cursor:pointer}
 .arow .atime{margin-left:auto;font-size:23px;font-weight:700;font-variant-numeric:tabular-nums;background:#22336b;border:1px solid #4662a8;color:#fff;border-radius:12px;padding:7px 16px;cursor:pointer;font-family:inherit}
 .arow .atime:active{transform:scale(.96)}
 #scr-alarm .anext{font-size:15px;color:#c6d2ee;margin-top:4px}
-/* 目覚ましの時刻エディタ（曜日行をタップして開く。既存ポップアップと同系統） */
-#alarmpop{position:absolute;inset:0;z-index:55;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
+/* 目覚ましの時刻エディタ（曜日行をタップして開く。既存ポップアップと同系統。
+   ラウンド90: セットの中身ポップアップ（z 55）の上に出るよう 56 へ） */
+#alarmpop{position:absolute;inset:0;z-index:56;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
 /* ラウンド74（ユーザー指示）: 時刻設定は −/＋ のステッパーを
    やめ、大きく表示して縦にスライドするホイール式にする。
    中央のバンドに入った数字が選択中の値。 */
@@ -418,7 +430,7 @@ button{font-family:inherit;cursor:pointer}
 #alarmpop .apop-actions button{background:#22336b;color:#fff;border:1px solid #4662a8;border-radius:999px;padding:10px 22px;font-size:15.5px;cursor:pointer;font-family:inherit}
 #alarmpop .apop-actions button:active{transform:scale(.96)}
 #alarmpop #alarmpop-save{background:#2e7d68;border-color:#2e7d68;font-weight:700}
-#alarmplist{position:absolute;inset:0;z-index:56;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
+#alarmplist{position:absolute;inset:0;z-index:57;background:rgba(4,6,16,.45);display:flex;align-items:center;justify-content:center}
 #alarmplist .apreset-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.09)}
 #alarmplist .apreset-row:last-child{border-bottom:none}
 #alarmplist .apreset-time{flex:1;text-align:left;background:none;border:none;color:#fff;font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;font-family:inherit;padding:6px 4px}
@@ -640,7 +652,7 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
     <div class="shade"></div>
     <div class="ascroll">
       <div class="atitle">目覚まし</div>
-      <div class="asub">曜日ごとに目覚ましを複数設定できます。曜日をタップすると、その曜日の目覚ましを1つずつ設定できます。設定はすぐに本体へ保存されます。</div>
+      <div class="asub">曜日ごとに目覚ましを複数設定できます。複数の時刻を1つのセットにもまとめられます。曜日をタップすると、その曜日の目覚ましを1つずつ設定できます。設定はすぐに本体へ保存されます。</div>
       <div id="alarm-rows"></div>
       <div class="anext" id="alarm-next"></div>
       <div class="aset">
@@ -850,7 +862,17 @@ body.eqoff .eq i,body.eqoff .npeq i,body.eqoff .meq i{animation:none;transform:s
     <div class="dp-card">
       <div class="dp-head"><span id="alarmdaypop-title">曜日</span><button id="alarmdaypop-close" type="button">とじる</button></div>
       <div id="alarmdaypop-rows"></div>
-      <button type="button" class="aadd" id="alarmdaypop-add">＋ 追加</button>
+      <div class="apop-btns">
+        <button type="button" class="aadd" id="alarmdaypop-add">＋ 追加</button>
+        <button type="button" class="aadd" id="alarmdaypop-setadd">セットを追加</button>
+      </div>
+    </div>
+  </div>
+  <div id="alarmsetpop" style="display:none">
+    <div class="dp-card">
+      <div class="dp-head"><span id="alarmsetpop-title">セット</span><button id="alarmsetpop-close" type="button">とじる</button></div>
+      <div id="alarmsetpop-rows"></div>
+      <button type="button" class="aadd" id="alarmsetpop-add">＋ 追加</button>
     </div>
   </div>
   <div id="alarmsndpop" style="display:none">
@@ -1223,7 +1245,7 @@ var SWIPE_AXIS_RATIO = 2.5;  /* 横移動が縦移動の何倍以上なら横と
 var SWIPE_LATCH_PX = 24;     /* 方向を確定させるまでの移動（px） */
 var SWIPE_OVERLAY_IDS = ["panel", "wizard", "radar", "alarmring", "setupcover",
   "fplistpop", "daypop", "caledit", "prefpop", "alarmpop", "alarmplist",
-  "alarmdaypop", "alarmsndpop", "rempage", "addpage"];
+  "alarmdaypop", "alarmsndpop", "alarmsetpop", "rempage", "addpage"];
 function swipeOverlayOpen(){
   for (var i = 0; i < SWIPE_OVERLAY_IDS.length; i++) {
     var el = document.getElementById(SWIPE_OVERLAY_IDS[i]);
@@ -4944,7 +4966,11 @@ function pauseAllPlayers(){
    など）ではメモリ上の初期値で表示だけする。
    ラウンド87: 曜日ごとに目覚ましを複数持てるようにした。1件は
    {id, on, hour, minute} で、id はその曜日の中で安定した番号。
-   追加・削除・オンオフ・時刻変更は、すべてその1件だけに効く。 */
+   追加・削除・オンオフ・時刻変更は、すべてその1件だけに効く。
+   ラウンド90: 1件は任意で set（その曜日の中のセット番号）を
+   持つ。同じ set を持つ時刻が「時間セット」で、セット自体は
+   本体側でも画面側でも、それらの時刻の集まりそのもの（最後の
+   時刻を消せばセットも消える）。 */
 var ALARM_DAY_NAMES = ["月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"];
 var alarmDays = null;
 var alarmDelKey = null; /* 削除の確認を出している対象 "曜日index:id" */
@@ -4962,16 +4988,48 @@ function alarmLoad(){
           id: (typeof a.id === "number") ? a.id : (list.length + 1),
           on: !!a.on,
           hour: (typeof a.hour === "number") ? a.hour : 7,
-          minute: (typeof a.minute === "number") ? a.minute : 0
+          minute: (typeof a.minute === "number") ? a.minute : 0,
+          set: (typeof a.set === "number" && a.set > 0) ? a.set : 0
         });
       });
     } else if (typeof d.hour === "number") {
       /* 旧形式（曜日ごとに1件）の状態が来た場合の読み替え */
-      list.push({ id: 1, on: !!d.on, hour: d.hour, minute: (typeof d.minute === "number") ? d.minute : 0 });
+      list.push({ id: 1, on: !!d.on, hour: d.hour, minute: (typeof d.minute === "number") ? d.minute : 0, set: 0 });
     }
     alarmDays.push({ alarms: list });
   }
   return alarmDays;
+}
+/* 曜日の表示項目: 単独の目覚ましはそのまま1項目、セットは
+   一番早い時刻の位置に1項目（代表＋メンバー一覧）へ畳む。
+   曜日の行のチップと、曜日ポップアップの行は、どちらも
+   この並びで描く。alarms は時刻順に整列済みなので、セットの
+   最初に出てくる時刻がそのまま代表になる。 */
+function alarmDayItems(i){
+  var items = [];
+  var bySet = {};
+  alarmDays[i].alarms.forEach(function(a){
+    if (a.set) {
+      var it = bySet[a.set];
+      if (!it) {
+        it = { set: a.set, rep: a, members: [] };
+        bySet[a.set] = it;
+        items.push(it);
+      }
+      it.members.push(a);
+    } else {
+      items.push({ set: 0, alarm: a });
+    }
+  });
+  return items;
+}
+function alarmSetMembers(i, setId){
+  return alarmDays[i].alarms.filter(function(a){ return a.set === setId; });
+}
+function alarmNextLocalSetId(i){
+  var mx = 0;
+  alarmDays[i].alarms.forEach(function(a){ if (a.set > mx) mx = a.set; });
+  return mx + 1;
 }
 function alarmNextLocalId(i){
   var mx = 0;
@@ -4999,6 +5057,23 @@ function alarmEnabledRemote(i, id, on){
 }
 function alarmTimeRemote(i, id, hour, minute){
   try { if (window.AlarmBridge && AlarmBridge.setAlarmTime) AlarmBridge.setAlarmTime(i, id, hour, minute); } catch(e){}
+}
+/* セットの新規作成: 本体が採番した {id, setId} を返す
+   （ブリッジが無い環境では手元で採番） */
+function alarmCreateSetRemote(i, hour, minute){
+  try { if (window.AlarmBridge && AlarmBridge.createAlarmSet) {
+    var r = JSON.parse(AlarmBridge.createAlarmSet(i, hour, minute));
+    if (r && typeof r.id === "number" && r.id > 0 && typeof r.setId === "number" && r.setId > 0) return r;
+  } } catch(e){}
+  return { id: alarmNextLocalId(i), setId: alarmNextLocalSetId(i) };
+}
+/* 既存のセットへの時刻の追加: 本体が採番した id を返す */
+function alarmAddToSetRemote(i, setId, hour, minute){
+  try { if (window.AlarmBridge && AlarmBridge.addAlarmToSet) {
+    var id = AlarmBridge.addAlarmToSet(i, setId, hour, minute);
+    if (typeof id === "number" && id > 0) return id;
+  } } catch(e){}
+  return alarmNextLocalId(i);
 }
 function alarmFmt(a){ return a.hour + ":" + (a.minute < 10 ? "0" : "") + a.minute; }
 function alarmPaintNext(){
@@ -5101,11 +5176,22 @@ function alarmBuildDay(i){
     em.textContent = "登録なし";
     times.appendChild(em);
   }
-  d.alarms.forEach(function(a){
+  /* ラウンド90: セットは一番早い時刻のチップ1つで表す（他の
+     時刻はチップに出さない）。チップの点灯は単独と同じ流儀で、
+     セット内の時刻が1つでもオンなら点灯、全部オフなら減光。 */
+  alarmDayItems(i).forEach(function(it){
     var chip = document.createElement("span");
-    chip.className = "atime-chip" + (a.on ? "" : " off");
-    chip.setAttribute("data-alarm-id", String(a.id));
-    chip.textContent = alarmFmt(a);
+    if (it.set) {
+      var anyOn = false;
+      it.members.forEach(function(a){ if (a.on) anyOn = true; });
+      chip.className = "atime-chip" + (anyOn ? "" : " off");
+      chip.setAttribute("data-set-id", String(it.set));
+      chip.textContent = alarmFmt(it.rep);
+    } else {
+      chip.className = "atime-chip" + (it.alarm.on ? "" : " off");
+      chip.setAttribute("data-alarm-id", String(it.alarm.id));
+      chip.textContent = alarmFmt(it.alarm);
+    }
     times.appendChild(chip);
   });
   row.appendChild(times);
@@ -5126,6 +5212,11 @@ function alarmCloseDay(){
   document.getElementById("alarmdaypop").style.display = "none";
   alarmDayPopDay = -1;
   alarmDelKey = null;
+  /* セットの中身が開いたまま曜日ポップアップだけ閉じないよう、
+     そちらも一緒に閉じる（再描画はしない） */
+  document.getElementById("alarmsetpop").style.display = "none";
+  alarmSetPopDay = -1;
+  alarmSetPopSet = 0;
 }
 function alarmPaintDayPop(){
   if (alarmDayPopDay < 0 || !alarmDays) return;
@@ -5141,7 +5232,70 @@ function alarmPaintDayPop(){
     em.textContent = "登録なし";
     box.appendChild(em);
   }
-  d.alarms.forEach(function(a){ box.appendChild(alarmBuildRow(i, a)); });
+  /* ラウンド90: セットは1行（代表時刻＋「セット」の印＋件数）
+     で表し、タップすると中身が開く。単独の目覚ましは従来行。 */
+  alarmDayItems(i).forEach(function(it){
+    box.appendChild(it.set ? alarmBuildSetRow(i, it) : alarmBuildRow(i, it.alarm));
+  });
+}
+/* 曜日ポップアップの中のセット行。個別のトグルや削除は持たず、
+   行のタップでセットの中身（#alarmsetpop）を開く。全部オフの
+   セットは、従来の流儀で時刻が減光する。 */
+function alarmBuildSetRow(i, it){
+  var anyOn = false;
+  it.members.forEach(function(a){ if (a.on) anyOn = true; });
+  var row = document.createElement("div");
+  row.className = "arow aset-row" + (anyOn ? "" : " off");
+  row.setAttribute("data-set-id", String(it.set));
+  var badge = document.createElement("span");
+  badge.className = "aset-badge";
+  badge.textContent = "セット";
+  var count = document.createElement("span");
+  count.className = "aset-count";
+  count.textContent = it.members.length + "件";
+  var time = document.createElement("button");
+  time.type = "button";
+  time.className = "atime";
+  time.textContent = alarmFmt(it.rep);
+  row.appendChild(badge); row.appendChild(count); row.appendChild(time);
+  row.addEventListener("click", function(){ alarmOpenSet(i, it.set); });
+  return row;
+}
+/* ===== 時間セットの中身（ラウンド90） =====
+   曜日ポップアップの上に開くポップアップ。中身の時刻は通常の
+   目覚まし行（alarmBuildRow）そのもので、個別のトグル・時刻
+   編集・その場削除確認がそのまま効く。「＋ 追加」はこのセット
+   への追加としてホイール編集を開く。最後の時刻を消すとセット
+   自体が消えるので、その場合はこのポップアップも閉じる。 */
+var alarmSetPopDay = -1;
+var alarmSetPopSet = 0;
+function alarmOpenSet(i, setId){
+  alarmLoad();
+  alarmSetPopDay = i;
+  alarmSetPopSet = setId;
+  alarmPaintSetPop();
+  document.getElementById("alarmsetpop").style.display = "flex";
+}
+function alarmCloseSet(){
+  document.getElementById("alarmsetpop").style.display = "none";
+  alarmSetPopDay = -1;
+  alarmSetPopSet = 0;
+  alarmDelKey = null;
+  /* 閉じるついでに曜日ポップアップのセット行（件数・減光）を
+     最新にしておく */
+  if (alarmDayPopDay >= 0) alarmPaintDayPop();
+}
+function alarmPaintSetPop(){
+  if (alarmSetPopDay < 0 || !alarmDays) return;
+  var i = alarmSetPopDay;
+  var members = alarmSetMembers(i, alarmSetPopSet);
+  if (!members.length) { alarmCloseSet(); return; }
+  document.getElementById("alarmsetpop-title").textContent =
+    ALARM_DAY_NAMES[i] + "のセット（" + alarmFmt(members[0]) + "〜）";
+  var box = document.getElementById("alarmsetpop-rows");
+  if (!box) return;
+  box.innerHTML = "";
+  members.forEach(function(a){ box.appendChild(alarmBuildRow(i, a)); });
 }
 function alarmPaintLine(i){
   var box = document.getElementById("alarm-rows");
@@ -5152,6 +5306,7 @@ function alarmPaintLine(i){
 function alarmPaintDay(i){
   alarmPaintLine(i);
   if (alarmDayPopDay === i) alarmPaintDayPop();
+  if (alarmSetPopDay === i) alarmPaintSetPop();
 }
 function alarmDelete(i, id){
   alarmDelKey = null;
@@ -5303,12 +5458,26 @@ function alarmPaintToday(){
    集合としてアラーム側の保存に残る。 */
 var alarmEditDay = -1;
 var alarmEditId = null; /* null = 新規追加、それ以外は編集中の目覚ましの id */
+var alarmEditSet = 0; /* ラウンド90: 0 = 通常の追加、-1 = セットの新規作成、>0 = そのセットへの追加 */
 var alarmDraft = null;
 function alarmOpenEditor(i, entry){
   alarmLoad();
   alarmEditDay = i;
   alarmEditId = entry ? entry.id : null;
+  alarmEditSet = 0;
   alarmDraft = entry ? { hour: entry.hour, minute: entry.minute } : { hour: 7, minute: 0 };
+  alarmPaintEditor();
+  document.getElementById("alarmpop").style.display = "flex";
+}
+/* ラウンド90: セットの新規作成（setId = -1）と、既存のセットへの
+   時刻の追加（setId > 0）。どちらも下書きは 7:00 から始まり、
+   書き込みは「登録」まで無い（通常の追加と同じ）。 */
+function alarmOpenSetEditor(i, setId){
+  alarmLoad();
+  alarmEditDay = i;
+  alarmEditId = null;
+  alarmEditSet = setId;
+  alarmDraft = { hour: 7, minute: 0 };
   alarmPaintEditor();
   document.getElementById("alarmpop").style.display = "flex";
 }
@@ -5318,12 +5487,17 @@ function alarmCloseEditor(){
   document.getElementById("alarmpop").style.display = "none";
   alarmEditDay = -1;
   alarmEditId = null;
+  alarmEditSet = 0;
   alarmDraft = null;
 }
 function alarmPaintEditor(){
   if (alarmEditDay < 0 || !alarmDraft) return;
-  document.getElementById("alarmpop-title").textContent =
-    ALARM_DAY_NAMES[alarmEditDay] + "の目覚まし" + (alarmEditId === null ? "を追加" : "");
+  var title;
+  if (alarmEditId !== null) title = ALARM_DAY_NAMES[alarmEditDay] + "の目覚まし";
+  else if (alarmEditSet === -1) title = ALARM_DAY_NAMES[alarmEditDay] + "のセットを追加";
+  else if (alarmEditSet > 0) title = ALARM_DAY_NAMES[alarmEditDay] + "のセットに時刻を追加";
+  else title = ALARM_DAY_NAMES[alarmEditDay] + "の目覚ましを追加";
+  document.getElementById("alarmpop-title").textContent = title;
   alarmWheelSync();
 }
 /* ===== 時刻ホイール（縦スライド式） =====
@@ -5528,10 +5702,21 @@ function alarmRegister(){
   if (alarmEditDay < 0 || !alarmDraft || !alarmDays) return;
   var i = alarmEditDay;
   var h = alarmDraft.hour, m = alarmDraft.minute;
-  if (alarmEditId === null) {
+  if (alarmEditId === null && alarmEditSet === -1) {
+    /* ラウンド90: セットの新規作成。最初の時刻1件でセットが
+       でき、残りの時刻はセットの中身から足す */
+    var made = alarmCreateSetRemote(i, h, m);
+    alarmDays[i].alarms.push({ id: made.id, on: true, hour: h, minute: m, set: made.setId });
+    alarmSortDay(i);
+  } else if (alarmEditId === null && alarmEditSet > 0) {
+    /* ラウンド90: 既存のセットへ時刻を1件追加する */
+    var nid = alarmAddToSetRemote(i, alarmEditSet, h, m);
+    alarmDays[i].alarms.push({ id: nid, on: true, hour: h, minute: m, set: alarmEditSet });
+    alarmSortDay(i);
+  } else if (alarmEditId === null) {
     /* 新規: その曜日へ1件追加する（追加した目覚ましはオン） */
     var id = alarmAddRemote(i, h, m);
-    alarmDays[i].alarms.push({ id: id, on: true, hour: h, minute: m });
+    alarmDays[i].alarms.push({ id: id, on: true, hour: h, minute: m, set: 0 });
     alarmSortDay(i);
   } else {
     /* 変更: 編集中の1件だけ時刻が変わる（オンオフはそのまま） */
@@ -5663,7 +5848,16 @@ function alarmDeletePreset(t){
   document.getElementById("alarmdaypop-add").addEventListener("click", function(){
     if (alarmDayPopDay >= 0) alarmOpenEditor(alarmDayPopDay, null);
   });
+  document.getElementById("alarmdaypop-setadd").addEventListener("click", function(){
+    if (alarmDayPopDay >= 0) alarmOpenSetEditor(alarmDayPopDay, -1);
+  });
   dp.addEventListener("click", function(e){ if (e.target === dp) alarmCloseDay(); });
+  var xp = document.getElementById("alarmsetpop");
+  document.getElementById("alarmsetpop-close").addEventListener("click", alarmCloseSet);
+  document.getElementById("alarmsetpop-add").addEventListener("click", function(){
+    if (alarmSetPopDay >= 0 && alarmSetPopSet > 0) alarmOpenSetEditor(alarmSetPopDay, alarmSetPopSet);
+  });
+  xp.addEventListener("click", function(e){ if (e.target === xp) alarmCloseSet(); });
   var sp = document.getElementById("alarmsndpop");
   document.getElementById("alarmsndpop-close").addEventListener("click", alarmCloseSoundList);
   sp.addEventListener("click", function(e){ if (e.target === sp) alarmCloseSoundList(); });
