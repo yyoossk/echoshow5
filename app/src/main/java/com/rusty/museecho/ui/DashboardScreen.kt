@@ -5,8 +5,12 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Message
 import android.view.ViewGroup
+import android.widget.Toast
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -98,6 +102,29 @@ class MuseBridge(context: Context) {
     /** The dashboard's setup panel (or first-run wizard) was closed after configuring. */
     @JavascriptInterface
     fun onDashboardConfigured() = DashboardNav.dashboardConfigured()
+
+    /**
+     * Open the Muse conversation screen (the echo-muse port, §91).
+     * That stack targets Android 11 (the Echo Show 5's LineageOS 18)
+     * and newer, so on older systems the tap is answered with a
+     * notice instead of a crash course through API-30 calls.
+     */
+    @JavascriptInterface
+    fun openMuse() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            Handler(Looper.getMainLooper()).post {
+                Toast.makeText(
+                    appContext,
+                    "ミューズ会話は Android 11 以降の端末で使えます",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+            return
+        }
+        val intent = Intent(appContext, jp.nuits.echomuse.ui.MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        appContext.startActivity(intent)
+    }
 }
 
 /**

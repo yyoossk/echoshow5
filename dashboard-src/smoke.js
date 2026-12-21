@@ -115,6 +115,12 @@
  *     real browser would fire after a switching swipe is
  *     swallowed once, so the element under the finger does not
  *     also trigger.
+ *   - round 91: the pager gains a muse button (id pager-muse,
+ *     between the alarm and settings boxes) that opens the native
+ *     Muse conversation screen through MuseBridge.openMuse.
+ *     It is an action button like the settings box's panel open,
+ *     not a page: SWIPE_ORDER is unchanged, so swiping never
+ *     lands on it.
  *   - round 8: radar reloads reuse the same tile elements (19), the
  *     equalizer starts fully stopped while silent (20), the only
  *     keyframes animate transform and no transition moves layout
@@ -1504,13 +1510,14 @@ async function until(fn, timeoutMs) {
     const w = dom.window;
     await sleep(300);
     const btns = [...w.document.querySelectorAll("#pager button")];
-    assert(btns.length === 6, "pager has exactly 6 boxes (got " + btns.length + ")");
-    assert(btns.map((b) => b.getAttribute("data-go")).join(",") === "dash,music,radio,news,alarm,",
-      "pager order is dash/music/radio/news/alarm/settings (got " + btns.map((b) => b.getAttribute("data-go")).join(",") + ")");
-    assert(btns[5].id === "pager-settings" && btns[5].getAttribute("aria-label") === "設定",
-      "the settings box sits immediately right of the alarm box (round 72 item 7)");
+    assert(btns.length === 7, "pager has exactly 7 boxes (got " + btns.length + ")");
+    assert(btns.map((b) => b.getAttribute("data-go")).join(",") === "dash,music,radio,news,alarm,,",
+      "pager order is dash/music/radio/news/alarm/muse/settings (got " + btns.map((b) => b.getAttribute("data-go")).join(",") + ")");
+    assert(btns[5].id === "pager-muse" && btns[5].getAttribute("aria-label") === "ミューズ",
+      "the muse box sits between the alarm and settings boxes (round 91)");
+    assert(btns[6].id === "pager-settings" && btns[6].getAttribute("aria-label") === "設定",
+      "the settings box sits immediately right of the muse box (round 72 item 7, round 91)");
     assert(w.document.getElementById("gear") === null, "the standalone gear icon is gone (round 72 item 7)");
-    assert(w.document.getElementById("pager-muse") === null, "the muse pager button is gone");
     assert(w.document.getElementById("micbtn") === null, "the mic button is gone");
     assert(w.document.getElementById("capbox") === null, "the live-captions box is gone");
     assert(w.document.getElementById("scr-listen") === null, "the listen screen is gone");
@@ -1518,11 +1525,13 @@ async function until(fn, timeoutMs) {
     assert(w.document.getElementById("tabbtn-muse") === null, "the muse settings tab button is gone");
     const settingsSrc = fs.readFileSync(path.join(pageDir, "part-settings.js"), "utf8");
     for (const bad of ["getMuseSettings", "getAllMuseSettings", "setMuseSetting", "museAction",
-                       "getLiveCaptions", "LiveCaptions", "__museLive", "openMuse",
+                       "getLiveCaptions", "LiveCaptions", "__museLive",
                        "micbtn", "capbox", "scr-listen", "MuseBridge.micOff"]) {
       assert(!html.includes(bad), "the page core does not reference " + bad + " (muse removal)");
       assert(!settingsSrc.includes(bad), "the settings part does not reference " + bad + " (muse removal)");
     }
+    assert(!settingsSrc.includes("openMuse"), "the settings part does not reference openMuse (muse removal)");
+    assert(html.includes("MuseBridge.openMuse"), "the page core opens the muse screen via MuseBridge.openMuse (round 91)");
     dom.window.close();
   }
 
@@ -3723,6 +3732,25 @@ async function until(fn, timeoutMs) {
       assert(clicks === 1, "only the first click after a swipe is swallowed (round 89)");
       dom.window.close();
     }
+  }
+
+  /* ===== round 91: ページャーのミューズボタンがネイティブの
+     会話画面を開く（スワイプ対象には入らない） ===== */
+  {
+    const seedSw = JSON.stringify({ setupDone: "1" });
+    let museOpens = 0;
+    const { dom } = makeDom(seedSw, true, null, { openMuse: () => { museOpens++; } });
+    const w = dom.window;
+    await sleep(300);
+    const btn = w.document.getElementById("pager-muse");
+    assert(btn !== null, "the muse pager button exists (round 91)");
+    btn.click();
+    assert(museOpens === 1, "tapping the muse button calls MuseBridge.openMuse once (round 91)");
+    assert(w.SWIPE_ORDER.join(",") === "dash,music,radio,news,alarm,settings",
+      "SWIPE_ORDER is unchanged: swiping never lands on the muse button (round 91)");
+    assert(w.document.getElementById("scr-dash").classList.contains("on"),
+      "opening the muse screen does not switch the dashboard page (round 91)");
+    dom.window.close();
   }
 
   console.log(failures === 0 ? "SMOKE OK" : "SMOKE FAILED (" + failures + ")");

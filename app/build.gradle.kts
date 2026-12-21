@@ -166,9 +166,15 @@ dependencies {
     // HTTP for the GitHub update check/download (the dashboard page
     // does its own fetching inside the WebView).
     implementation(libs.okhttp)
+    // BouncyCastle for the echo-muse protocol stack (§91): Pairing v5
+    // HKDF / P-256 and the Noise X25519 primitives.
+    implementation(libs.bouncycastle)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    // Real org.json on the unit-test classpath (the android.jar stub
+    // throws): the echo-muse protocol tests and vectors need it.
+    testImplementation(libs.json)
 }
 

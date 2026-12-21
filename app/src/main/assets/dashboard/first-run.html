@@ -184,6 +184,10 @@ if(pagerSettingsBtn)pagerSettingsBtn.addEventListener("click",function(){
 if(partDone("settings"))return;
 loadPart("settings",function(){pagerSettingsBtn.click();});
 });
+var pagerMuseBtn=document.getElementById("pager-muse");
+if(pagerMuseBtn)pagerMuseBtn.addEventListener("click",function(){
+try{if(window.MuseBridge&&MuseBridge.openMuse)MuseBridge.openMuse();}catch(e){}
+});
 document.getElementById("btn-radar").addEventListener("click",function(){openRadar();});
 document.getElementById("radar-close").addEventListener("click",function(){
 document.getElementById("radar").classList.remove("on");
